@@ -279,5 +279,7 @@ jobs:
           # Verify that LC_RPATH load command includes @executable_path/../Frameworks
           otool -l "$APP_PATH/Contents/MacOS/whisprtypr" | grep -A 2 LC_RPATH | grep -q '@executable_path/../Frameworks'
 
-          codesign --force --deep --sign - "$APP_PATH"
+          # An unsigned bundle is refused as "damaged" once downloaded
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+
+          scripts/macos-launch-test.sh "$APP_PATH"

@@ -58,8 +58,9 @@ Requirements: macOS 13.4 or later, microphone permission, and Accessibility perm
 
 1. Download the latest macOS package from [Releases](https://whisprtypr.app).
 2. Open the DMG and drag Whisprtypr to Applications.
-3. Launch, grant the requested permissions, and download a transcription model.
-4. Set your hotkey and start dictating.
+3. Open Whisprtypr. If macOS says it was not opened, click **Done**, go to **System Settings → Privacy & Security**, and click **Open Anyway**. This is needed once, because the app is not notarised by Apple yet.
+4. Grant the requested permissions and download a transcription model.
+5. Set your hotkey and start dictating.
 
 ### Windows
 

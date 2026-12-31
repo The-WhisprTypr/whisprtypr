@@ -29,6 +29,8 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 - The app contacted the licence server several times per dictation, and a rate limit or proxy error removed the licence.
 - The device ID could change on Windows (WMIC removed, USB drive plugged in), which broke the licence and saved API keys. Existing IDs are kept.
 - The app crashed at start without Accessibility permission on macOS, or with a non-Latin character in a saved key.
+- macOS called the downloaded app "damaged" because the bundle was not signed. It is signed ad hoc now, so it can be allowed in System Settings.
+- Loading a Parakeet model on macOS closed the app, because the bundled ONNX Runtime was older than the version asked for.
 - Hotkeys the system refuses are reported instead of silently disabling all hotkeys. Keys are read by position, so other keyboard layouts work.
 - Clipboard mode had no effect, and dictating overwrote the clipboard. It is restored afterwards.
 - Translation failed on longer dictations, hid its errors, and did not work in toggle mode.
