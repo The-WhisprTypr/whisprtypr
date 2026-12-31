@@ -1,0 +1,61 @@
+#!/bin/bash
+# Open a built Whisprtypr.app the way a user would and check that it really starts.
+#
+#   scripts/macos-launch-test.sh path/to/Whisprtypr.app [--downloaded]
+#
+# --downloaded marks the app as coming from a browser, which is when macOS checks its signature.
+# Exits with 1 when the app does not stay open or shows no window.
+set -u
+APP="$1"
+MODE="${2:-}"
+NAME="$(basename "$APP" .app)"
+OUT="${LAUNCH_TEST_OUT:-launch-test}"
+mkdir -p "$OUT"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+echo "macOS $(sw_vers -productVersion) on $(uname -m)"
+echo "--- signature"
+if codesign --verify --deep --strict --verbose=1 "$APP" 2>&1; then
+  echo "SIGNATURE: valid"
+else
+  echo "SIGNATURE: broken or missing"
+fi
+
+if [ "$MODE" = "--downloaded" ]; then
+  xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$APP"
+  echo "--- Gatekeeper ($(spctl --status 2>&1))"
+  spctl --assess --type execute --verbose=4 "$APP" 2>&1
+fi
+
+REPORTS="$HOME/Library/Logs/DiagnosticReports"
+touch "$OUT/started"
+echo "--- opening"
+open "$APP" 2>&1 || echo "open failed"
+
+ALIVE=no
+for _ in $(seq 1 25); do
+  sleep 1
+  if pgrep -x whisprtypr >/dev/null; then ALIVE=yes; else ALIVE=no; fi
+done
+
+echo "RUNNING after 25 s: $ALIVE"
+screencapture -x "$OUT/$NAME.png" 2>&1 && echo "--- screen"
+WINDOWS="$(swift "$HERE/macos-screen-report.swift" "$OUT/$NAME.png" 2>/dev/null)"
+echo "$WINDOWS"
+
+CRASH="$(find "$REPORTS" -newer "$OUT/started" -iname '*whisprtypr*' 2>/dev/null | head -1)"
+if [ -n "$CRASH" ]; then
+  echo "--- crash report $CRASH"
+  cp "$CRASH" "$OUT/"
+  head -c 6000 "$CRASH"
+fi
+
+pkill -x whisprtypr
+sleep 1
+
+if [ "$ALIVE" = yes ] && echo "$WINDOWS" | grep -qi "^WINDOW .*whisprtypr"; then
+  echo "RESULT: the app opens"
+else
+  echo "RESULT: the app does NOT open"
+  exit 1
+fi

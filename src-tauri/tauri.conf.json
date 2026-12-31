@@ -79,7 +79,7 @@
         "Frameworks/libonnxruntime.1.23.2.dylib"
       ],
       "hardenedRuntime": false,
-      "signingIdentity": null,
+      "signingIdentity": "-",
       "providerShortName": null,
       "dmg": {
         "background": null,

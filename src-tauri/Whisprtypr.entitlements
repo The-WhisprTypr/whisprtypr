@@ -4,6 +4,9 @@
 <dict>
     <key>com.apple.security.device.microphone</key>
     <true/>
+    <!-- The same permission under its hardened runtime name, needed once the app is notarised -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
     <key>com.apple.security.network.client</key>
     <true/>
     <!-- Required for text injection via clipboard paste -->
