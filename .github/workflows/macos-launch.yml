@@ -13,6 +13,7 @@ permissions:
 jobs:
   released:
     name: Released ${{ matrix.version }} on ${{ matrix.os }}
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -61,11 +62,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - name: Setup libclang and CMake
+      # Homebrew compiles LLVM for half an hour on Intel; the libclang in Xcode does the job.
+      - name: Use the libclang from Xcode
         run: |
-          brew install llvm cmake || true
-          echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
-          echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
+          echo "LIBCLANG_PATH=$(dirname "$(dirname "$(xcrun -f clang)")")/lib" >> "$GITHUB_ENV"
+          command -v cmake || brew install cmake
       - name: Setup ONNX Runtime
         run: |
           ORT_VERSION="1.23.2"

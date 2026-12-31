@@ -30,7 +30,9 @@ fi
 REPORTS="$HOME/Library/Logs/DiagnosticReports"
 touch "$OUT/started"
 echo "--- opening"
-open "$APP" 2>&1 || echo "open failed"
+# In the background: for a refused app, "open" waits until someone answers the macOS warning.
+(open "$APP" 2>&1 || echo "open failed") &
+OPENER=$!
 
 ALIVE=no
 for _ in $(seq 1 25); do
@@ -50,7 +52,10 @@ if [ -n "$CRASH" ]; then
   head -c 6000 "$CRASH"
 fi
 
+kill "$OPENER" 2>/dev/null
+pkill -x open
 pkill -x whisprtypr
+pkill -x CoreServicesUIAgent
 sleep 1
 
 if [ "$ALIVE" = yes ] && echo "$WINDOWS" | grep -qi "^WINDOW .*whisprtypr"; then
