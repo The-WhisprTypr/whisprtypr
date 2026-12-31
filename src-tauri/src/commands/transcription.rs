@@ -32,7 +32,7 @@ pub async fn load_model(
     let transcriber = transcriber.0.clone();
     let downloader = downloader.0.clone();
 
-    crate::ensure_app_access_verified(&db, &license_manager).await?;
+    crate::ensure_model_access(&db, &license_manager, &model_id).await?;
     ensure_model_loaded(&app, &transcriber, &downloader, model_id, language).await
 }
 
@@ -328,6 +328,15 @@ fn take_recording(recorder: &Mutex<Option<AudioRecorder>>) -> CommandResult<Vec<
     }
 }
 
+/// Dictating with the chosen model: free with TinyASR, Pro with the others.
+async fn ensure_selected_model(
+    engine: &Engine,
+    license_manager: &crate::LicenseManager,
+) -> CommandResult<()> {
+    let model = engine.db.get_settings().map_err(CommandError::Database)?.selected_model_id;
+    crate::ensure_model_access(&engine.db, license_manager, &model).await
+}
+
 #[tauri::command]
 pub async fn transcribe_audio(
     app: AppHandle,
@@ -335,7 +344,7 @@ pub async fn transcribe_audio(
     audio_samples: Vec<f32>,
 ) -> CommandResult<String> {
     let engine = Engine::new(&app);
-    crate::ensure_app_access_verified(&engine.db, &license_manager.0).await?;
+    ensure_selected_model(&engine, &license_manager.0).await?;
     transcribe_samples(&engine, audio_samples, None, false, None, |_| {}).await
 }
 
@@ -350,7 +359,7 @@ pub async fn record_and_transcribe(
 
     // Release the microphone before anything that can fail or take time.
     let samples = blocking(move || take_recording(&recorder)).await?;
-    crate::ensure_app_access_verified(&engine.db, &license_manager.0).await?;
+    ensure_selected_model(&engine, &license_manager.0).await?;
 
     let duration_ms = duration_ms(samples.len());
     if samples.len() < MIN_DICTATION_SAMPLES {

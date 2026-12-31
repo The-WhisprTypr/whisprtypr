@@ -47,6 +47,7 @@ function formatModelName(modelId: string): string {
 }
 
 export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewProps) {
+  const pro = useAppStore((s) => s.pro);
   const {
     settings,
     selectedModel,
@@ -255,6 +256,34 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
             >
               Upgrade →
             </button>
+          </div>
+        </div>
+      )}
+
+      {!pro && (
+        <div className="px-4 pt-3 sm:px-6 sm:pt-4 xl:px-10 xl:pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-canvas-soft px-4 py-2.5 sm:px-5">
+            <span className="body-sm text-ink min-w-0">
+              {selectedModel?.id === "tinyasr"
+                ? "You are on the free plan: dictate as much as you like with TinyASR."
+                : "You are on the free plan. Choose TinyASR to keep dictating for free, as much as you like."}
+            </span>
+            <span className="flex items-center gap-4">
+              {selectedModel?.id !== "tinyasr" && (
+                <button
+                  className="caption-strong text-ink hover:text-primary transition-colors whitespace-nowrap"
+                  onClick={() => onNavigate("models")}
+                >
+                  Open Models
+                </button>
+              )}
+              <button
+                className="caption-strong text-primary hover:text-ink transition-colors whitespace-nowrap"
+                onClick={() => onNavigate("license")}
+              >
+                Get Pro
+              </button>
+            </span>
           </div>
         </div>
       )}

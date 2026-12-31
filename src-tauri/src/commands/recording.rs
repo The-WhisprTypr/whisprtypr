@@ -64,7 +64,8 @@ pub async fn start_recording(
 ) -> CommandResult<()> {
     let recorder = recorder.0.clone();
 
-    crate::ensure_app_access_verified(&db.0, &license_manager.0).await?;
+    let settings = db.0.get_settings().map_err(CommandError::Database)?;
+    crate::ensure_model_access(&db.0, &license_manager.0, &settings.selected_model_id).await?;
 
     if !rate_limiter.0.check("start_recording") {
         return Err(crate::CommandError::Recording(
@@ -72,10 +73,7 @@ pub async fn start_recording(
         ));
     }
 
-    let input_device_name =
-        db.0.get_settings()
-            .map_err(CommandError::Database)?
-            .input_device_name;
+    let input_device_name = settings.input_device_name;
 
     debug!("start_recording called");
     // Opening an audio device can take a while, so keep it off the async threads.
@@ -149,7 +147,8 @@ pub async fn save_temp_audio(
     let db = db.0.clone();
     let license_manager = license_manager.0.clone();
 
-    crate::ensure_app_access_verified(&db, &license_manager).await?;
+    let model = db.get_settings().map_err(CommandError::Database)?.selected_model_id;
+    crate::ensure_model_access(&db, &license_manager, &model).await?;
 
     let temp_dir = app
         .path()

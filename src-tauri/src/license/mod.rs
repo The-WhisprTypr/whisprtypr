@@ -1,5 +1,6 @@
 pub mod api;
 pub mod cache;
+pub mod creem;
 pub mod device;
 pub mod manager;
 pub mod models;

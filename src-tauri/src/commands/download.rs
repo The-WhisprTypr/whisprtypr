@@ -280,7 +280,7 @@ pub async fn download_model(
     let license_manager = license_manager.0.clone();
     let downloader = downloader.0.clone();
 
-    crate::ensure_app_access_verified(&db, &license_manager).await?;
+    crate::ensure_model_access(&db, &license_manager, &model_id).await?;
 
     let app_clone = app.clone();
     let model_id_clone = model_id.clone();

@@ -1,5 +1,5 @@
 /**
- * License API - Polar.sh License Key Management with Trial Support
+ * License keys and the 7-day trial. New keys come from Creem, older ones from Polar.
  */
 
 import { invoke } from "@tauri-apps/api/core";
@@ -61,7 +61,7 @@ export async function activateLicense(
 }
 
 /**
- * Validate the current license with Polar API
+ * Validate the current license online
  */
 export async function validateLicense(): Promise<LicenseData> {
   return await invoke<LicenseData>("validate_license");
@@ -114,7 +114,7 @@ export async function getTrialStatus(): Promise<{
 }
 
 /**
- * Check if app can be used (has valid license or active trial)
+ * Whether this device has Pro: a valid license or a running trial. Without it the free plan applies.
  */
 export async function canUseApp(): Promise<{
   canUse: boolean;

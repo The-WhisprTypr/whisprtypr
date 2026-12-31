@@ -1,7 +1,7 @@
 use crate::{
     database::VocabularyEntry,
     post_process::{PostProcessor, ProcessOptions, VocabularyEntry as PostProcessVocabularyEntry},
-    CommandError, CommandResult, DbState,
+    CommandError, CommandResult, DbState, LicenseManagerState,
 };
 use tauri::State;
 
@@ -10,6 +10,7 @@ use tauri::State;
 #[tauri::command]
 pub fn post_process_text(
     db: State<DbState>,
+    license_manager: State<LicenseManagerState>,
     text: String,
     language: Option<String>,
 ) -> CommandResult<String> {
@@ -28,9 +29,13 @@ pub fn post_process_text(
         .collect();
     let processor = PostProcessor::with_vocabulary(&entries);
     let live = language.is_none();
+    // Voice commands and code dictation are part of Pro. Without it the words are typed as said.
+    let extras = live
+        && (settings.voice_commands_enabled || settings.code_dictation_enabled)
+        && crate::has_pro(&db.0, &license_manager.0);
     let options = ProcessOptions {
-        key_commands: live && settings.voice_commands_enabled,
-        code: live && settings.code_dictation_enabled,
+        key_commands: extras && settings.voice_commands_enabled,
+        code: extras && settings.code_dictation_enabled,
     };
     let processed = processor.process_with(&sanitized, options);
 
@@ -50,12 +55,19 @@ pub fn post_process_text(
 }
 
 #[tauri::command]
-pub fn extract_voice_commands(db: State<DbState>, text: String) -> CommandResult<String> {
+pub fn extract_voice_commands(
+    db: State<DbState>,
+    license_manager: State<LicenseManagerState>,
+    text: String,
+) -> CommandResult<String> {
     let sanitized =
         crate::utils::sanitize_text(&text, 100_000).map_err(crate::CommandError::PostProcessing)?;
 
     if sanitized.is_empty() {
         return Ok(String::new());
+    }
+    if !crate::has_pro(&db.0, &license_manager.0) {
+        return Ok(sanitized);
     }
 
     let processor = build_processor(&db)?;

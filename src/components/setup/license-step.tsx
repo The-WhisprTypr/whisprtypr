@@ -218,7 +218,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
                         Start 7-day free trial
                       </h4>
                       <p className="text-xs text-body-muted mt-1.5">
-                        Try all features free for 7 days. No credit card required.
+                        Everything, free for 7 days, no card. After that you keep dictating for free with TinyASR.
                       </p>
                     </div>
                   </div>
@@ -246,10 +246,10 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
 
               <div className="pt-4 mt-4 border-t border-hairline-soft text-center">
                 <button
-                  onClick={() => openUrl("https://whisprtypr.app")}
+                  onClick={() => openUrl("https://whisprtypr.app/pricing")}
                   className="paper-button cursor-pointer"
                 >
-                  Purchase a license
+                  See what Pro costs
                 </button>
               </div>
             </section>
@@ -327,7 +327,9 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
               Continue
             </button>
           ) : (
-            <p className="text-[11px] text-body-muted">Start a trial or enter a key to continue.</p>
+            <button onClick={onNext} className="paper-button-outline cursor-pointer">
+              Continue with the free plan
+            </button>
           )}
         </div>
       </div>

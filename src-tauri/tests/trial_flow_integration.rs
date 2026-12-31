@@ -196,8 +196,8 @@ fn db_license_core_rejects_stale_validation() {
     let mut license = create_active_license(false, false);
     let now = Utc::now();
 
-    // Set validation to 25 hours ago (> 24 hours)
-    license.last_validated_at = Some((now - Duration::hours(25)).to_rfc3339());
+    // Longer ago than the 30 days it may be offline
+    license.last_validated_at = Some((now - Duration::days(31)).to_rfc3339());
     assert!(!db_license_allows_usage_core(&license, now));
 }
 

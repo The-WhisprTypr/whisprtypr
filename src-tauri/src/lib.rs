@@ -122,6 +122,9 @@ pub enum CommandError {
     Hotkey(String),
     #[error("Grammar error: {0}")]
     Grammar(String),
+    /// Something the free plan does not include. The text is shown as it is.
+    #[error("{0}")]
+    Plan(String),
 }
 
 fn user_facing_license_error(error: &str) -> &'static str {
@@ -747,7 +750,37 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
-/// Gate for everything that needs a licence or trial.
+/// The model that dictates without a licence, for ever and without a limit.
+pub const FREE_MODEL_ID: &str = "tinyasr";
+
+/// Whether this device has Pro right now, from what is stored on it. Never goes online.
+pub fn has_pro(db: &Database, license_manager: &LicenseManager) -> bool {
+    license_manager.is_cached_license_valid()
+        || has_active_trial(db)
+        || db.get_license().is_ok_and(|l| db_license_allows_usage(&l))
+}
+
+/// Gate for dictation: the free model is open to everyone, the others need Pro.
+async fn ensure_model_access(
+    db: &Database,
+    license_manager: &LicenseManager,
+    model_id: &str,
+) -> CommandResult<()> {
+    if model_id == FREE_MODEL_ID {
+        return Ok(());
+    }
+    ensure_app_access_verified(db, license_manager)
+        .await
+        .map_err(|e| match e {
+            CommandError::Plan(_) => CommandError::Plan(
+                "This model is part of Pro. Choose TinyASR under Models to keep dictating for free."
+                    .to_string(),
+            ),
+            other => other,
+        })
+}
+
+/// Gate for everything that is part of Pro: a licence or a running trial.
 ///
 /// Runs several times per dictation, so it only goes online when nothing stored on this device
 /// answers the question. The cached licence is renewed in the background.
@@ -756,8 +789,8 @@ async fn ensure_app_access_verified(
     license_manager: &LicenseManager,
 ) -> CommandResult<()> {
     let denied = || {
-        Err(CommandError::License(
-            "A valid license or active trial is required.".to_string(),
+        Err(CommandError::Plan(
+            "This is part of Pro. You can get it under License.".to_string(),
         ))
     };
 
@@ -877,5 +910,29 @@ mod model_compatibility_tests {
         // Multilingual whisper allows standard codes or auto
         assert!(is_model_language_supported("large-v3", "auto"));
         assert!(is_model_language_supported("large-v3", "de"));
+    }
+}
+
+#[cfg(test)]
+mod free_plan_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn without_a_licence_only_the_free_model_dictates() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::new(dir.path().to_path_buf()).unwrap();
+        let manager = LicenseManager::with_org_id("test", "http://127.0.0.1:9");
+        if manager.is_cached_license_valid() {
+            return; // Another test holds a licence on this machine right now.
+        }
+
+        assert!(!has_pro(&db, &manager));
+        assert!(ensure_model_access(&db, &manager, FREE_MODEL_ID).await.is_ok());
+        for model in ["parakeet-v3", "large-v3", "cloud:groq:whisper-large-v3"] {
+            let error = ensure_model_access(&db, &manager, model).await.unwrap_err();
+            assert!(error.to_string().contains("TinyASR"), "{error}");
+        }
+        let error = ensure_app_access_verified(&db, &manager).await.unwrap_err();
+        assert!(matches!(error, CommandError::Plan(_)));
     }
 }

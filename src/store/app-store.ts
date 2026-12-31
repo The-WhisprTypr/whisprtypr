@@ -74,6 +74,10 @@ interface AppStore extends AppState {
   hotkeysPaused: boolean;
   setHotkeysPaused: (paused: boolean) => void;
 
+  /** False on the free plan. The backend decides; this only keeps the interface honest. */
+  pro: boolean;
+  setPro: (pro: boolean) => void;
+
   // Cloud providers
   cloudProviders: CloudProviderInfo[];
   refreshCloudProviders: () => Promise<void>;
@@ -100,6 +104,7 @@ const initialState: AppState & {
   isInitialized: boolean;
   modelReady: boolean;
   hotkeysPaused: boolean;
+  pro: boolean;
 } = {
   isInitialized: false,
   isFirstLaunch: true,
@@ -111,6 +116,7 @@ const initialState: AppState & {
   modelStatus: "not-downloaded",
   modelReady: false,
   hotkeysPaused: false,
+  pro: true,
   selectedModel: null,
   downloadProgress: 0,
   settings: DEFAULT_SETTINGS,
@@ -192,6 +198,8 @@ export const useAppStore = create<AppStore>()((set, get) => ({
     set({ currentSetupStep: newStep });
     dbSetCurrentSetupStep(newStep).catch(console.error);
   },
+
+  setPro: (pro) => set({ pro }),
 
   // Recording actions
   setRecordingStatus: (status) => set({ recordingStatus: status }),

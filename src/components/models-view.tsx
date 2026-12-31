@@ -69,6 +69,7 @@ export function ModelsView(_props: ModelsViewProps) {
     markModelDownloaded,
     setAvailableModels,
   } = useAppStore();
+  const pro = useAppStore((s) => s.pro);
   const availableModels = useAvailableModels();
   const isInitialized = useIsInitialized();
   const { success: toastSuccess, error: toastError } = useToast();
@@ -584,6 +585,11 @@ export function ModelsView(_props: ModelsViewProps) {
                             >
                               {model.name}
                             </h3>
+                            {!pro && (
+                              <span className="caption-strong text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                                {model.id === "tinyasr" ? "Free" : "Pro"}
+                              </span>
+                            )}
                             {isActive && (
                               <span className="caption-strong text-primary bg-primary/10 px-2 py-0.5 rounded-full">
                                 Active

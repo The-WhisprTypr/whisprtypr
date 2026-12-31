@@ -1,7 +1,6 @@
 import { DashboardSidebar, type Page } from "@/components/dashboard-sidebar";
 import { MainView } from "@/components/main-view";
 import { SetupWizard } from "@/components/setup";
-import { TrialExpiredView } from "@/components/trial-expired-view";
 import { Toaster } from "@/components/ui/sonner";
 import { canUseApp } from "@/lib/license-api";
 import { checkForUpdates, downloadAndInstallUpdate, formatProgress, relaunchApp } from "@/lib/updater-api";
@@ -60,9 +59,10 @@ function AppContent() {
     try {
       const status = await canUseApp();
       setAccessState(status);
+      useAppStore.getState().setPro(status.canUse);
     } catch (err) {
-      console.error("Failed to check app access:", err);
-      setAccessState({ canUse: false, reason: "no_license" });
+      // Keep what was known: the backend checks every dictation anyway.
+      console.error("Failed to check the plan:", err);
     }
   };
 
@@ -85,6 +85,11 @@ function AppContent() {
     };
 
     checkAccess();
+    // A trial can end while the app stays open for days.
+    const timer = setInterval(() => {
+      if (isInitialized && setupComplete) void refreshAccessState();
+    }, 60 * 60 * 1000);
+    return () => clearInterval(timer);
   }, [isInitialized, setupComplete]);
 
   useEffect(() => {
@@ -173,19 +178,6 @@ function AppContent() {
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Checking license...</p>
         </div>
-      </div>
-    );
-  }
-
-  if (accessState && !accessState.canUse) {
-    return (
-      <div className="h-full w-full">
-        <TrialExpiredView
-          onLicenseActivated={handleLicenseActivated}
-          reason={
-            accessState.reason === "trial_expired" ? "trial_expired" : "no_license"
-          }
-        />
       </div>
     );
   }

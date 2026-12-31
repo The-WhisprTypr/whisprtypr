@@ -186,7 +186,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                            "h-1.5 w-1.5",
                            hasAccess ? "fill-primary text-primary" : "fill-on-dark-muted text-on-dark-muted"
                          )} />
-                         {isActiveLicense ? "Active" : isTrial ? "Trial" : "Not activated"}
+                         {isActiveLicense ? "Active" : isTrial ? "Trial" : "Free"}
                       </span>
                     </p>
                     <h2 className="display-md text-on-dark">
@@ -196,7 +196,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                           <>Trial in progress.</>
                         ) : (
                           <>
-                            Whisprtypr is <span className="text-primary">unlocked</span> with a license.
+                            You are on the <span className="text-primary">free</span> plan.
                           </>
                         )}
                       </h2>
@@ -205,7 +205,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                           ? statusMessage || "Your license is valid and active on this device."
                           : isTrial
                             ? statusMessage || "Your trial is active on this device."
-                            : "Activate a license to unlock unlimited transcriptions, all models, and premium features."}
+                            : "Dictation with TinyASR is free, without a limit. Pro adds every model, live typing, recordings, voice commands, code dictation, translation and AI clean-up."}
                       </p>
                   </div>
 
@@ -378,7 +378,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                       <h3
                         className="display-xs text-ink"
                       >
-                        Unlock unlimited transcriptions and premium models.
+                        Get everything with Pro. Pay once, keep it.
                       </h3>
                       <p className="body-sm text-body-muted mt-2 max-w-md">
                         Every license supports ongoing development and keeps your voice data local.
@@ -386,10 +386,10 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                     </div>
                     <div className="flex flex-wrap gap-2 @xl:justify-end">
                       <button
-                        onClick={() => openUrl("https://github.com/The-Whisprtypr/whisprtypr")}
+                        onClick={() => openUrl("https://whisprtypr.app/pricing")}
                         className="paper-button-primary cursor-pointer"
                       >
-                        Learn more
+                        See the price
                       </button>
                       <button
                         onClick={() => openUrl("https://github.com/The-Whisprtypr/whisprtypr/releases/latest")}

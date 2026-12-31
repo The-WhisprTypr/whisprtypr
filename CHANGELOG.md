@@ -6,6 +6,13 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ## Unreleased
 
+### Added
+- **Free plan**: dictation with TinyASR is free, without a time or word limit. When the 7-day trial ends, the app goes on with TinyASR instead of stopping. Pro adds the other models, type while speaking, file transcription, voice commands, code dictation, translation, AI formatting and cloud models.
+- Licences bought through Creem. Keys from Polar keep working.
+
+### Changed
+- A licence works for 30 days without the internet. It was one day.
+
 ## 1.1.1
 
 ### Fixed

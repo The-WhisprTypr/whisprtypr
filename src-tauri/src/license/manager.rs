@@ -3,6 +3,7 @@ use reqwest::Client;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use crate::license::creem;
 use crate::license::cache::{clear_cache, load_cache, store_cache};
 use crate::license::device::{get_device_conditions, get_device_meta};
 use crate::license::models::{
@@ -16,6 +17,7 @@ pub struct LicenseManager {
     client: Client,
     pub org_id: String,
     pub api_base: String,
+    pub creem_base: String,
     pub last_online_attempt: Mutex<Option<chrono::DateTime<chrono::Utc>>>,
 }
 
@@ -34,6 +36,12 @@ impl LicenseManager {
             client,
             org_id: org_id.to_string(),
             api_base: api_base.to_string(),
+            // Tests bring their own server for both.
+            creem_base: if api_base == POLAR_API_BASE {
+                creem::API_BASE.to_string()
+            } else {
+                format!("{api_base}/creem")
+            },
             last_online_attempt: Mutex::new(None),
         }
     }
@@ -133,6 +141,30 @@ impl LicenseManager {
             "Activating license on device: {} ({})",
             device_label, device_id
         );
+
+        // New licences are sold through Creem. Older keys are Polar's, so ask there next.
+        let creem_trouble = match creem::activate(
+            &self.client,
+            &self.creem_base,
+            license_key,
+            &device_label,
+        )
+        .await
+        {
+            Ok((data, activation_id)) => {
+                return self.remember(license_key, activation_id, data, device_id, device_label);
+            }
+            Err(creem::Error::Refused(why)) if why.to_lowercase().contains("limit") => {
+                return Err("Activation limit reached. Please deactivate from another device first."
+                    .to_string());
+            }
+            Err(creem::Error::Refused(why)) => {
+                error!("Licence refused by Creem: {}", why);
+                return Err("This license has been disabled or has expired.".to_string());
+            }
+            Err(creem::Error::Unknown) => None,
+            Err(creem::Error::Unreachable(why)) => Some(why),
+        };
 
         let request = ActivateRequest {
             key: license_key.to_string(),
@@ -279,6 +311,10 @@ impl LicenseManager {
             )
         } else if status.as_u16() == 404 {
             error!("License key not found");
+            // Polar does not know it, and Creem could not be asked: that is no verdict.
+            if let Some(why) = creem_trouble {
+                return Err(why);
+            }
             Err("Invalid license key. Please check and try again.".to_string())
         } else if status.as_u16() == 422 {
             let _err: PolarError = serde_json::from_str(&body).unwrap_or(PolarError {
@@ -295,6 +331,76 @@ impl LicenseManager {
         }
     }
 
+    /// Store a licence that was just activated.
+    fn remember(
+        &self,
+        license_key: &str,
+        activation_id: String,
+        data: ValidateResponse,
+        device_id: String,
+        device_label: String,
+    ) -> Result<LicenseInfo, String> {
+        let cache = crate::license::models::CachedLicense {
+            license_key: license_key.to_string(),
+            license_key_id: data.id.clone(),
+            activation_id: activation_id.clone(),
+            device_id: device_id.clone(),
+            device_label: device_label.clone(),
+            customer_email: None,
+            customer_name: None,
+            benefit_id: data.benefit_id.clone(),
+            expires_at: data.expires_at.clone(),
+            last_validated_at: chrono::Utc::now().to_rfc3339(),
+            status: data.status.clone(),
+            usage: data.usage,
+            validations: data.validations,
+            integrity_hash: String::new(),
+            cache_version: CACHE_VERSION,
+        };
+        store_cache(&cache)?;
+        info!("License activated successfully!");
+
+        Ok(LicenseInfo {
+            license_key: cache.license_key,
+            display_key: data.display_key.clone(),
+            status: self.check_license_status_from_validate(&data),
+            activation_id: Some(activation_id),
+            customer_email: None,
+            customer_name: None,
+            benefit_id: Some(data.benefit_id),
+            expires_at: data.expires_at,
+            limit_activations: data.limit_activations,
+            usage: data.usage,
+            limit_usage: None,
+            validations: data.validations,
+            last_validated_at: data.last_validated_at,
+            device_id,
+            device_label,
+        })
+    }
+
+    /// Ask whichever service sold this licence.
+    async fn ask_seller(
+        &self,
+        license_key: &str,
+        activation_id: &str,
+        benefit_id: Option<String>,
+    ) -> Result<ValidateResponse, String> {
+        if activation_id.starts_with(creem::PREFIX) {
+            return creem::validate(&self.client, &self.creem_base, license_key, activation_id).await;
+        }
+        crate::license::api::perform_validate(
+            &self.client,
+            &self.org_id,
+            &self.api_base,
+            license_key,
+            activation_id,
+            benefit_id,
+            Some(1),
+        )
+        .await
+    }
+
     pub async fn validate(&self) -> Result<LicenseInfo, String> {
         let device_id = crate::license::device::get_device_id();
         let device_label = crate::license::device::get_device_label();
@@ -302,18 +408,15 @@ impl LicenseManager {
         let cache = load_cache();
 
         if let Some(ref cached) = cache {
-            info!("Validating license with Polar API...");
+            info!("Validating license...");
 
-            match crate::license::api::perform_validate(
-                &self.client,
-                &self.org_id,
-                &self.api_base,
-                &cached.license_key,
-                &cached.activation_id,
-                Some(cached.benefit_id.clone()),
-                Some(1),
-            )
-            .await
+            match self
+                .ask_seller(
+                    &cached.license_key,
+                    &cached.activation_id,
+                    Some(cached.benefit_id.clone()),
+                )
+                .await
             {
                 Ok(data) => {
                     let license_status = self.check_license_status_from_validate(&data);
@@ -355,7 +458,7 @@ impl LicenseManager {
                 Err(error) => match self.classify_validate_error(&error) {
                     LicenseValidationOutcome::Granted => {}
                     LicenseValidationOutcome::Rejected => {
-                        warn!("License rejected by Polar - clearing cache: {}", error);
+                        warn!("License rejected - clearing cache: {}", error);
                         let _ = clear_cache();
                         return Err(
                             "License validation was rejected. Please activate again.".to_string()
@@ -383,16 +486,7 @@ impl LicenseManager {
 
         info!("Validating license from stored activation...");
 
-        let data = crate::license::api::perform_validate(
-            &self.client,
-            &self.org_id,
-            &self.api_base,
-            license_key,
-            activation_id,
-            None,
-            Some(1),
-        )
-        .await?;
+        let data = self.ask_seller(license_key, activation_id, None).await?;
 
         let license_status = self.check_license_status_from_validate(&data);
 
@@ -485,6 +579,11 @@ impl LicenseManager {
     ) -> Result<(), String> {
         info!("Deactivating license from device...");
 
+        if activation_id.starts_with(creem::PREFIX) {
+            creem::deactivate(&self.client, &self.creem_base, license_key, activation_id).await?;
+            return clear_cache();
+        }
+
         let request = DeactivateRequest {
             key: license_key.to_string(),
             organization_id: self.org_id.clone(),
@@ -560,6 +659,7 @@ impl LicenseManager {
         match key.status.as_str() {
             "revoked" => return LicenseStatus::Revoked,
             "disabled" => return LicenseStatus::Disabled,
+            "expired" => return LicenseStatus::Expired,
             _ => {}
         }
 
@@ -578,6 +678,7 @@ impl LicenseManager {
         match data.status.as_str() {
             "revoked" => return LicenseStatus::Revoked,
             "disabled" => return LicenseStatus::Disabled,
+            "expired" => return LicenseStatus::Expired,
             _ => {}
         }
 

@@ -171,6 +171,7 @@ strip = false
 [dev-dependencies]
 tempfile = "3.23.0"
 httpmock = "0.7"
+tokio = { version = "1", features = ["macros"] }
 
 [patch.crates-io]
 esaxx-rs = { path = "vendor/esaxx-rs" }

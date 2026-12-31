@@ -5,6 +5,9 @@ use whisprtypr_lib::database::{Database, LicenseData};
 use whisprtypr_lib::downloader::ModelDownloader;
 use whisprtypr_lib::license::{clear_cache, LicenseManager, LicenseStatus};
 use whisprtypr_lib::post_process::PostProcessor;
+
+/// All tests share the one licence file of this computer, so they take turns.
+static LICENCE_FILE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 use whisprtypr_lib::{
     calculate_trial_integrity_hash, db_license_allows_usage, generate_trial_salt,
     has_active_trial_core,
@@ -48,6 +51,7 @@ fn trial_license(started_at: chrono::DateTime<Utc>) -> LicenseData {
 
 #[test]
 fn e2e_first_launch_trial_then_expiry_blocks_backend_access() {
+    let _turn = LICENCE_FILE.blocking_lock();
     let (_dir, db) = test_database();
 
     let initial = db.get_license().unwrap();
@@ -70,6 +74,7 @@ fn e2e_first_launch_trial_then_expiry_blocks_backend_access() {
 
 #[test]
 fn e2e_tampered_trial_is_blocked_and_cannot_restore_access_by_clearing_license() {
+    let _turn = LICENCE_FILE.blocking_lock();
     let (_dir, db) = test_database();
     let mut license = trial_license(Utc::now());
     license.trial_integrity_hash = Some("tampered".to_string());
@@ -87,6 +92,7 @@ fn e2e_tampered_trial_is_blocked_and_cannot_restore_access_by_clearing_license()
 
 #[test]
 fn e2e_onboarding_selects_model_completes_setup_and_persists() {
+    let _turn = LICENCE_FILE.blocking_lock();
     let dir = tempfile::tempdir().unwrap();
     let app_data_dir = dir.path().join("app-data");
     let models_dir = app_data_dir.join("models");
@@ -127,6 +133,7 @@ fn e2e_onboarding_selects_model_completes_setup_and_persists() {
 
 #[test]
 fn e2e_dictation_post_processing_history_search_and_cleanup() {
+    let _turn = LICENCE_FILE.blocking_lock();
     let (_dir, db) = test_database();
     let processor = PostProcessor::new();
     let processed = processor
@@ -159,6 +166,7 @@ fn e2e_dictation_post_processing_history_search_and_cleanup() {
 
 #[tokio::test]
 async fn e2e_failed_license_activation_keeps_trial_state_and_backend_access() {
+    let _turn = LICENCE_FILE.lock().await;
     let _ = clear_cache();
     let (_dir, db) = test_database();
     let trial = trial_license(Utc::now());
@@ -196,6 +204,7 @@ async fn e2e_failed_license_activation_keeps_trial_state_and_backend_access() {
 
 #[tokio::test]
 async fn e2e_db_backed_license_recovers_after_cache_loss() {
+    let _turn = LICENCE_FILE.lock().await;
     let _ = clear_cache();
     let (_dir, db) = test_database();
     db.save_license(&LicenseData {
@@ -285,6 +294,7 @@ async fn e2e_db_backed_license_recovers_after_cache_loss() {
 
 #[tokio::test]
 async fn e2e_trial_to_license_activation_validation_and_deactivation() {
+    let _turn = LICENCE_FILE.lock().await;
     let _ = clear_cache();
     let (_dir, db) = test_database();
     db.save_license(&trial_license(Utc::now() - Duration::days(6)))
@@ -430,6 +440,7 @@ async fn e2e_trial_to_license_activation_validation_and_deactivation() {
 
 #[tokio::test]
 async fn e2e_model_download_updates_database_and_survives_reopen() {
+    let _turn = LICENCE_FILE.lock().await;
     let server = MockServer::start();
     let mock = server.mock(|when, then| {
         when.method(GET).path("/ggml-base.bin");
@@ -470,4 +481,89 @@ async fn e2e_model_download_updates_database_and_survives_reopen() {
         reopened_model.download_path,
         Some(downloaded_path.to_string_lossy().to_string())
     );
+}
+
+/// Bought through Creem, used, refunded: the whole life of a new licence.
+#[tokio::test]
+async fn e2e_creem_license_from_purchase_to_refund() {
+    let _turn = LICENCE_FILE.lock().await;
+    let _ = clear_cache();
+    let server = MockServer::start();
+    let answer = |status: &str, instance: serde_json::Value| {
+        json!({
+            "id": "lic_1", "object": "license", "mode": "prod", "key": "creem-key",
+            "product_id": "prod_3sFjfy0uQmNlUVV9w1g7LK", "status": status, "activation": 1,
+            "activation_limit": 3, "expires_at": null, "created_at": "2027-01-02T00:00:00Z",
+            "store_id": "sto_1", "instance": instance
+        })
+    };
+    let here = json!({ "id": "ins_1", "object": "license-instance", "mode": "prod", "name": "PC", "status": "active", "created_at": "2027-01-02T00:00:00Z" });
+
+    let looked_up = server.mock(|when, then| {
+        when.method(POST).path("/creem/validate").json_body(json!({ "key": "creem-key" }));
+        then.status(200).json_body(answer("inactive", json!(null)));
+    });
+    let activated = server.mock(|when, then| {
+        when.method(POST).path("/creem/activate").body_contains("instance_name");
+        then.status(200).json_body(answer("active", here.clone()));
+    });
+    let polar = server.mock(|when, then| {
+        when.method(POST).path("/activate");
+        then.status(500);
+    });
+
+    let manager = LicenseManager::with_org_id("e2e-org", &server.base_url());
+    let bought = manager.activate("creem-key").await.unwrap();
+    looked_up.assert();
+    activated.assert();
+    polar.assert_hits(0);
+    assert_eq!(bought.status, LicenseStatus::Granted);
+    assert_eq!(bought.activation_id.as_deref(), Some("creem:ins_1"));
+    assert_eq!(bought.limit_activations, Some(3));
+    assert!(manager.is_cached_license_valid());
+
+    let mut refunded = server.mock(|when, then| {
+        when.method(POST).path("/creem/validate").body_contains("ins_1");
+        then.status(200).json_body(answer("disabled", here.clone()));
+    });
+    let after = manager.validate().await.unwrap();
+    refunded.assert();
+    assert_eq!(after.status, LicenseStatus::Disabled);
+    assert!(!manager.is_cached_license_valid());
+
+    refunded.delete();
+    let freed = server.mock(|when, then| {
+        when.method(POST).path("/creem/deactivate").body_contains("ins_1");
+        then.status(200).json_body(answer("active", json!(null)));
+    });
+    manager.deactivate().await.unwrap();
+    freed.assert();
+    let _ = clear_cache();
+}
+
+/// Someone who bought before Creem keeps a working licence, also when it is entered again.
+#[tokio::test]
+async fn e2e_polar_key_still_activates_when_creem_does_not_know_it() {
+    let _turn = LICENCE_FILE.lock().await;
+    let _ = clear_cache();
+    let server = MockServer::start();
+    let creem = server.mock(|when, then| {
+        when.method(POST).path("/creem/validate");
+        then.status(404).json_body(json!({ "status": 404, "error": "Bad Request", "message": ["License not found"] }));
+    });
+    let polar = server.mock(|when, then| {
+        when.method(POST).path("/activate").body_contains("old-key");
+        then.status(200).json_body(json!({
+            "id": "polar_activation", "license_key_id": "lk", "label": "PC", "created_at": "2026-10-01T00:00:00Z",
+            "license_key": { "id": "lk", "organization_id": "e2e-org", "customer_id": "c", "benefit_id": "b", "key": "old-key",
+                "display_key": "****-old", "status": "granted", "usage": 0, "validations": 0, "limit_activations": 1, "expires_at": null }
+        }));
+    });
+    let manager = LicenseManager::with_org_id("e2e-org", &server.base_url());
+    let old = manager.activate("old-key").await.unwrap();
+    creem.assert();
+    polar.assert();
+    assert_eq!(old.activation_id.as_deref(), Some("polar_activation"));
+    assert!(manager.is_cached_license_valid());
+    let _ = clear_cache();
 }

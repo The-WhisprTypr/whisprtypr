@@ -7,8 +7,9 @@ pub const POLAR_API_BASE: &str = "https://api.polar.sh/v1/customer-portal/licens
 /// Your Polar.sh Organization UUID - get from polar.sh dashboard settings
 pub const POLAR_ORG_ID: &str = "51b31898-f34d-4f72-a175-26c8f6c8d828";
 
-/// Offline grace period in hours - license works offline for this duration
-pub const OFFLINE_GRACE_HOURS: i64 = 24; // 24 hours
+/// How long a paid licence keeps working without any contact with the licence server. A licence
+/// that was refunded or switched off is noticed at the next background check, long before this.
+pub const OFFLINE_GRACE_HOURS: i64 = 30 * 24;
 
 /// Minimum interval between online license re-validations.
 ///
