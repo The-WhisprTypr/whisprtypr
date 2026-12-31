@@ -16,7 +16,7 @@ import "./App.css";
 type AppAccessState = {
   canUse: boolean;
   reason: "licensed" | "trial" | "trial_expired" | "no_license";
-  daysRemaining?: number;
+  daysRemaining: number | null;
 };
 
 const UPDATE_TOAST = "app-update";
@@ -188,7 +188,7 @@ function AppContent() {
       <main className="flex-1 min-w-0 bg-background">
         <MainView
           currentPage={currentPage}
-          trialDaysRemaining={accessState?.daysRemaining}
+          trialDaysRemaining={accessState?.daysRemaining ?? undefined}
           onLicenseChange={handleLicenseActivated}
           onNavigate={handleNavigate}
         />

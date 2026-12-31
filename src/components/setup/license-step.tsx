@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
     activateLicense,
     getLicense,
-    isLicenseActive,
+    hasPro,
     startTrial,
     type LicenseData,
 } from "@/lib/license-api";
@@ -103,7 +103,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
     }
   };
 
-  const isActive = license ? isLicenseActive(license.status) : false;
+  const isActive = license ? hasPro(license.status) : false;
   const isTrial = license?.status === "trial";
   const canProceed = isActive || isTrial;
 
@@ -175,7 +175,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
                 <p className="text-[11px] text-body mt-0.5">
                   {isTrial
                     ? `${license?.trial_days_remaining ?? 7} days remaining`
-                    : "Your license is activated"}
+                    : `Whisprtypr ${license?.plan ?? "Pro"} is active on this computer`}
                 </p>
               </div>
             </div>
@@ -246,7 +246,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
 
               <div className="pt-4 mt-4 border-t border-hairline-soft text-center">
                 <button
-                  onClick={() => openUrl("https://whisprtypr.app/pricing")}
+                  onClick={() => openUrl("https://whisprtypr.app/#pricing")}
                   className="paper-button cursor-pointer"
                 >
                   See what Pro costs
@@ -268,7 +268,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
               </div>
 
               <p className="text-xs text-body-muted mb-4">
-                Your license key was sent to your email after purchase.
+                It was shown after you paid and is in the e-mail from Creem. Older keys work too.
               </p>
 
               <div className="space-y-4">

@@ -237,7 +237,7 @@ pub(crate) async fn extract_youtube_audio(
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(crate::license::models::CREATE_NO_WINDOW);
+        command.creation_flags(crate::license::CREATE_NO_WINDOW);
     }
 
     let output = tokio::task::spawn_blocking(move || command.output())

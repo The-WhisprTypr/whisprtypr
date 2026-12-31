@@ -26,9 +26,8 @@ use audio::AudioRecorder;
 use database::Database;
 use downloader::ModelDownloader;
 use error_reporting::ErrorReporter;
-use license::{get_device_id, LicenseManager, LicenseStatus, models::OFFLINE_GRACE_HOURS};
+use license::{LicenseError, LicenseManager};
 use log::{debug, info, warn};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -114,8 +113,9 @@ pub enum CommandError {
     Download(String),
     #[error("Text injection error: {0}")]
     TextInjection(String),
-    #[error("License error: {0}")]
-    License(String),
+    /// Shown as it is, like `Plan`.
+    #[error("{0}")]
+    License(#[from] LicenseError),
     #[error("Post-processing error: {0}")]
     PostProcessing(String),
     #[error("Hotkey error: {0}")]
@@ -127,208 +127,16 @@ pub enum CommandError {
     Plan(String),
 }
 
-fn user_facing_license_error(error: &str) -> &'static str {
-    let lower = error.to_lowercase();
-
-    if lower.contains("no license") || lower.contains("not activated") {
-        return "No active license was found. Please activate your license key.";
-    }
-
-    if lower.contains("activation limit") {
-        return "This license has reached its device limit. Please deactivate it on another device first.";
-    }
-
-    if lower.contains("invalid license") || lower.contains("invalid request") {
-        return "That license key could not be verified. Please check the key and try again.";
-    }
-
-    if lower.contains("network") || lower.contains("connect") || lower.contains("offline") {
-        return "Could not reach the license server. Please check your internet connection and try again.";
-    }
-
-    if lower.contains("expired") {
-        return "This license has expired. Please renew or use a different license key.";
-    }
-
-    if lower.contains("revoked") || lower.contains("disabled") || lower.contains("rejected") {
-        return "This license could not be verified. Please contact support if you think this is a mistake.";
-    }
-
-    "License verification failed. Please try again."
-}
-
 impl serde::Serialize for CommandError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        match self {
-            CommandError::License(error) => {
-                let message = format!("License error: {}", user_facing_license_error(error));
-                serializer.serialize_str(&message)
-            }
-            _ => serializer.serialize_str(self.to_string().as_ref()),
-        }
+        serializer.serialize_str(&self.to_string())
     }
 }
 
 type CommandResult<T> = Result<T, CommandError>;
-
-fn license_status_to_response(status: &LicenseStatus) -> String {
-    match status {
-        LicenseStatus::Granted | LicenseStatus::Offline => "active".to_string(),
-        LicenseStatus::Revoked => "revoked".to_string(),
-        LicenseStatus::Disabled => "disabled".to_string(),
-        LicenseStatus::Expired => "expired".to_string(),
-        LicenseStatus::Invalid => "invalid".to_string(),
-        LicenseStatus::ActivationLimitReached => "activation_limit".to_string(),
-        LicenseStatus::NotActivated => "not_activated".to_string(),
-    }
-}
-
-#[allow(unused_variables)]
-async fn verified_license_check(license_manager: &LicenseManager) -> VerifiedLicenseResult {
-    // Fast path: trust the local cache so hotkey-driven calls don't hit
-    // Polar on every push-to-talk and dictation still works offline.
-    if license_manager.is_cached_license_valid() {
-        return VerifiedLicenseResult::Granted;
-    }
-
-    match license_manager.validate_throttled().await {
-        Ok(info) => {
-            if info.status.allows_usage() {
-                VerifiedLicenseResult::Granted
-            } else {
-                VerifiedLicenseResult::Rejected
-            }
-        }
-        Err(error) => {
-            if license_manager.is_authoritative_validate_error(&error) {
-                // Authoritative rejection (revoked/disabled/invalid). The
-                // cache has already been cleared by LicenseManager. Callers
-                // must NOT fall back to a stale DB row.
-                VerifiedLicenseResult::Rejected
-            } else {
-                // Transient failure (network/5xx). Callers may fall back to
-                // the DB row / offline grace period.
-                VerifiedLicenseResult::OfflineFallback
-            }
-        }
-    }
-}
-
-/// Outcome of an online license check.
-enum VerifiedLicenseResult {
-    Granted,
-    Rejected,
-    OfflineFallback,
-}
-
-#[allow(unused_variables)]
-fn has_active_trial(db: &Database) -> bool {
-    let Ok(license) = db.get_license() else {
-        return false;
-    };
-
-    has_active_trial_core(&license, chrono::Utc::now())
-}
-
-pub fn has_active_trial_core(
-    license: &database::LicenseData,
-    now: chrono::DateTime<chrono::Utc>,
-) -> bool {
-    if license.status != "trial" {
-        return false;
-    }
-
-    let Some(trial_started) = &license.trial_started_at else {
-        return false;
-    };
-
-    let Some(trial_salt) = &license.trial_salt else {
-        return false;
-    };
-
-    let expected_hash = calculate_trial_integrity_hash(trial_started, trial_salt);
-    if license.trial_integrity_hash.as_deref() != Some(expected_hash.as_str()) {
-        warn!("Trial integrity check failed");
-        return false;
-    }
-
-    let Ok(start_date) = chrono::DateTime::parse_from_rfc3339(trial_started) else {
-        return false;
-    };
-
-    let start_date = start_date.with_timezone(&chrono::Utc);
-    if start_date > now {
-        warn!("Trial start date is in the future");
-        return false;
-    }
-
-    let days_since_start = (now - start_date).num_days();
-    (0..7).contains(&days_since_start)
-}
-
-pub fn db_license_allows_usage(license: &database::LicenseData) -> bool {
-    db_license_allows_usage_core(license, chrono::Utc::now())
-}
-
-pub fn db_license_allows_usage_core(
-    license: &database::LicenseData,
-    now: chrono::DateTime<chrono::Utc>,
-) -> bool {
-    if !license.is_activated || license.status != "active" {
-        return false;
-    }
-
-    if license.license_key.is_none() || license.activation_id.is_none() {
-        return false;
-    }
-
-    if let Some(expires_at) = &license.expires_at {
-        let Ok(expiry) = chrono::DateTime::parse_from_rfc3339(expires_at) else {
-            warn!("Stored license has invalid expiration timestamp");
-            return false;
-        };
-
-        if expiry < now {
-            return false;
-        }
-    }
-
-    let Some(last_validated_at) = &license.last_validated_at else {
-        return false;
-    };
-
-    let Ok(last_validated) = chrono::DateTime::parse_from_rfc3339(last_validated_at) else {
-        warn!("Stored license has invalid validation timestamp");
-        return false;
-    };
-
-    let last_validated = last_validated.with_timezone(&chrono::Utc);
-    if last_validated > now {
-        warn!("Stored license validation timestamp is in the future");
-        return false;
-    }
-
-    (now - last_validated).num_hours() < OFFLINE_GRACE_HOURS
-}
-
-pub fn calculate_trial_integrity_hash(trial_started_at: &str, trial_salt: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(trial_started_at.as_bytes());
-    hasher.update(get_device_id().as_bytes());
-    hasher.update(trial_salt.as_bytes());
-    hasher.update(b"whisprtypr-trial-integrity-v2");
-    hex::encode(hasher.finalize())
-}
-
-pub fn generate_trial_salt() -> String {
-    use getrandom::getrandom;
-    let mut bytes = [0u8; 32];
-    getrandom(&mut bytes).expect("Failed to generate trial salt");
-    hex::encode(bytes)
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -379,7 +187,8 @@ pub fn run() {
                 .get_settings()
                 .map(|s| s.diagnostics_enabled)
                 .unwrap_or(false);
-            app.manage(DbState(Arc::new(db)));
+            let db = Arc::new(db);
+            app.manage(DbState(db.clone()));
 
             // Initialize Sentry if diagnostics are enabled
             if let Some(dsn) = SENTRY_DSN {
@@ -416,7 +225,7 @@ pub fn run() {
             app.manage(LicenseManagerState(license_manager.clone()));
             tauri::async_runtime::spawn(async move {
                 loop {
-                    license_manager.refresh_in_background().await;
+                    license_manager.renew(&db).await;
                     tokio::time::sleep(Duration::from_secs(60 * 60)).await;
                 }
             });
@@ -587,14 +396,10 @@ pub fn run() {
             // License
             get_license,
             activate_license,
-            validate_license,
+            check_license,
             deactivate_license,
             copy_license_key,
-            clear_stored_license,
-            is_license_valid,
             start_trial,
-            get_trial_status,
-            get_device_info,
             can_use_app,
             // Utility
             get_app_data_dir,
@@ -755,9 +560,7 @@ pub const FREE_MODEL_ID: &str = "tinyasr";
 
 /// Whether this device has Pro right now, from what is stored on it. Never goes online.
 pub fn has_pro(db: &Database, license_manager: &LicenseManager) -> bool {
-    license_manager.is_cached_license_valid()
-        || has_active_trial(db)
-        || db.get_license().is_ok_and(|l| db_license_allows_usage(&l))
+    license_manager.access(db).is_pro()
 }
 
 /// Gate for dictation: the free model is open to everyone, the others need Pro.
@@ -783,57 +586,24 @@ async fn ensure_model_access(
 /// Gate for everything that is part of Pro: a licence or a running trial.
 ///
 /// Runs several times per dictation, so it only goes online when nothing stored on this device
-/// answers the question. The cached licence is renewed in the background.
+/// answers the question. The stored licence is renewed in the background.
 async fn ensure_app_access_verified(
     db: &Database,
     license_manager: &LicenseManager,
 ) -> CommandResult<()> {
-    let denied = || {
-        Err(CommandError::Plan(
-            "This is part of Pro. You can get it under License.".to_string(),
-        ))
-    };
-
-    if license_manager.is_cached_license_valid() || has_active_trial(db) {
+    if has_pro(db, license_manager) {
         return Ok(());
     }
-
-    let stored = db.get_license().ok();
-    let result = match license_manager.validate_throttled().await {
-        // The cache file is gone, for example after a failed write. The key and activation are
-        // still in the database, so ask about those.
-        Err(error) if error.contains("No license activated") => {
-            let activation = stored
-                .as_ref()
-                .filter(|l| l.is_activated)
-                .and_then(|l| Some((l.license_key.as_deref()?, l.activation_id.as_deref()?)));
-            match activation {
-                Some((key, id)) => license_manager.validate_activation(key, id).await,
-                None => return denied(),
-            }
-        }
-        other => other,
-    };
-
-    match result {
-        Ok(info) if info.status.allows_usage() => Ok(()),
-        Ok(info) => {
-            warn!("App access denied: license is {:?}", info.status);
-            denied()
-        }
-        Err(error) if license_manager.is_authoritative_validate_error(&error) => {
-            // A refused licence must not keep working through the database row.
-            warn!("App access denied: license rejected: {}", error);
-            denied()
-        }
-        Err(_) => {
-            // The licence server could not be reached: the offline grace period applies.
-            if stored.is_some_and(|l| db_license_allows_usage(&l)) {
-                Ok(())
-            } else {
-                denied()
-            }
-        }
+    match license_manager.ensure(db).await {
+        Ok(_) => Ok(()),
+        Err(LicenseError::NotActivated) => Err(CommandError::Plan(
+            "This is part of Pro. You can get it under License.".to_string(),
+        )),
+        // Somebody who paid should read why it does not work, not that they should buy it.
+        Err(LicenseError::NoAnswer) => Err(CommandError::Plan(
+            "Your license has not been checked for 30 days. Connect to the internet once to go on with Pro.".to_string(),
+        )),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -921,8 +691,8 @@ mod free_plan_tests {
     async fn without_a_licence_only_the_free_model_dictates() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::new(dir.path().to_path_buf()).unwrap();
-        let manager = LicenseManager::with_org_id("test", "http://127.0.0.1:9");
-        if manager.is_cached_license_valid() {
+        let manager = LicenseManager::with_servers("http://127.0.0.1:9", "http://127.0.0.1:9");
+        if manager.current().is_some() {
             return; // Another test holds a licence on this machine right now.
         }
 

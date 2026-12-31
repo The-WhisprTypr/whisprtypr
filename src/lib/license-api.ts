@@ -1,219 +1,75 @@
 /**
- * License keys and the 7-day trial. New keys come from Creem, older ones from Polar.
+ * The plan of this computer: free, the 7-day trial, or a license bought through Creem.
  */
 
 import { invoke } from "@tauri-apps/api/core";
 
-// ============================================
-// Types
-// ============================================
-
-export interface LicenseData {
-  license_key: string | null;
-  display_key: string | null;
-  activation_id: string | null;
-  status: LicenseStatus;
-  customer_email: string | null;
-  customer_name: string | null;
-  benefit_id: string | null;
-  expires_at: string | null;
-  is_activated: boolean;
-  last_validated_at: string | null;
-  trial_started_at: string | null;
-  trial_days_remaining: number | null;
-  device_id: string;
-  device_label: string;
-  limit_activations: number | null;
-  usage: number;
-  validations: number;
-}
-
 export type LicenseStatus =
   | "active"
-  | "inactive"
-  | "expired"
-  | "revoked"
-  | "disabled"
-  | "invalid"
-  | "not_activated"
-  | "activation_limit"
   | "trial"
-  | "trial_expired";
+  | "trial_expired"
+  | "not_activated"
+  /** Paid for, but not confirmed online for 30 days. */
+  | "unconfirmed"
+  | "expired"
+  | "disabled"
+  | "revoked";
 
-// ============================================
-// License API Functions
-// ============================================
-
-/**
- * Get stored license information
- */
-export async function getLicense(): Promise<LicenseData> {
-  return await invoke<LicenseData>("get_license");
-}
-
-/**
- * Activate a license key on this device
- */
-export async function activateLicense(
-  licenseKey: string
-): Promise<LicenseData> {
-  return await invoke<LicenseData>("activate_license", { licenseKey });
-}
-
-/**
- * Validate the current license online
- */
-export async function validateLicense(): Promise<LicenseData> {
-  return await invoke<LicenseData>("validate_license");
-}
-
-/**
- * Deactivate the license from this device
- */
-export async function deactivateLicense(): Promise<void> {
-  await invoke("deactivate_license");
-}
-
-/**
- * Copy the full license key to the clipboard
- */
-export async function copyLicenseKey(): Promise<void> {
-  await invoke("copy_license_key");
-}
-
-/**
- * Clear stored license (local only, doesn't deactivate remotely)
- */
-export async function clearStoredLicense(): Promise<void> {
-  await invoke("clear_stored_license");
-}
-
-/**
- * Check if current license is valid
- */
-export async function isLicenseValid(): Promise<boolean> {
-  return await invoke<boolean>("is_license_valid");
-}
-
-/**
- * Start a 7-day trial
- */
-export async function startTrial(): Promise<LicenseData> {
-  return await invoke<LicenseData>("start_trial");
-}
-
-/**
- * Get trial status information
- */
-export async function getTrialStatus(): Promise<{
-  isInTrial: boolean;
-  daysRemaining: number;
-  trialExpired: boolean;
-}> {
-  return await invoke("get_trial_status");
-}
-
-/**
- * Whether this device has Pro: a valid license or a running trial. Without it the free plan applies.
- */
-export async function canUseApp(): Promise<{
-  canUse: boolean;
-  reason: "licensed" | "trial" | "trial_expired" | "no_license";
-  daysRemaining?: number;
-}> {
-  return await invoke("can_use_app");
-}
-
-/**
- * Get device information for license display
- */
-export interface DeviceInfo {
-  device_id: string;
+export interface LicenseData {
+  status: LicenseStatus;
+  plan: "Pro" | "Team" | null;
+  /** Masked. The full key never reaches the interface. */
+  license_key: string | null;
+  customer_email: string | null;
+  expires_at: string | null;
+  checked_at: string | null;
+  devices_used: number | null;
+  device_limit: number | null;
+  trial_days_remaining: number | null;
   device_label: string;
-  os: string;
-  arch: string;
 }
 
-export async function getDeviceInfo(): Promise<DeviceInfo> {
-  return await invoke<DeviceInfo>("get_device_info");
-}
+export const getLicense = () => invoke<LicenseData>("get_license");
+export const activateLicense = (licenseKey: string) =>
+  invoke<LicenseData>("activate_license", { licenseKey });
+/** Ask the license server now instead of waiting for the next background check. */
+export const checkLicense = () => invoke<LicenseData>("check_license");
+/** Frees this computer, so that the key can be used on another one. */
+export const deactivateLicense = () => invoke<void>("deactivate_license");
+export const copyLicenseKey = () => invoke<void>("copy_license_key");
+export const startTrial = () => invoke<LicenseData>("start_trial");
 
-// ============================================
-// Helper Functions
-// ============================================
+/** Whether this computer has Pro: a valid license or a running trial. Otherwise the free plan applies. */
+export const canUseApp = () =>
+  invoke<{
+    canUse: boolean;
+    reason: "licensed" | "trial" | "trial_expired" | "no_license";
+    daysRemaining: number | null;
+  }>("can_use_app");
 
-/**
- * Check if license status indicates an active license
- */
-export function isLicenseActive(status: LicenseStatus): boolean {
-  return status === "active" || status === "trial";
-}
+export const hasPro = (status: LicenseStatus) => status === "active" || status === "trial";
 
-/**
- * Get human-readable license status message
- */
-export function getLicenseStatusMessage(status: LicenseStatus): string {
-  switch (status) {
-    case "active":
-      return "License is active";
-    case "inactive":
-      return "No license activated";
+/** One sentence for the License page. */
+export function describeLicense(license: LicenseData): string {
+  const days = license.trial_days_remaining ?? 0;
+  switch (license.status) {
+    case "active": {
+      const until = license.expires_at
+        ? ` until ${new Date(license.expires_at).toLocaleDateString()}`
+        : "";
+      return `Whisprtypr ${license.plan ?? "Pro"} is active on this computer${until}.`;
+    }
     case "trial":
-      return "Trial is active";
-    case "trial_expired":
-      return "Trial has expired";
+      return `You have everything in Pro for ${days} more ${days === 1 ? "day" : "days"}. After that you stay on the free plan.`;
+    case "unconfirmed":
+      return "Your license has not been checked for 30 days. Connect to the internet and press Check now.";
     case "expired":
-      return "License has expired";
-    case "revoked":
-      return "License has been revoked";
+      return "Your license has expired. Dictation with TinyASR stays free.";
     case "disabled":
-      return "License has been disabled";
-    case "invalid":
-      return "Invalid license key";
-    case "not_activated":
-      return "License needs to be activated";
-    case "activation_limit":
-      return "Device activation limit reached";
+      return "Your license was switched off, for example after a refund. If that is a mistake, write to hello@whisprtypr.app.";
+    case "revoked":
+      return "Your license was deactivated on this computer. Enter the key again to use it here.";
     default:
-      return "Unknown license status";
+      return "Dictation with TinyASR is free, without a limit. Pro adds every model, live typing, recordings, voice commands, code dictation, translation and AI clean-up.";
   }
-}
-
-/**
- * Format expiration date for display
- */
-export function formatExpirationDate(expiresAt: string | null): string {
-  if (!expiresAt) return "Never";
-
-  try {
-    const date = new Date(expiresAt);
-    const now = new Date();
-
-    if (date < now) {
-      return "Expired";
-    }
-
-    const diffDays = Math.ceil(
-      (date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
-    );
-
-    if (diffDays <= 7) {
-      return `Expires in ${diffDays} day${diffDays === 1 ? "" : "s"}`;
-    }
-
-    return `Expires on ${date.toLocaleDateString()}`;
-  } catch {
-    return "Unknown";
-  }
-}
-
-/**
- * Mask license key for display. Mirrors the backend
- * `security::mask_license_key` format (first 4 + last 4 characters) so the
- * UI and backend agree on how a key is masked.
- */
-export function maskLicenseKey(key: string | null): string {
-  if (!key) return "****";
-  if (key.length <= 8) return "****";
-  return `${key.slice(0, 4)}****${key.slice(-4)}`;
 }

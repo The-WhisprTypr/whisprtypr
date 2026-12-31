@@ -1,39 +1,23 @@
 use serde_json;
+use whisprtypr_lib::license::{LicenseError, LicenseStatus};
 use whisprtypr_lib::CommandError;
 
+/// The interface shows these word for word.
 #[test]
-fn test_license_error_serialization_sanitizes_messages() {
-    // 1. Raw network errors
-    let err = CommandError::License("Network error: Could not connect to API".to_string());
-    let serialized = serde_json::to_string(&err).unwrap();
-    assert_eq!(
-        serialized,
-        "\"License error: Could not reach the license server. Please check your internet connection and try again.\""
-    );
-
-    // 2. Activation limit
-    let err = CommandError::License("Activation limit reached".to_string());
-    let serialized = serde_json::to_string(&err).unwrap();
-    assert_eq!(
-        serialized,
-        "\"License error: This license has reached its device limit. Please deactivate it on another device first.\""
-    );
-
-    // 3. Fallback / generic error (HTTP 400)
-    let err = CommandError::License("Server returned HTTP 400 Bad Request".to_string());
-    let serialized = serde_json::to_string(&err).unwrap();
-    assert_eq!(
-        serialized,
-        "\"License error: License verification failed. Please try again.\""
-    );
-
-    // 4. Invalid license
-    let err = CommandError::License("Invalid license key provided".to_string());
-    let serialized = serde_json::to_string(&err).unwrap();
-    assert_eq!(
-        serialized,
-        "\"License error: That license key could not be verified. Please check the key and try again.\""
-    );
+fn license_errors_reach_the_user_as_plain_sentences() {
+    for error in [
+        LicenseError::NotActivated,
+        LicenseError::NotFound,
+        LicenseError::LimitReached(Some(3)),
+        LicenseError::Ended(LicenseStatus::Expired),
+        LicenseError::NoAnswer,
+        LicenseError::NotSaved,
+    ] {
+        let sentence = error.to_string();
+        let sent = serde_json::to_string(&CommandError::from(error)).unwrap();
+        assert_eq!(sent, serde_json::to_string(&sentence).unwrap());
+        assert!(sentence.ends_with('.') && !sentence.contains("HTTP"));
+    }
 }
 
 #[test]
