@@ -11,7 +11,7 @@ pub mod format;
 mod units;
 
 use std::time::Instant;
-use units::{align, align_end, same, split, Unit};
+use units::{align, align_end, ends_in_loop, ends_with_echo, same, split, Unit};
 
 const RATE: usize = 16_000;
 const FRAME: usize = 480; // 30 ms
@@ -39,10 +39,21 @@ const PADDING: usize = seconds(2);
 /// Words at the end of a reading that are not trusted yet. The last one may be cut off, and models
 /// like to guess an ending: "what you are" for "what your country".
 const UNCERTAIN: usize = 2;
+/// Words, or characters of scripts without spaces.
+const MAX_WORDS_PER_SECOND: usize = 12;
 /// After this many readings that continue nothing, what they say is taken as new.
 const MAX_LOST: usize = 3;
 /// A reading slower than this is too slow to do twice.
 const SLOW_SECONDS: f64 = 1.8;
+
+/// How to transcribe a piece of audio.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Care {
+    /// Fast; another reading follows, or the result is checked.
+    Quick,
+    /// The quick reading made no sense and there is no other one to fall back on.
+    Thorough,
+}
 
 /// Turns audio that arrives bit by bit into text that only ever grows.
 pub struct Live {
@@ -186,7 +197,7 @@ impl Live {
     /// Do at most one reading if one is due. Returns false when there is nothing to do yet.
     pub fn step(
         &mut self,
-        mut transcribe: impl FnMut(&[f32]) -> Result<String, String>,
+        mut transcribe: impl FnMut(&[f32], Care) -> Result<String, String>,
     ) -> Result<bool, String> {
         let length = self.window.len();
         let silence = self.trailing_silence();
@@ -266,7 +277,7 @@ impl Live {
     fn finish_phrase(
         &mut self,
         cut: usize,
-        transcribe: impl FnMut(&[f32]) -> Result<String, String>,
+        transcribe: impl FnMut(&[f32], Care) -> Result<String, String>,
     ) -> Result<(), String> {
         let mut phrase_end = None;
         if self.has_speech(0..(cut / FRAME).min(self.levels.len())) {
@@ -290,15 +301,30 @@ impl Live {
     fn read(
         &mut self,
         until: usize,
-        mut transcribe: impl FnMut(&[f32]) -> Result<String, String>,
+        mut transcribe: impl FnMut(&[f32], Care) -> Result<String, String>,
     ) -> Result<Vec<Unit>, String> {
         let first = self.levels.iter().position(|l| self.is_speech(*l)).unwrap_or(0) * FRAME;
         let audio = &self.window[first.saturating_sub(PADDING).min(until)..until.min(self.window.len())];
         let started = Instant::now();
-        let text = transcribe(audio)?;
+        let text = transcribe(audio, Care::Quick)?;
         let took = started.elapsed().as_secs_f64();
         self.cost = if self.cost == 0.0 { took } else { self.cost * 0.6 + took * 0.4 };
-        Ok(split(&text))
+        let words = split(&text);
+        let before = || self.settled[self.phrase_start..].iter().chain(&self.guess);
+        let added = words.len().saturating_sub(before().count());
+        let news = until.saturating_sub(self.read_until) / RATE;
+        // Nobody speaks this fast, so the model made it up.
+        if words.len() > audio.len() / RATE * MAX_WORDS_PER_SECOND + 8
+            || ends_in_loop(&words)
+            || (self.read_until > 0 && added > news * MAX_WORDS_PER_SECOND + 4 && ends_with_echo(&words))
+        {
+            // What was heard a moment ago is better.
+            if before().next().is_some() {
+                return Ok(before().cloned().collect());
+            }
+            return Ok(split(&transcribe(audio, Care::Thorough)?));
+        }
+        Ok(words)
     }
 
     /// Take over what a new reading of the phrase adds. `all`: nothing more will be heard.
@@ -306,7 +332,13 @@ impl Live {
         let known = &self.settled[self.phrase_start..];
         let at = match align(known, &words).or_else(|| align_end(known, &words)) {
             Some(at) => at,
-            None if words.is_empty() => return,
+            None if words.is_empty() => {
+                if all {
+                    let guess = std::mem::take(&mut self.guess);
+                    self.settled.extend(guess);
+                }
+                return;
+            }
             None if self.carried || self.lost + 1 >= MAX_LOST => {
                 self.phrase_start = self.settled.len();
                 0

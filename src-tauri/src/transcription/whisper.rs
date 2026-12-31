@@ -43,21 +43,23 @@ impl WhisperTranscriber {
     }
 
     pub fn transcribe(&self, audio_samples: &[f32]) -> Result<String, String> {
-        self.run(audio_samples, 0)
+        self.run(audio_samples, None)
     }
 
     /// Whisper always works through 30 seconds, however short the speech is. Letting it look only
-    /// at the part that holds audio is several times faster, which live dictation needs.
+    /// at the part that holds audio is several times faster, which live dictation needs. It gets
+    /// stuck more often that way, so the caller has to check for that.
     pub fn transcribe_live(&self, audio_samples: &[f32]) -> Result<String, String> {
         const POSITIONS_PER_SECOND: usize = 50;
         const MARGIN_SECONDS: usize = 2;
         let positions = audio_samples.len() * POSITIONS_PER_SECOND / 16_000
             + MARGIN_SECONDS * POSITIONS_PER_SECOND;
         // 0 means all of the 1500 positions.
-        self.run(audio_samples, if positions < 1500 { positions as i32 } else { 0 })
+        self.run(audio_samples, Some(if positions < 1500 { positions as i32 } else { 0 }))
     }
 
-    fn run(&self, audio_samples: &[f32], audio_ctx: i32) -> Result<String, String> {
+    /// `live`: how much of the 30 seconds to look at.
+    fn run(&self, audio_samples: &[f32], live: Option<i32>) -> Result<String, String> {
         if audio_samples.is_empty() {
             return Err("No audio samples to transcribe".to_string());
         }
@@ -84,7 +86,7 @@ impl WhisperTranscriber {
         params.set_no_context(true);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        params.set_audio_ctx(audio_ctx);
+        params.set_audio_ctx(live.unwrap_or(0));
 
         let num_threads = std::thread::available_parallelism()
             .map(|p| p.get() as i32)
@@ -94,6 +96,13 @@ impl WhisperTranscriber {
         params.set_entropy_thold(2.4);
         params.set_temperature(0.0);
         params.set_temperature_inc(0.2);
+        if live.is_some() {
+            // Guessing again at a higher temperature is what turns a second of speech into a long
+            // loop. The next reading comes in a moment and knows more.
+            params.set_temperature_inc(0.0);
+            // Far more than anyone can say, but it ends a loop early.
+            params.set_max_tokens((audio_samples.len() / 16_000 * 30 + 30) as i32);
+        }
         params.set_length_penalty(1.0);
 
         let mut state = self

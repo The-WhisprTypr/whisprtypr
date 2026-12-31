@@ -6,6 +6,8 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ## Unreleased
 
+## 1.1.0
+
 ### Added
 - **TinyASR (Telegram)**: New local model for 75 languages, including Bengali. Runs on any CPU and downloads one ~35 MB pack per group of languages, when that language is first chosen.
 - **Type while speaking** (Settings > Output, off by default): the words appear at the cursor as they are said, with every local model. Nothing that was typed is changed afterwards. Models too slow for that type phrase by phrase, at each pause. Grammar check, voice commands, code dictation and AI formatting are skipped in this mode.
@@ -39,6 +41,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 - Saving a provider with an empty key field erased the key.
 - Tray menu entries, factory reset, re-running setup, export of more than 1,000 entries, and history times outside UTC.
 - Only one copy of the app can run at a time.
+- Windows and Linux were missing from the update file, so the app never found updates there.
 
 ## 1.0.1
 

@@ -122,6 +122,24 @@ pub fn align(known: &[Unit], words: &[Unit]) -> Option<usize> {
     (distance as usize <= known.len().max(1)).then_some(at)
 }
 
+/// The text ends with the same words three times over, which speech models do when they get stuck.
+pub fn ends_in_loop(words: &[Unit]) -> bool {
+    ends_with_repeats(words, 3, 6)
+}
+
+/// The text ends with the same words twice. People do say things twice, so this alone is no proof.
+pub fn ends_with_echo(words: &[Unit]) -> bool {
+    ends_with_repeats(words, 2, 6)
+}
+
+fn ends_with_repeats(words: &[Unit], times: usize, min_length: usize) -> bool {
+    (1..=words.len() / times).any(|period| {
+        let length = period * times;
+        let tail = &words[words.len() - length..];
+        length >= min_length && tail.iter().zip(&tail[period..]).all(|(a, b)| same(a, b))
+    })
+}
+
 /// Like `align` for a reading that misses the first of the known words.
 pub fn align_end(known: &[Unit], words: &[Unit]) -> Option<usize> {
     (1..known.len().saturating_sub(1)).find_map(|skip| {
@@ -177,6 +195,14 @@ mod tests {
         let known = split("many banks are short of money so now the reason is clear");
         assert_eq!(align_end(&known, &split("So now the reason is clear, there")), Some(6));
         assert_eq!(align_end(&known, &split("thank you all")), None);
+    }
+
+    #[test]
+    fn a_stuck_model_is_recognised() {
+        assert!(ends_in_loop(&split("Your country. A little bit of a little bit of a little bit of a")));
+        assert!(!ends_in_loop(&split("no no no, that is not what I said, no no no")));
+        assert!(ends_with_echo(&split("And so my fellow. And so my fellow.")));
+        assert!(!ends_with_echo(&split("Ask what you can do for you, ask what you can do for me")));
     }
 
     #[test]

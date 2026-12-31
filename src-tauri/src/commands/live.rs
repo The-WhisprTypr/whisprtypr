@@ -5,7 +5,7 @@ use super::transcription::{duration_ms, ensure_model_loaded, lock, DictationResu
 use super::utility::hotkey_blocks_typing;
 use crate::{
     audio::AudioRecorder,
-    live::{format::Typist, Live},
+    live::{format::Typist, Care, Live},
     post_process::{PostProcessor, ProcessOptions, VocabularyEntry},
     text_inject::TextInjector,
     transcription::Transcriber,
@@ -186,8 +186,9 @@ impl<F: Fn(&str) -> String> Dictation<F> {
                 ended = self.listen(&mut live);
             }
             let transcriber = &self.transcriber;
-            let step = live.step(|audio| match lock(transcriber).as_mut() {
-                Some(model) => model.transcribe_live(audio),
+            let step = live.step(|audio, care| match lock(transcriber).as_mut() {
+                Some(model) if care == Care::Quick => model.transcribe_live(audio),
+                Some(model) => model.transcribe(audio),
                 None => Err("No model loaded".to_string()),
             });
             let progressed = match step {

@@ -1,0 +1,76 @@
+name: Live Typing Test
+
+# Real models at speaking speed. Downloads gigabytes, so it is started by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/live-dictation
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Parakeet (Linux), os: ubuntu-latest, models: "parakeet-v3,parakeet-v2" }
+          - { name: Qwen3 (Linux), os: ubuntu-latest, models: "qwen3-asr-0.6b" }
+          - { name: Whisper (Linux), os: ubuntu-latest, models: "base,small,large-v3-turbo" }
+          - { name: Parakeet (Windows), os: windows-latest, models: "parakeet-v3" }
+          - { name: Parakeet and Qwen3 (macOS), os: macos-latest, models: "parakeet-v3,qwen3-asr-0.6b,large-v3-turbo" }
+    env:
+      LIVE_MODELS: ${{ matrix.models }}
+      LIVE_READINGS: 1
+      # Quicker to build than the settings for a release, and as fast to run.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Speech sample
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/speech.wav" https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.4/samples/jfk.wav
+          echo "LIVE_AUDIO=$RUNNER_TEMP/speech.wav" >> "$GITHUB_ENV"
+      - name: Set up Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev pkg-config libasound2-dev libgtk-3-dev libayatana-appindicator3-dev libclang-dev clang cmake libxdo-dev
+          echo "LIBCLANG_PATH=$(find /usr/lib -name 'libclang.so*' -printf '%h\n' | head -1)" >> "$GITHUB_ENV"
+          echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
+      - name: Set up macOS
+        if: runner.os == 'macOS'
+        run: |
+          echo "LIBCLANG_PATH=$(dirname "$(dirname "$(xcrun -f clang)")")/lib" >> "$GITHUB_ENV"
+          command -v cmake || brew install cmake
+          echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
+          ORT="onnxruntime-osx-arm64-1.23.2"
+          curl -fsSL "https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/${ORT}.tgz" | tar -xz -C "$RUNNER_TEMP"
+          LIB="$RUNNER_TEMP/$ORT/lib"
+          { echo "ORT_LIB_PATH=$LIB"; echo "ORT_LIB_LOCATION=$LIB"; echo "ORT_PREFER_DYNAMIC_LINK=1"; } >> "$GITHUB_ENV"
+          mkdir -p src-tauri/Frameworks
+          cp "$LIB/libonnxruntime.1.23.2.dylib" src-tauri/Frameworks/
+      - name: Set up Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "CMAKE=$((Get-Command cmake.exe -ErrorAction Stop).Source)" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORT_STRATEGY=download" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/1.15.2" -OutFile "$env:RUNNER_TEMP\directml.zip"
+          Expand-Archive "$env:RUNNER_TEMP\directml.zip" "$env:RUNNER_TEMP\directml"
+          "$env:RUNNER_TEMP\directml\bin\x64-win" | Out-File $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Dictate
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then export DYLD_LIBRARY_PATH="$ORT_LIB_PATH"; fi
+          cargo test --release --test live_models -- --ignored --nocapture 2> "$RUNNER_TEMP/details.log" \
+            || { grep -vE "whisper_|^$" "$RUNNER_TEMP/details.log" | tail -60; exit 1; }

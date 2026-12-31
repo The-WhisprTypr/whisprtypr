@@ -35,7 +35,7 @@ fn run(script: &str, cost: f64) -> (Vec<String>, String, usize) {
         let start = offset + first.saturating_sub(PADDING);
         live.cost = cost;
         let progressed = live
-            .step(|window| {
+            .step(|window, _| {
                 readings += 1;
                 let end = start + window.len();
                 assert!(window.len() <= MAX_WINDOW, "{} s at once", window.len() / RATE);
@@ -111,7 +111,7 @@ fn silence_is_never_transcribed() {
     let mut live = Live::new();
     live.push(&vec![0.0; RATE * 60]);
     live.end();
-    assert!(!live.step(|_| Ok("Thank you.".into())).unwrap());
+    assert!(!live.step(|_, _| Ok("Thank you.".into())).unwrap());
     assert!(live.window.is_empty());
 }
 
@@ -155,4 +155,24 @@ fn words_the_model_drops_do_not_block_what_follows() {
     }
     live.settle(split("today we start with something new"), true);
     assert!(live.settled().ends_with("today we start with something new"), "{}", live.settled());
+}
+
+#[test]
+fn a_model_that_repeats_itself_is_ignored() {
+    let (audio, _) = speak("one two three four five six");
+    let mut live = Live::new();
+    for chunk in audio.chunks(RATE / 2) {
+        live.push(chunk);
+        live.step(|_, care| match care {
+            Care::Quick => Ok("and so ".repeat(60)),
+            Care::Thorough => Ok(String::new()),
+        })
+        .unwrap();
+    }
+    assert_eq!(live.settled(), "");
+    // The last reading is lost, but the one before it was fine.
+    live.settle(split("one two three four five six"), false);
+    live.end();
+    while live.step(|_, _| Ok("and so ".repeat(60))).unwrap() {}
+    assert_eq!(live.settled(), "one two three four five six");
 }
