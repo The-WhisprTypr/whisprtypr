@@ -49,7 +49,15 @@ CRASH="$(find "$REPORTS" -newer "$OUT/started" -iname '*whisprtypr*' 2>/dev/null
 if [ -n "$CRASH" ]; then
   echo "--- crash report $CRASH"
   cp "$CRASH" "$OUT/"
-  head -c 6000 "$CRASH"
+  python3 - "$CRASH" <<'PY'
+import json, sys
+report = json.loads(open(sys.argv[1]).read().split("\n", 1)[1])
+print(report.get("exception"), report.get("termination"), report.get("asi"))
+images = report.get("usedImages", [])
+for frame in report["threads"][report.get("faultingThread", 0)]["frames"][:30]:
+    image = images[frame["imageIndex"]].get("name", "?")
+    print("  ", image, frame.get("symbol", hex(frame["imageOffset"])))
+PY
 fi
 
 kill "$OPENER" 2>/dev/null
