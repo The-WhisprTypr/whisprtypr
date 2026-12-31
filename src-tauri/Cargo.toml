@@ -1,6 +1,6 @@
 [package]
 name = "whisprtypr"
-version = "1.1.1"
+version = "1.2.0"
 description = "Open-source desktop voice-to-text app with local AI transcription"
 authors = ["The Whisprtypr Team"]
 edition = "2021"
@@ -171,6 +171,7 @@ strip = false
 [dev-dependencies]
 tempfile = "3.23.0"
 httpmock = "0.7"
+tokio = { version = "1", features = ["macros"] }
 
 [patch.crates-io]
 esaxx-rs = { path = "vendor/esaxx-rs" }

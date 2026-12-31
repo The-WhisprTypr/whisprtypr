@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(mask_license_key("123"), "****");
         assert_eq!(mask_license_key("12345678"), "****");
         assert_eq!(mask_license_key("1234-5678-9012"), "1234****9012");
-        assert_eq!(mask_license_key("POLAR-KEY-ABC-DEF"), "POLA****-DEF");
+        assert_eq!(mask_license_key("ABCDE-KEY-ABC-DEF"), "ABCD****-DEF");
         // Pasted with a stray non-Latin character: used to crash the app at every start.
         assert_eq!(mask_license_key("কী১২৩৪৫৬৭৮৯"), "কী১২****৬৭৮৯");
     }

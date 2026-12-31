@@ -237,7 +237,7 @@ pub(crate) async fn extract_youtube_audio(
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(crate::license::models::CREATE_NO_WINDOW);
+        command.creation_flags(crate::license::CREATE_NO_WINDOW);
     }
 
     let output = tokio::task::spawn_blocking(move || command.output())
@@ -280,7 +280,7 @@ pub async fn download_model(
     let license_manager = license_manager.0.clone();
     let downloader = downloader.0.clone();
 
-    crate::ensure_app_access_verified(&db, &license_manager).await?;
+    crate::ensure_model_access(&db, &license_manager, &model_id).await?;
 
     let app_clone = app.clone();
     let model_id_clone = model_id.clone();

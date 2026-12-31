@@ -256,6 +256,7 @@ export function SettingsView(_props: SettingsViewProps) {
                 icon={<Globe className="h-3.5 w-3.5" />}
                 iconClass={settings.translationEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Enable translation"
+                proOnly
                 description="Dictate in one language and paste the text in another"
                 checked={settings.translationEnabled}
                 onChange={(checked) => updateSettings({ translationEnabled: checked })}
@@ -530,6 +531,7 @@ export function SettingsView(_props: SettingsViewProps) {
                 icon={<Zap className="h-3.5 w-3.5" />}
                 iconClass={settings.voiceCommandsEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Voice commands"
+                proOnly
                 description='Say "undo that", "select all" or "press enter" on its own to use the keys'
                 checked={settings.voiceCommandsEnabled}
                 onChange={(checked) => updateSettings({ voiceCommandsEnabled: checked })}
@@ -538,6 +540,7 @@ export function SettingsView(_props: SettingsViewProps) {
                 icon={<Code className="h-3.5 w-3.5" />}
                 iconClass={settings.codeDictationEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Code dictation"
+                proOnly
                 description='For programming: "function get user" → getUser(), "index dot ts" → @index.ts'
                 checked={settings.codeDictationEnabled}
                 onChange={(checked) =>
@@ -606,6 +609,7 @@ export function SettingsView(_props: SettingsViewProps) {
                   icon={<Mic className="h-3.5 w-3.5" />}
                   iconClass={settings.liveTypingEnabled ? "bg-primary/10 text-primary" : ""}
                   title="Type while speaking"
+                  proOnly
                   description="Words appear at the cursor as you say them. Works with local models."
                   checked={settings.liveTypingEnabled}
                   onChange={(checked) =>
@@ -672,6 +676,8 @@ interface SettingRowProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   isLast?: boolean;
+  /** Part of Pro: marked on the free plan. */
+  proOnly?: boolean;
 }
 
 function SettingRow({
@@ -681,12 +687,21 @@ function SettingRow({
   description,
   checked,
   onChange,
+  proOnly = false,
 }: SettingRowProps) {
+  const pro = useAppStore((s) => s.pro);
   return (
     <div className="grid grid-cols-[auto_1fr_auto] gap-2.5 sm:gap-3 items-center py-2.5 first:pt-0 last:pb-0">
       <div className={cn("icon-plate", iconClass)}>{icon}</div>
       <div className="min-w-0">
-        <Label className="body-sm-strong text-ink cursor-pointer">{title}</Label>
+        <Label className="body-sm-strong text-ink cursor-pointer">
+          {title}
+          {proOnly && !pro && (
+            <span className="caption-strong text-primary bg-primary/10 px-2 py-0.5 rounded-full ml-2">
+              Pro
+            </span>
+          )}
+        </Label>
         <p className="caption text-body-muted mt-0.5">{description}</p>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} className="shrink-0" />

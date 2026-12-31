@@ -4,7 +4,23 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
-## Unreleased
+## 1.2.0
+
+### Added
+- **Free plan**: dictation with TinyASR is free in 75 languages, without a time or word limit. When the 7-day trial ends, the app goes on with TinyASR instead of stopping. Pro adds the other models, type while speaking, file transcription, voice commands, code dictation, translation, AI formatting and cloud models.
+- **Licenses from Creem.** The License page shows the plan, how many computers use the key, and when it was last checked. "Check now" asks right away.
+- **Older license keys keep working**, also on a new computer.
+
+### Changed
+- A license works for 30 days without the internet. It was one day.
+- Entering the same key again on the same computer no longer uses up another activation.
+- License messages say what happened and what to do: wrong key, too many computers, switched off, expired, or no connection.
+
+### Fixed
+- "See the price" opened a page that does not exist.
+- After a refund, the app could go on as if the license was still there.
+- If the file with the license was lost, the app now asks for it again by itself instead of locking you out.
+- Activating a license and removing it again ended a trial that still had days left.
 
 ## 1.1.1
 

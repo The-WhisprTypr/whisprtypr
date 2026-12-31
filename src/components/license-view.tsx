@@ -26,12 +26,12 @@ import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errors";
 import {
     activateLicense,
-    deactivateLicense,
-    getLicense,
-    getLicenseStatusMessage,
-    isLicenseActive,
+    checkLicense,
     copyLicenseKey,
-    maskLicenseKey,
+    deactivateLicense,
+    describeLicense,
+    getLicense,
+    hasPro,
     type LicenseData,
 } from "@/lib/license-api";
 import { cn, openUrl } from "@/lib/utils";
@@ -51,6 +51,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
   const [licenseKey, setLicenseKey] = useState("");
   const [isActivating, setIsActivating] = useState(false);
   const [isDeactivating, setIsDeactivating] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const loadLicense = async () => {
@@ -87,8 +88,8 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
       const data = await activateLicense(licenseKey.trim());
       setLicense(data);
       setLicenseKey("");
-      toastSuccess("License activated", "Your license has been activated successfully");
-      onLicenseChange?.(data.is_activated && data.status === "active");
+      toastSuccess("License activated", describeLicense(data));
+      onLicenseChange?.(true);
     } catch (err) {
       const message = getErrorMessage(err);
       console.error("Activation failed:", err);
@@ -106,7 +107,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
       setIsDeactivating(true);
       setError(null);
       await deactivateLicense();
-      toastSuccess("License deactivated", "Your license has been deactivated");
+      toastSuccess("License deactivated", "You can use the key on another computer now.");
       await loadLicense();
       onLicenseChange?.(false);
     } catch (err) {
@@ -118,6 +119,21 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
       }).catch(console.error);
     } finally {
       setIsDeactivating(false);
+    }
+  };
+
+  const handleCheck = async () => {
+    try {
+      setIsChecking(true);
+      setError(null);
+      const data = await checkLicense();
+      setLicense(data);
+      onLicenseChange?.(hasPro(data.status));
+      if (data.status === "active") toastSuccess("License checked", describeLicense(data));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsChecking(false);
     }
   };
 
@@ -133,10 +149,10 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
     }
   };
 
-  const hasAccess = license ? isLicenseActive(license.status) : false;
+  const hasAccess = license ? hasPro(license.status) : false;
   const isActiveLicense = license?.status === "active";
   const isTrial = license?.status === "trial";
-  const statusMessage = license ? getLicenseStatusMessage(license.status) : null;
+  const isUnconfirmed = license?.status === "unconfirmed";
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-canvas">
@@ -148,7 +164,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
             className="display-sm text-ink mt-1"
           >
             {isActiveLicense ? (
-              <>Your license is <span className="text-primary">active</span>.</>
+              <>You have <span className="text-primary">{license?.plan ?? "Pro"}</span>.</>
             ) : isTrial ? (
               <>Your trial is <span className="text-primary">active</span>.</>
             ) : (
@@ -186,7 +202,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                            "h-1.5 w-1.5",
                            hasAccess ? "fill-primary text-primary" : "fill-on-dark-muted text-on-dark-muted"
                          )} />
-                         {isActiveLicense ? "Active" : isTrial ? "Trial" : "Not activated"}
+                         {isActiveLicense ? license?.plan : isTrial ? "Trial" : "Free"}
                       </span>
                     </p>
                     <h2 className="display-md text-on-dark">
@@ -196,16 +212,12 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                           <>Trial in progress.</>
                         ) : (
                           <>
-                            Whisprtypr is <span className="text-primary">unlocked</span> with a license.
+                            You are on the <span className="text-primary">free</span> plan.
                           </>
                         )}
                       </h2>
                       <p className="body-sm text-on-dark-soft mt-2 max-w-xl">
-                        {isActiveLicense
-                          ? statusMessage || "Your license is valid and active on this device."
-                          : isTrial
-                            ? statusMessage || "Your trial is active on this device."
-                            : "Activate a license to unlock unlimited transcriptions, all models, and premium features."}
+                        {license ? describeLicense(license) : null}
                       </p>
                   </div>
 
@@ -224,7 +236,13 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                        <div className="min-w-0">
                          <p className="caption-strong text-on-dark">Status</p>
                          <p className="caption text-on-dark-soft mt-0.5">
-                           {isActiveLicense ? "License verified" : isTrial ? "Trial active" : "No license on this device"}
+                           {isActiveLicense
+                             ? `Checked ${new Date(license?.checked_at ?? "").toLocaleDateString()}`
+                             : isTrial
+                               ? "Trial active"
+                               : isUnconfirmed
+                                 ? "Not confirmed"
+                                 : "No license on this computer"}
                          </p>
                        </div>
                     </div>
@@ -237,9 +255,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                             className="flex-1 px-2.5 py-2 rounded-md text-xs font-mono text-on-dark truncate"
                             style={{ background: '#14100e', border: '1px solid #36342e' }}
                           >
-                            {license.display_key
-                              ? maskLicenseKey(license.display_key)
-                              : license.license_key}
+                            {license.license_key}
                           </code>
                           <button
                             onClick={handleCopyLicense}
@@ -252,12 +268,31 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                         </div>
                       </>
                     )}
+
+                    {(isActiveLicense || isUnconfirmed) && (
+                      <div className="flex items-center justify-between gap-3 mt-3">
+                        <p className="caption text-on-dark-soft">
+                          {license?.device_limit
+                            ? license.devices_used
+                              ? `In use on ${license.devices_used} of ${license.device_limit} computers`
+                              : `For ${license.device_limit} ${license.device_limit === 1 ? "computer" : "computers"}`
+                            : license?.device_label}
+                        </p>
+                        <button
+                          onClick={handleCheck}
+                          disabled={isChecking}
+                          className="caption-strong text-on-dark hover:text-primary transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+                        >
+                          {isChecking ? "Checking..." : "Check now"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </section>
 
               {/* ─── ACTIVATION FORM — Cream surface ─── */}
-              {!hasAccess && (
+              {!isActiveLicense && (
                 <section className="card-feature-cream">
                   <div className="flex items-center gap-2.5 mb-4">
                     <div className="icon-plate">
@@ -279,7 +314,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                       <Input
                         value={licenseKey}
                         onChange={(e) => setLicenseKey(e.target.value)}
-                        placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+                        placeholder="Paste the key from your e-mail"
                         className="paper-input h-9 text-sm font-m"
                         style={{ borderRadius: '8px' }}
                         onKeyDown={(e) => {
@@ -298,7 +333,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                         {isActivating ? "Activating..." : "Activate license"}
                       </button>
                       <p className="caption text-body-muted">
-                        Press Enter to activate
+                        It was shown after you paid and is in the e-mail from Creem. Older keys work too.
                       </p>
                     </div>
                   </div>
@@ -320,7 +355,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                         Deactivate on this device
                       </h3>
                       <p className="body-sm text-body-muted mt-1">
-                        Removes the license from this machine. You can reactivate anytime.
+                        Do this before you move to a new computer.
                       </p>
                     </div>
                   </div>
@@ -339,7 +374,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                       <AlertDialogHeader>
                         <AlertDialogTitle>Deactivate license?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will remove the license from this device. You can reactivate it later.
+                          This computer goes back to the free plan, and the key can be used on another one.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -357,7 +392,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
               )}
 
               {/* ─── PURCHASE CTA — Orange-accented cream band ─── */}
-              {!hasAccess && (
+              {!isActiveLicense && !isUnconfirmed && (
                 <section className="card-feature-cream relative overflow-hidden">
                   {/* Decorative orange glow */}
                   <div
@@ -378,24 +413,18 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                       <h3
                         className="display-xs text-ink"
                       >
-                        Unlock unlimited transcriptions and premium models.
+                        Everything for $39, once.
                       </h3>
                       <p className="body-sm text-body-muted mt-2 max-w-md">
-                        Every license supports ongoing development and keeps your voice data local.
+                        No subscription, and all updates are included.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2 @xl:justify-end">
                       <button
-                        onClick={() => openUrl("https://github.com/The-Whisprtypr/whisprtypr")}
+                        onClick={() => openUrl("https://whisprtypr.app/#pricing")}
                         className="paper-button-primary cursor-pointer"
                       >
-                        Learn more
-                      </button>
-                      <button
-                        onClick={() => openUrl("https://github.com/The-Whisprtypr/whisprtypr/releases/latest")}
-                        className="paper-button-outline cursor-pointer"
-                      >
-                        Releases
+                        See the price
                       </button>
                     </div>
                   </div>

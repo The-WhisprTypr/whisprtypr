@@ -66,11 +66,12 @@ class Dictation {
 
   start(mode: Mode) {
     if (this.session) return;
-    const { settings, setErrorMessage } = useAppStore.getState();
+    const { settings, setErrorMessage, pro } = useAppStore.getState();
 
     setErrorMessage(null);
     const live =
       mode === "dictation" &&
+      pro &&
       settings.liveTypingEnabled &&
       !settings.clipboardMode &&
       !settings.selectedModelId.startsWith("cloud:");
@@ -233,7 +234,7 @@ class Dictation {
   }
 
   private async processDictation(text: string): Promise<DictationPart[]> {
-    const { settings } = useAppStore.getState();
+    const { settings, pro } = useAppStore.getState();
     let processed = text;
     try {
       if (settings.postProcessingEnabled) {
@@ -247,7 +248,7 @@ class Dictation {
     }
 
     const parts = splitDictation(processed);
-    if (settings.aiFormattingEnabled) {
+    if (settings.aiFormattingEnabled && pro) {
       for (const part of parts) {
         if (part.type !== "text") continue;
         try {

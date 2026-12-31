@@ -5,9 +5,9 @@ use std::sync::OnceLock;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
-use crate::license::models::CachedLicense;
+use crate::license::types::License;
 #[cfg(target_os = "windows")]
-use crate::license::models::CREATE_NO_WINDOW;
+use crate::license::types::CREATE_NO_WINDOW;
 use crate::security;
 use hex;
 use getrandom;
@@ -314,13 +314,13 @@ pub(crate) fn get_cache_path() -> Option<PathBuf> {
     get_cache_dir().map(|d| d.join(".license.dat"))
 }
 
-pub(crate) fn calculate_integrity_hash(cache: &CachedLicense) -> String {
+pub(crate) fn calculate_integrity_hash(license: &License) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(cache.license_key.as_bytes());
-    hasher.update(cache.license_key_id.as_bytes());
-    hasher.update(cache.activation_id.as_bytes());
-    hasher.update(cache.device_id.as_bytes());
-    hasher.update(cache.benefit_id.as_bytes());
+    hasher.update(license.key.as_bytes());
+    hasher.update(license.id.as_bytes());
+    hasher.update(license.activation_id.as_bytes());
+    hasher.update(license.device_id.as_bytes());
+    hasher.update(license.product.as_bytes());
     hasher.update(b"whisprtypr-integrity-v2");
     hex::encode(hasher.finalize())
 }
