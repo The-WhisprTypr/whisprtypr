@@ -189,6 +189,8 @@ pub fn is_recording(recorder: State<RecorderState>) -> bool {
 
 /// Gap between the overlay and the edge of the screen, in logical pixels.
 const OVERLAY_MARGIN: f64 = 12.0;
+/// Size of the window in tauri.conf.json, in logical pixels.
+const OVERLAY_SIZE: (f64, f64) = (340.0, 68.0);
 
 /// Top-left corner of the overlay inside a screen area. All values are physical pixels.
 pub fn overlay_origin(
@@ -257,9 +259,11 @@ pub async fn show_recording_overlay(
         .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
         .or_else(|| overlay.current_monitor().ok().flatten())
         .or_else(|| overlay.primary_monitor().ok().flatten());
-    if let Some(monitor) = monitor {
+    let place = |size: (u32, u32)| {
+        let Some(monitor) = &monitor else {
+            return;
+        };
         let area = monitor.work_area();
-        let size = overlay.outer_size().map_err(failed)?;
         let (x, y) = overlay_origin(
             position.as_deref().unwrap_or("top-center"),
             (
@@ -268,16 +272,35 @@ pub async fn show_recording_overlay(
                 area.size.width,
                 area.size.height,
             ),
-            (size.width, size.height),
+            size,
             (OVERLAY_MARGIN * monitor.scale_factor()) as i32,
         );
         let _ = overlay.set_position(tauri::PhysicalPosition::new(x, y));
-    }
+    };
 
+    // A window that was never shown does not know its size on every system, so start from the
+    // configured one and correct it afterwards if needed.
+    let scale = monitor.as_ref().map_or(1.0, |m| m.scale_factor());
+    let expected = (
+        (OVERLAY_SIZE.0 * scale) as u32,
+        (OVERLAY_SIZE.1 * scale) as u32,
+    );
+    place(expected);
     overlay.show().map_err(failed)?;
+    if let Ok(size) = overlay.outer_size() {
+        if size.width > 1 && (size.width, size.height) != expected {
+            place((size.width, size.height));
+        }
+    }
     // Clicks must reach the application underneath.
     overlay.set_ignore_cursor_events(true).map_err(failed)?;
     overlay.set_always_on_top(true).map_err(failed)?;
+    // GTK lays the window out after it first appears and drops the setting while doing so.
+    #[cfg(target_os = "linux")]
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+        overlay.set_ignore_cursor_events(true).map_err(failed)?;
+    }
     debug!("Recording overlay shown");
     Ok(())
 }

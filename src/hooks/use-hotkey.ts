@@ -34,6 +34,7 @@ type Mode = "dictation" | "translate";
 /** One press of the hotkey, from the microphone opening until it closes. */
 interface Session {
   mode: Mode;
+  startedAt: number;
   /** Resolves to true once the microphone is recording, false when it could not start. */
   started: Promise<boolean>;
   limitTimer: ReturnType<typeof setTimeout>;
@@ -65,6 +66,7 @@ class Dictation {
     setErrorMessage(null);
     const session: Session = {
       mode,
+      startedAt: Date.now(),
       started: startRecording().then(
         () => true,
         (error) => {
@@ -116,6 +118,7 @@ class Dictation {
   finish() {
     const session = this.session;
     if (!session) return;
+    const heldMs = Date.now() - session.startedAt;
     this.close();
     this.pending += 1;
     this.refresh();
@@ -126,7 +129,7 @@ class Dictation {
     this.queue = this.queue.then(async () => {
       try {
         const spoken = await result;
-        if (spoken) await this.deliver(spoken, session.mode);
+        if (spoken) await this.deliver(spoken, session.mode, heldMs);
       } catch (error) {
         console.error("Dictation failed:", error);
         this.fail(error);
@@ -153,10 +156,12 @@ class Dictation {
       : await recordAndTranscribe();
   }
 
-  private async deliver(spoken: DictationResult, mode: Mode) {
+  private async deliver(spoken: DictationResult, mode: Mode, heldMs: number) {
     const { settings, selectedModel, setLastTranscription } = useAppStore.getState();
     if (!spoken.text.trim()) {
-      if (spoken.duration_ms >= MIN_SPEECH_MS) this.notify("No speech heard");
+      if (heldMs < MIN_SPEECH_MS) return;
+      if (spoken.duration_ms === 0) throw new Error("No audio recorded");
+      this.notify("No speech heard");
       return;
     }
 

@@ -22,7 +22,8 @@ Open-source, local-first voice typing for your desktop.
 - **Custom vocabulary** — define domain-specific terms that local models consistently mangle, and have them replaced automatically.
 - **File transcription** — transcribe audio and video files with local or cloud-based engines.
 - **Transcript history** — search, filter, inspect metadata, compare original and formatted text, copy, save, or re-transcribe.
-- **Voice commands** — editing and navigation actions triggered by speech, keeping your hands free.
+- **Voice commands** — say "undo that", "select all" or "press enter" on its own to use the keyboard hands-free. Off by default.
+- **Code dictation** — spoken casing, symbols, functions and file names for programming. Off by default.
 - **Desktop integration** — system tray, background-ready, launch on startup, and recording overlays.
 - **In-app updates** — background update checking with signed and verified installations.
 - **Cross-platform** — Windows, macOS, and Linux desktop support.
@@ -44,6 +45,8 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 |------|-----------|
 | Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
+| Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
+| YouTube and web links | The file is downloaded from the address you paste. YouTube links also download the yt-dlp helper from GitHub. |
 | AI formatting | Transcript is sent to your configured AI provider for rewriting. |
 | Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
 
@@ -51,7 +54,7 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 
 ### macOS
 
-Requirements: macOS 13 or later, microphone permission, and Accessibility permission for cursor insertion.
+Requirements: macOS 13.4 or later, microphone permission, and Accessibility permission for cursor insertion.
 
 1. Download the latest macOS package from [Releases](https://whisprtypr.app).
 2. Open the DMG and drag Whisprtypr to Applications.

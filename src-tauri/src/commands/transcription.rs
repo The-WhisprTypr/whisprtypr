@@ -337,13 +337,17 @@ fn is_silent(samples: &[f32]) -> bool {
 
 const CANCELLED: &str = "Transcription cancelled";
 
-/// Stop the recorder and take its audio.
+/// Stop the recorder and take its audio, which is empty when the hotkey was only tapped.
 fn take_recording(recorder: &Mutex<Option<AudioRecorder>>) -> CommandResult<Vec<f32>> {
     match lock(recorder).as_mut() {
-        Some(rec) => rec.stop_recording().map_err(|e| {
-            error!("Failed to stop recording: {}", e);
-            CommandError::Recording(e)
-        }),
+        Some(rec) => match rec.stop_recording() {
+            Err(e) if e == "No audio recorded" => Ok(Vec::new()),
+            Err(e) => {
+                error!("Failed to stop recording: {}", e);
+                Err(CommandError::Recording(e))
+            }
+            Ok(samples) => Ok(samples),
+        },
         None => Err(CommandError::Recording(
             "No recorder initialized".to_string(),
         )),

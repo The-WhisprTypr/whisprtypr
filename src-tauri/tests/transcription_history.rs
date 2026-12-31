@@ -88,3 +88,15 @@ fn transcription_history_paginates() {
     assert_eq!(second_page.len(), 2);
     assert_ne!(first_page[0].id, second_page[0].id);
 }
+
+#[test]
+fn history_times_say_they_are_utc() {
+    let (_dir, db) = test_database();
+    db.add_transcription("hello", "base", "en", 1000).unwrap();
+    let created_at = db.get_transcription_history(None, 0, 1).unwrap()[0]
+        .created_at
+        .clone();
+    let time = chrono::DateTime::parse_from_rfc3339(&created_at).expect(&created_at);
+    let age = chrono::Utc::now() - time.with_timezone(&chrono::Utc);
+    assert!(age.num_seconds().abs() < 60, "{created_at}");
+}

@@ -8,6 +8,34 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ### Added
 - **TinyASR (Telegram)**: New local model for 75 languages, including Bengali. Runs on any CPU and downloads one ~35 MB pack per group of languages, when that language is first chosen.
+- **Microphone picker** in Settings and setup. The setup test now uses the same recorder as dictation and says when it hears nothing.
+- **Code dictation** switch (off by default). It holds the programming features that used to be part of smart text processing: `camel case`, `function get user`, spoken symbols and `@file.ts` mentions. **Turn it on if you relied on them.**
+- **Opus audio**: WhatsApp and Telegram voice notes, WebM and MKV files, plus MP4 and MOV video.
+- Progress, a cancel button and an error per file when transcribing files. Dropping files on the window works.
+- Update notices have an Install button. The provider used for AI formatting can be chosen.
+
+### Changed
+- Voice commands count only when said on their own, so "I am going home" no longer presses Home. They run in the order they were spoken, after the text before them is typed.
+- Grammar check runs on English only and no longer "corrects" names or spelling.
+- The recording overlay is a small window that lets clicks through. It also shows "Transcribing" and errors.
+- Default cloud models replaced where the provider has retired them (Anthropic, Gemini, DeepSeek, Groq) or announced it (OpenAI, early 2027).
+- The main window can be made smaller, minimised and maximised, and appears in the taskbar.
+
+### Fixed
+- Whisper dropped words when speech was fast, and transcribed other languages as English when set to auto-detect.
+- AI formatting always failed and lost the dictation. If a provider fails now, the words are typed as spoken.
+- Errors were never shown. They now appear in the app and on top of the window being worked in.
+- A quick tap left the microphone on; a second dictation during processing was lost; recordings over five minutes stopped silently.
+- The app contacted the licence server several times per dictation, and a rate limit or proxy error removed the licence.
+- The device ID could change on Windows (WMIC removed, USB drive plugged in), which broke the licence and saved API keys. Existing IDs are kept.
+- The app crashed at start without Accessibility permission on macOS, or with a non-Latin character in a saved key.
+- Hotkeys the system refuses are reported instead of silently disabling all hotkeys. Keys are read by position, so other keyboard layouts work.
+- Clipboard mode had no effect, and dictating overwrote the clipboard. It is restored afterwards.
+- Translation failed on longer dictations, hid its errors, and did not work in toggle mode.
+- M4A files recorded in mono were decoded at double speed. Audio is now filtered before it is converted to 16 kHz.
+- Saving a provider with an empty key field erased the key.
+- Tray menu entries, factory reset, re-running setup, export of more than 1,000 entries, and history times outside UTC.
+- Only one copy of the app can run at a time.
 
 ## 1.0.1
 

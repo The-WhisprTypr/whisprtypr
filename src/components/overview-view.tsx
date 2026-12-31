@@ -415,7 +415,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                 {/* Chart canvas with grid lines */}
                 <div className="relative pt-5">
                   {/* Horizontal grid lines */}
-                  <div className="absolute inset-x-0 top-5 bottom-5 flex flex-col justify-between pointer-events-none" aria-hidden>
+                  <div className="absolute inset-x-0 top-3 -bottom-2 flex flex-col justify-between pointer-events-none" aria-hidden>
                     {[0, 0.25, 0.5, 0.75, 1].map((p) => (
                       <div key={p} className="flex items-center gap-2">
                         <span className="caption text-body-mid-0-50 w-6 text-right tabular-nums" style={{ fontSize: '0.6875rem', color: '#6b685e' }}>

@@ -177,3 +177,62 @@ fn model_download_state_round_trips() {
     assert!(!model.downloaded);
     assert!(model.download_path.is_none());
 }
+
+#[test]
+fn new_settings_round_trip_and_start_off() {
+    let (_dir, db) = test_database();
+    let mut settings = db.get_settings().unwrap();
+    assert!(!settings.code_dictation_enabled);
+    assert_eq!(settings.input_device_name, None);
+
+    settings.code_dictation_enabled = true;
+    settings.input_device_name = Some("USB Mic".to_string());
+    db.update_settings(&settings).unwrap();
+
+    let stored = db.get_settings().unwrap();
+    assert!(stored.code_dictation_enabled);
+    assert_eq!(stored.input_device_name.as_deref(), Some("USB Mic"));
+}
+
+#[test]
+fn a_retired_cloud_model_is_replaced_on_start() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let db = Database::new(dir.path().to_path_buf()).unwrap();
+        db.set_selected_model(Some("cloud:groq:distil-whisper-large-v3-en"))
+            .unwrap();
+    }
+    let db = Database::new(dir.path().to_path_buf()).unwrap();
+    let expected = "cloud:groq:whisper-large-v3-turbo";
+    assert_eq!(db.get_settings().unwrap().selected_model_id, expected);
+    assert_eq!(
+        db.get_app_state().unwrap().selected_model_id.as_deref(),
+        Some(expected)
+    );
+}
+
+#[test]
+fn factory_reset_keeps_models_and_license() {
+    let (_dir, db) = test_database();
+    let mut settings = db.get_settings().unwrap();
+    settings.language = "bn".to_string();
+    db.update_settings(&settings).unwrap();
+    db.set_setup_complete(true).unwrap();
+    db.add_transcription("hello", "base", "en", 1000).unwrap();
+    db.set_model_downloaded("tiny", true, Some("/models/tiny"))
+        .unwrap();
+    let mut license = db.get_license().unwrap();
+    license.status = "active".to_string();
+    db.save_license(&license).unwrap();
+
+    db.factory_reset().unwrap();
+
+    assert_eq!(db.get_settings().unwrap().language, "en");
+    assert!(!db.get_app_state().unwrap().setup_complete);
+    assert!(db
+        .get_transcription_history(None, 0, 10)
+        .unwrap()
+        .is_empty());
+    assert!(db.get_model("tiny").unwrap().unwrap().downloaded);
+    assert_eq!(db.get_license().unwrap().status, "active");
+}

@@ -45,3 +45,6 @@ keys/
 *.key.pub
 *.pfx
 *.p12
+
+# Working copies made by the Kilo editor extension
+.kilo/worktrees/
