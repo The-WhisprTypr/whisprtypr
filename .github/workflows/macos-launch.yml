@@ -26,7 +26,8 @@ jobs:
         run: |
           ARCH="$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x64)"
           curl -fsSL -o app.dmg "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${{ matrix.version }}/Whisprtypr_${{ matrix.version }}_${ARCH}.dmg"
-          hdiutil attach app.dmg -mountpoint /tmp/dmg -nobrowse -quiet
+          # The disk image shows the licence and waits for a yes
+          yes | PAGER=cat hdiutil attach app.dmg -mountpoint /tmp/dmg -nobrowse > /dev/null
           cp -R /tmp/dmg/Whisprtypr.app /Applications/
       - name: Open it without the download mark
         if: always()
@@ -80,7 +81,7 @@ jobs:
       - run: pnpm tauri build --bundles app,dmg --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":false}}'
       - name: Install from the disk image
         run: |
-          hdiutil attach src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg -mountpoint /tmp/dmg -nobrowse -quiet
+          yes | PAGER=cat hdiutil attach src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg -mountpoint /tmp/dmg -nobrowse > /dev/null
           cp -R /tmp/dmg/Whisprtypr.app /Applications/
       - name: Open the app
         run: scripts/macos-launch-test.sh /Applications/Whisprtypr.app
