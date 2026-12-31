@@ -347,7 +347,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   toggleKey: "Alt+Shift+D",
   hotkeyMode: "push-to-talk",
   language: "en",
-  selectedModelId: "base",
+  selectedModelId: "parakeet-v3",
   playAudioFeedback: true,
   showRecordingOverlay: true,
   recordingOverlayPosition: "top-center",
@@ -547,6 +547,10 @@ export const QWEN3_ASR_LANGUAGES = [
   "hu",
   "mk",
   "ro",
+];
+
+export const COHERE_LANGUAGES = [
+  "en", "de", "fr", "it", "es", "pt", "el", "nl", "pl", "ar", "vi", "zh", "ja", "ko",
 ];
 
 export const TINYASR_LANGUAGES = [
@@ -814,8 +818,18 @@ export const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
   },
   "qwen3-asr-0.6b": {
     supportedLanguages: QWEN3_ASR_LANGUAGES,
-    defaultLanguage: "zh",
+    defaultLanguage: "en",
     autoDetect: true,
+  },
+  "qwen3-asr-1.7b": {
+    supportedLanguages: QWEN3_ASR_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: true,
+  },
+  "cohere-transcribe": {
+    supportedLanguages: COHERE_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: false,
   },
   tinyasr: {
     supportedLanguages: TINYASR_LANGUAGES,
@@ -925,6 +939,8 @@ export function getModelCategories(model: WhisperModel): ModelBadgeCategory[] {
 
   if (
     model.id.startsWith("qwen3-asr-") ||
+    model.id.startsWith("cohere-") ||
+    model.id.startsWith("parakeet-") ||
     model.id.includes("large") ||
     model.id === "medium" ||
     model.id === "medium.en" ||
@@ -951,110 +967,12 @@ export function getModelCategories(model: WhisperModel): ModelBadgeCategory[] {
 
 // Available transcription models
 export const WHISPER_MODELS: WhisperModel[] = [
-  // ========== STANDARD WHISPER (Multilingual) ==========
-  {
-    id: "tiny",
-    name: "Whisper Tiny",
-    size: "75 MB",
-    sizeBytes: 75 * 1024 * 1024,
-    description:
-      "Fastest Whisper model. Best for quick notes and low-resource devices.",
-    languages: MODEL_CAPABILITIES["tiny"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["tiny"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["tiny"].autoDetect,
-  },
-  {
-    id: "base",
-    name: "Whisper Base",
-    size: "142 MB",
-    sizeBytes: 142 * 1024 * 1024,
-    description: "Balanced Whisper model for everyday transcription.",
-    languages: MODEL_CAPABILITIES["base"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["base"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["base"].autoDetect,
-  },
-  {
-    id: "small",
-    name: "Whisper Small",
-    size: "466 MB",
-    sizeBytes: 466 * 1024 * 1024,
-    description:
-      "Improved accuracy for longer dictation, meetings, and focused writing.",
-    languages: MODEL_CAPABILITIES["small"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["small"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["small"].autoDetect,
-  },
-  {
-    id: "medium",
-    name: "Whisper Medium",
-    size: "1.5 GB",
-    sizeBytes: 1.5 * 1024 * 1024 * 1024,
-    description: "High-accuracy multilingual transcription for demanding audio.",
-    languages: MODEL_CAPABILITIES["medium"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["medium"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["medium"].autoDetect,
-  },
-
-  // ========== ENGLISH-ONLY (Faster) ==========
-  {
-    id: "tiny.en",
-    name: "Whisper Tiny English",
-    size: "75 MB",
-    sizeBytes: 75 * 1024 * 1024,
-    description: "Fastest English-only Whisper model. Great for quick notes.",
-    languages: MODEL_CAPABILITIES["tiny.en"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["tiny.en"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["tiny.en"].autoDetect,
-  },
-  {
-    id: "base.en",
-    name: "Whisper Base English",
-    size: "142 MB",
-    sizeBytes: 142 * 1024 * 1024,
-    description: "Fast English-only Whisper model with good accuracy.",
-    languages: MODEL_CAPABILITIES["base.en"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["base.en"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["base.en"].autoDetect,
-  },
-  {
-    id: "small.en",
-    name: "Whisper Small English",
-    size: "466 MB",
-    sizeBytes: 466 * 1024 * 1024,
-    description: "Accurate English-only Whisper model for longer dictation.",
-    languages: MODEL_CAPABILITIES["small.en"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["small.en"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["small.en"].autoDetect,
-  },
-  {
-    id: "medium.en",
-    name: "Whisper Medium English",
-    size: "1.5 GB",
-    sizeBytes: 1.5 * 1024 * 1024 * 1024,
-    description: "High-accuracy English-only Whisper model.",
-    languages: MODEL_CAPABILITIES["medium.en"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["medium.en"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["medium.en"].autoDetect,
-  },
-
-  // ========== DISTIL-WHISPER (Faster) ==========
-  {
-    id: "distil-small.en",
-    name: "Distil Whisper Small English",
-    size: "166 MB",
-    sizeBytes: 166 * 1024 * 1024,
-    description: "Fast English transcription with accuracy close to Whisper Small.",
-    languages: MODEL_CAPABILITIES["distil-small.en"].supportedLanguages,
-    defaultLanguage: MODEL_CAPABILITIES["distil-small.en"].defaultLanguage,
-    autoDetect: MODEL_CAPABILITIES["distil-small.en"].autoDetect,
-  },
-  // ========== LARGE MODELS (Best Accuracy) ==========
   {
     id: "large-v3",
     name: "Whisper Large v3",
     size: "2.9 GB",
     sizeBytes: 2.9 * 1024 * 1024 * 1024,
-    description: "Highest-accuracy Whisper model for professional workflows.",
+    description: "Whisper in 99 languages at its most accurate. Slow without a graphics card or Apple Silicon.",
     languages: MODEL_CAPABILITIES["large-v3"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["large-v3"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["large-v3"].autoDetect,
@@ -1065,7 +983,7 @@ export const WHISPER_MODELS: WhisperModel[] = [
     size: "1.6 GB",
     sizeBytes: 1.6 * 1024 * 1024 * 1024,
     description:
-      "Fast large Whisper model with a strong speed and accuracy balance.",
+      "Whisper in 99 languages. Choose it for a language the other models do not know.",
     languages: MODEL_CAPABILITIES["large-v3-turbo"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["large-v3-turbo"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["large-v3-turbo"].autoDetect,
@@ -1079,7 +997,7 @@ export const PARAKEET_MODELS: WhisperModel[] = [
     size: "670 MB",
     sizeBytes: 670 * 1024 * 1024,
     description:
-      "Fast multilingual Parakeet model with automatic language detection.",
+      "The best choice for English and 24 European languages: accurate and very fast on any computer.",
     languages: MODEL_CAPABILITIES["parakeet-v3"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["parakeet-v3"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["parakeet-v3"].autoDetect,
@@ -1090,7 +1008,7 @@ export const PARAKEET_MODELS: WhisperModel[] = [
     name: "Parakeet v2",
     size: "661 MB",
     sizeBytes: 661 * 1024 * 1024,
-    description: "Previous Parakeet English model with stable transcription quality.",
+    description: "English only. Fast and accurate.",
     languages: MODEL_CAPABILITIES["parakeet-v2"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["parakeet-v2"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["parakeet-v2"].autoDetect,
@@ -1104,10 +1022,35 @@ export const QWEN3_ASR_MODELS: WhisperModel[] = [
     size: "1.9 GB",
     sizeBytes: 1880 * 1024 * 1024,
     description:
-      "Qwen3-ASR speech recognition model for accurate multilingual transcription.",
+      "Accurate in 30 languages, including Chinese, Japanese, Korean, Hindi and Arabic. Needs a fast computer.",
     languages: MODEL_CAPABILITIES["qwen3-asr-0.6b"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["qwen3-asr-0.6b"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["qwen3-asr-0.6b"].autoDetect,
+  },
+  {
+    id: "qwen3-asr-1.7b",
+    name: "Qwen3-ASR 1.7B",
+    size: "4.7 GB",
+    sizeBytes: 4481 * 1024 * 1024,
+    description:
+      "The most accurate model here, in 30 languages. Needs a powerful computer with 8 GB of free memory.",
+    languages: MODEL_CAPABILITIES["qwen3-asr-1.7b"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["qwen3-asr-1.7b"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["qwen3-asr-1.7b"].autoDetect,
+  },
+];
+
+export const COHERE_MODELS: WhisperModel[] = [
+  {
+    id: "cohere-transcribe",
+    name: "Cohere Transcribe",
+    size: "2.8 GB",
+    sizeBytes: 2756 * 1024 * 1024,
+    description:
+      "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3.",
+    languages: MODEL_CAPABILITIES["cohere-transcribe"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["cohere-transcribe"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["cohere-transcribe"].autoDetect,
   },
 ];
 
@@ -1118,7 +1061,7 @@ export const TINYASR_MODELS: WhisperModel[] = [
     size: "35 MB per language",
     sizeBytes: 35 * 1024 * 1024,
     description:
-      "Telegram's tiny speech model. Very fast on any CPU, with a small download for each language.",
+      "Telegram's small, very fast model for 75 languages, and the best choice for Bangla. One small download per language.",
     languages: MODEL_CAPABILITIES["tinyasr"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["tinyasr"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["tinyasr"].autoDetect,
@@ -1232,6 +1175,7 @@ export const ALL_LOCAL_MODELS = [
   ...WHISPER_MODELS,
   ...PARAKEET_MODELS,
   ...QWEN3_ASR_MODELS,
+  ...COHERE_MODELS,
   ...TINYASR_MODELS,
 ];
 

@@ -1,5 +1,6 @@
 use whisprtypr_lib::transcription::{
-    get_model_filename, get_model_url, get_parakeet_files, get_qwen3_asr_files,
+    get_directory_files, get_model_filename, get_model_url, get_parakeet_files, get_qwen3_asr_files,
+    LOCAL_MODEL_IDS,
 };
 
 #[test]
@@ -54,4 +55,14 @@ fn directory_model_manifests_include_required_files_and_https_urls() {
     assert!(qwen.iter().any(|file| file.filename == "model.safetensors"));
     assert!(qwen.iter().any(|file| file.filename == "vocab.json"));
     assert!(qwen.iter().all(|file| file.url.starts_with("https://")));
+}
+
+#[test]
+fn every_model_can_be_downloaded() {
+    for id in LOCAL_MODEL_IDS.iter().filter(|id| **id != "tinyasr") {
+        match get_directory_files(id) {
+            Some(files) => assert!(files.iter().all(|f| f.url.ends_with(f.filename)), "{id}"),
+            None => assert!(get_model_url(id).is_some(), "{id}"),
+        }
+    }
 }

@@ -16,7 +16,7 @@ Open-source, local-first voice typing for your desktop.
 ## Features
 
 - **Dictate anywhere** — global hotkeys, push-to-talk, toggle recording, and automatic insertion at the active cursor.
-- **Local transcription** — Whisper on macOS and Windows with downloadable models. No audio leaves your device by default.
+- **Local transcription** — Parakeet, TinyASR, Cohere Transcribe, Qwen3-ASR and Whisper Large as downloadable models. No audio leaves your device by default.
 - **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
 - **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
 - **AI formatting** — clean up rough dictation with OpenAI, Anthropic, Gemini, or a custom OpenAI-compatible endpoint.
@@ -91,7 +91,7 @@ Requirements: 64-bit Windows 10 build 19041 or later, or Windows 11.
 | Desktop shell | Tauri v2 (windowing, menus, updater, permissions, packaging) |
 | Frontend | React 19, TypeScript, Tailwind CSS |
 | Backend | Rust (audio recording, transcription orchestration, hotkeys, history, cursor insertion) |
-| Local engines | Whisper on macOS and Windows; Parakeet on Apple Silicon; [TinyASR](https://github.com/dkaraush/tinyasr) (CPU, 75 languages) |
+| Local engines | Parakeet v2 and v3; [TinyASR](https://github.com/dkaraush/tinyasr) (75 languages); Cohere Transcribe; Qwen3-ASR 0.6B and 1.7B; Whisper Large v3 and v3 Turbo |
 | Cloud engines | Groq, OpenAI, Deepgram, Mistral |
 
 ## Build from Source

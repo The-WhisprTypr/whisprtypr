@@ -13,7 +13,7 @@ fn database_state_survives_reopen() {
             toggle_key: "Ctrl+Alt+T".to_string(),
             hotkey_mode: "toggle".to_string(),
             language: "fr".to_string(),
-            selected_model_id: "small".to_string(),
+            selected_model_id: "tinyasr".to_string(),
             show_recording_indicator: false,
             show_recording_overlay: false,
             play_audio_feedback: false,
@@ -29,12 +29,12 @@ fn database_state_survives_reopen() {
             is_first_launch: false,
             setup_complete: true,
             current_setup_step: 5,
-            selected_model_id: Some("small".to_string()),
+            selected_model_id: Some("tinyasr".to_string()),
         })
         .unwrap();
-        db.set_model_downloaded("small", true, Some("C:\\models\\small.bin"))
+        db.set_model_downloaded("tinyasr", true, Some("C:\\models\\small.bin"))
             .unwrap();
-        db.add_transcription("persist me", "small", "fr", 321)
+        db.add_transcription("persist me", "tinyasr", "fr", 321)
             .unwrap();
         db.save_license(&LicenseData {
             license_key: Some("WVT-PERSIST".to_string()),
@@ -65,7 +65,7 @@ fn database_state_survives_reopen() {
     assert!(state.setup_complete);
     assert_eq!(state.current_setup_step, 5);
 
-    let model = reopened.get_model("small").unwrap().unwrap();
+    let model = reopened.get_model("tinyasr").unwrap().unwrap();
     assert!(model.downloaded);
     assert_eq!(
         model.download_path,

@@ -16,7 +16,7 @@ fn default_settings_are_created() {
     assert_eq!(settings.toggle_key, "Alt+Shift+D");
     assert_eq!(settings.hotkey_mode, "push-to-talk");
     assert_eq!(settings.language, "en");
-    assert_eq!(settings.selected_model_id, "base");
+    assert_eq!(settings.selected_model_id, "parakeet-v3");
     assert!(settings.show_recording_indicator);
     assert!(settings.show_recording_overlay);
     assert!(settings.play_audio_feedback);
@@ -81,7 +81,7 @@ fn update_setting_rejects_unknown_keys() {
 
     assert!(result.is_err());
     let settings = db.get_settings().unwrap();
-    assert_eq!(settings.selected_model_id, "base");
+    assert_eq!(settings.selected_model_id, "parakeet-v3");
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn default_models_are_seeded_and_sorted_by_size() {
 
     let models = db.get_models().unwrap();
 
-    assert!(models.len() >= 10);
+    assert!(models.len() == 8);
     assert_eq!(models.first().unwrap().id, "tinyasr");
     assert!(models
         .windows(2)
@@ -162,9 +162,9 @@ fn default_models_are_seeded_and_sorted_by_size() {
 fn model_download_state_round_trips() {
     let (_dir, db) = test_database();
 
-    db.set_model_downloaded("base", true, Some("C:\\models\\base.bin"))
+    db.set_model_downloaded("tinyasr", true, Some("C:\\models\\base.bin"))
         .unwrap();
-    let model = db.get_model("base").unwrap().unwrap();
+    let model = db.get_model("tinyasr").unwrap().unwrap();
 
     assert!(model.downloaded);
     assert_eq!(
@@ -172,8 +172,8 @@ fn model_download_state_round_trips() {
         Some("C:\\models\\base.bin".to_string())
     );
 
-    db.set_model_downloaded("base", false, None).unwrap();
-    let model = db.get_model("base").unwrap().unwrap();
+    db.set_model_downloaded("tinyasr", false, None).unwrap();
+    let model = db.get_model("tinyasr").unwrap().unwrap();
     assert!(!model.downloaded);
     assert!(model.download_path.is_none());
 }
@@ -222,7 +222,7 @@ fn factory_reset_keeps_models_and_license() {
     db.update_settings(&settings).unwrap();
     db.set_setup_complete(true).unwrap();
     db.add_transcription("hello", "base", "en", 1000).unwrap();
-    db.set_model_downloaded("tiny", true, Some("/models/tiny"))
+    db.set_model_downloaded("parakeet-v2", true, Some("/models/tiny"))
         .unwrap();
     let mut license = db.get_license().unwrap();
     license.status = "active".to_string();
@@ -236,6 +236,30 @@ fn factory_reset_keeps_models_and_license() {
         .get_transcription_history(None, 0, 10)
         .unwrap()
         .is_empty());
-    assert!(db.get_model("tiny").unwrap().unwrap().downloaded);
+    assert!(db.get_model("parakeet-v2").unwrap().unwrap().downloaded);
     assert_eq!(db.get_license().unwrap().status, "active");
+}
+
+#[test]
+fn a_retired_model_stays_only_for_those_who_use_it() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let db = Database::new(dir.path().to_path_buf()).unwrap();
+        assert!(db.get_model("base").unwrap().is_none());
+        // What version 1.0.1 left behind.
+        let conn = rusqlite::Connection::open(dir.path().join("Whisprtypr.db")).unwrap();
+        for (id, downloaded) in [("base", 1), ("small", 0), ("medium", 0)] {
+            conn.execute(
+                "INSERT INTO models (id, name, size, size_bytes, description, languages, downloaded)
+                 VALUES (?1, ?1, '', 1, '', '[\"multilingual\"]', ?2)",
+                rusqlite::params![id, downloaded],
+            )
+            .unwrap();
+        }
+        conn.execute("UPDATE settings SET selected_model_id = 'medium'", []).unwrap();
+    }
+    let db = Database::new(dir.path().to_path_buf()).unwrap();
+    assert!(db.get_model("base").unwrap().is_some(), "downloaded");
+    assert!(db.get_model("medium").unwrap().is_some(), "selected");
+    assert!(db.get_model("small").unwrap().is_none(), "never used");
 }

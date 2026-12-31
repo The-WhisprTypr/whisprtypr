@@ -20,7 +20,6 @@ pub const LOCAL_MODEL_IDS: &[&str] = &[
     "small.en",
     "medium.en",
     "distil-small.en",
-    "medium-bn",
     "parakeet-v2",
     "parakeet-v3",
     "qwen3-asr-0.6b",
@@ -29,10 +28,18 @@ pub const LOCAL_MODEL_IDS: &[&str] = &[
     "tinyasr",
 ];
 
-/// Checksum of single files that do not come from the makers of the model themselves.
-pub fn get_model_sha256(model_id: &str) -> Option<&'static str> {
-    match model_id {
-        "medium-bn" => Some("2c64c7f1e2c8f2417ed1fe5b78c7238933c00a2cdc2ef33e7087a95475256605"),
+/// Checksums of files that do not come from the makers of the model themselves.
+pub fn get_file_sha256(filename: &str) -> Option<&'static str> {
+    match filename {
+        "cohere-encoder.int8.onnx" => {
+            Some("58386cad715aa0ab30aaa118a479e43115380c114bd180178a0d110434991a54")
+        }
+        "cohere-encoder.int8.onnx.data" => {
+            Some("c115cacd07bef2c5d6bbfa800bb38e6f025ecbfbd220b81b711f0eef8cc28578")
+        }
+        "cohere-decoder.int8.onnx" => {
+            Some("8372ca6c8ff4db8b916ca3592f5c757a715e691b9edec751ba19b29fc854baf9")
+        }
         _ => None,
     }
 }
@@ -83,11 +90,6 @@ pub fn get_model_url(model_id: &str) -> Option<String> {
             distil_base
         )),
 
-        // Whisper Medium trained on Bangla by tugstugi for Bengali.AI (Apache 2.0).
-        "medium-bn" => Some(
-            "https://huggingface.co/winshades/bengaliai-whisper-medium-ggml/resolve/main/ggml-bengaliai-whisper-medium-q5_0.bin"
-                .to_string(),
-        ),
         "large" => Some(format!("{}/ggml-large-v3.bin", base)),
 
         _ => None,
@@ -276,7 +278,6 @@ pub fn get_cohere_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
 pub fn get_model_filename(model_id: &str) -> String {
     match model_id {
         "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" => model_id.to_string(),
-        "medium-bn" => "ggml-bengaliai-whisper-medium-q5_0.bin".to_string(),
         "tinyasr" => "tinyasr".to_string(),
         "parakeet-v3" => "parakeet-tdt-0.6b-v3-int8".to_string(),
         "parakeet-v2" => "parakeet-tdt-0.6b-v2-int8".to_string(),

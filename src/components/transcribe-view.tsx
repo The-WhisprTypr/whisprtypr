@@ -105,7 +105,7 @@ export function TranscribeView(_props: TranscribeViewProps) {
   const saveToHistory = async (text: string) => {
     try {
       // The length of the audio is not known here, and processing time would only skew the stats.
-      await addTranscription(text, settings.selectedModelId || "base", settings.language, 0);
+      await addTranscription(text, settings.selectedModelId || "parakeet-v3", settings.language, 0);
     } catch (historyErr) {
       console.error("Failed to save to history:", historyErr);
       setWarning("Transcription completed, but history could not be saved.");

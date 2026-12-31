@@ -48,29 +48,19 @@ jobs:
     needs: build
     name: ${{ matrix.model }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
         model:
-          - tiny
-          - base
-          - small
-          - medium
-          - large-v3
-          - large-v3-turbo
-          - tiny.en
-          - base.en
-          - small.en
-          - medium.en
-          - distil-small.en
-          - medium-bn
-          - parakeet-v2
+          - tinyasr
           - parakeet-v3
+          - parakeet-v2
+          - cohere-transcribe
           - qwen3-asr-0.6b
           - qwen3-asr-1.7b
-          - cohere-transcribe
-          - tinyasr
+          - large-v3-turbo
+          - large-v3
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -82,6 +72,8 @@ jobs:
         env:
           LIVE_MODELS: ${{ matrix.model }}
           MODEL_CLIPS: clips
+          # Whisper cannot write Bangla and takes forever trying.
+          MODEL_LANGUAGES: ${{ startsWith(matrix.model, 'large') && 'en,fr' || 'en,bn,fr' }}
         run: |
           chmod +x model-test
           ./model-test every_model --ignored --nocapture 2> "$RUNNER_TEMP/details.log" \

@@ -1,5 +1,6 @@
 use crate::downloader::{DownloadProgress, ModelDownloader};
 use futures_util::StreamExt;
+use sha2::{Digest, Sha256};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use tokio::fs;
@@ -80,6 +81,7 @@ where
             .map_err(|e| format!("Failed to create temp file for {}: {}", file.filename, e))?;
 
         let mut stream = response.bytes_stream();
+        let mut hasher = Sha256::new();
         while let Some(chunk) = stream.next().await {
             if ModelDownloader::is_cancelled(&cancel_token) {
                 drop(output);
@@ -96,6 +98,7 @@ where
                 .await
                 .map_err(|e| format!("Failed to write {}: {}", file.filename, e))?;
 
+            hasher.update(&chunk);
             total_downloaded = total_downloaded.saturating_add(chunk.len() as u64);
 
             let percentage = if total_size > 0 {
@@ -116,6 +119,14 @@ where
             .flush()
             .await
             .map_err(|e| format!("Failed to flush {}: {}", file.filename, e))?;
+
+        drop(output);
+
+        let expected = crate::transcription::get_file_sha256(file.filename);
+        if expected.is_some_and(|sha256| hex::encode(hasher.finalize()) != sha256) {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(format!("{} arrived damaged. Please try again.", file.filename));
+        }
 
         fs::rename(&temp_path, &final_path)
             .await

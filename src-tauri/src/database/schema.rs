@@ -34,7 +34,7 @@ impl Database {
                 toggle_key TEXT NOT NULL DEFAULT 'Alt+Shift+D',
                 hotkey_mode TEXT NOT NULL DEFAULT 'push-to-talk',
                 language TEXT NOT NULL DEFAULT 'en',
-                selected_model_id TEXT NOT NULL DEFAULT 'base',
+                selected_model_id TEXT NOT NULL DEFAULT 'parakeet-v3',
                 show_recording_indicator INTEGER NOT NULL DEFAULT 1,
                 show_recording_overlay INTEGER NOT NULL DEFAULT 1,
                 play_audio_feedback INTEGER NOT NULL DEFAULT 1,
@@ -403,46 +403,35 @@ impl Database {
             conn.execute("DELETE FROM models WHERE id = ?1", params![model_id])?;
         }
 
-        // Insert default Whisper models
+        // Slower or less accurate than TinyASR and Parakeet (measured with `live-models.yml`).
+        // They still work for everyone who has them.
+        const RETIRED_MODEL_IDS: &[&str] = &[
+            "tiny",
+            "base",
+            "small",
+            "medium",
+            "tiny.en",
+            "base.en",
+            "small.en",
+            "medium.en",
+            "distil-small.en",
+        ];
+        for model_id in RETIRED_MODEL_IDS {
+            conn.execute(
+                "DELETE FROM models WHERE id = ?1 AND downloaded = 0
+                    AND NOT EXISTS (SELECT 1 FROM settings WHERE selected_model_id = ?1)
+                    AND NOT EXISTS (SELECT 1 FROM app_state WHERE selected_model_id = ?1)",
+                params![model_id],
+            )?;
+        }
+
         let models: Vec<(&str, &str, &str, i64, &str, &str)> = vec![
-            (
-                "tiny",
-                "Whisper Tiny",
-                "75 MB",
-                75_i64 * 1024 * 1024,
-                "Fastest Whisper model. Best for quick notes and low-resource devices.",
-                "[\"multilingual\"]",
-            ),
-            (
-                "base",
-                "Whisper Base",
-                "142 MB",
-                142_i64 * 1024 * 1024,
-                "Balanced Whisper model for everyday transcription.",
-                "[\"multilingual\"]",
-            ),
-            (
-                "small",
-                "Whisper Small",
-                "466 MB",
-                466_i64 * 1024 * 1024,
-                "Improved accuracy for longer dictation, meetings, and focused writing.",
-                "[\"multilingual\"]",
-            ),
-            (
-                "medium",
-                "Whisper Medium",
-                "1.5 GB",
-                1536_i64 * 1024 * 1024,
-                "High-accuracy multilingual transcription for demanding audio.",
-                "[\"multilingual\"]",
-            ),
             (
                 "large-v3",
                 "Whisper Large v3",
                 "2.9 GB",
                 2969_i64 * 1024 * 1024,
-                "Highest-accuracy Whisper model for professional workflows.",
+                "Whisper in 99 languages at its most accurate. Slow without a graphics card or Apple Silicon.",
                 "[\"multilingual\"]",
             ),
             (
@@ -450,57 +439,15 @@ impl Database {
                 "Whisper Large v3 Turbo",
                 "1.6 GB",
                 1600_i64 * 1024 * 1024,
-                "Fast large Whisper model with a strong speed and accuracy balance.",
+                "Whisper in 99 languages. Choose it for a language the other models do not know.",
                 "[\"multilingual\"]",
-            ),
-            // English-only models (faster)
-            (
-                "tiny.en",
-                "Whisper Tiny English",
-                "75 MB",
-                75_i64 * 1024 * 1024,
-                "Fastest English-only Whisper model. Great for quick notes.",
-                "[\"en\"]",
-            ),
-            (
-                "base.en",
-                "Whisper Base English",
-                "142 MB",
-                142_i64 * 1024 * 1024,
-                "Fast English-only Whisper model with good accuracy.",
-                "[\"en\"]",
-            ),
-            (
-                "small.en",
-                "Whisper Small English",
-                "466 MB",
-                466_i64 * 1024 * 1024,
-                "Accurate English-only Whisper model for longer dictation.",
-                "[\"en\"]",
-            ),
-            (
-                "medium.en",
-                "Whisper Medium English",
-                "1.5 GB",
-                1536_i64 * 1024 * 1024,
-                "High-accuracy English-only Whisper model.",
-                "[\"en\"]",
-            ),
-            // Distil-Whisper models (faster)
-            (
-                "distil-small.en",
-                "Distil Whisper Small English",
-                "166 MB",
-                166_i64 * 1024 * 1024,
-                "Fast English transcription with accuracy close to Whisper Small.",
-                "[\"en\"]",
             ),
             (
                 "parakeet-v3",
                 "Parakeet v3",
                 "670 MB",
                 670_i64 * 1024 * 1024,
-                "Fast multilingual Parakeet model with automatic language detection.",
+                "The best choice for English and 24 European languages: accurate and very fast on any computer.",
                 "[\"bg\", \"hr\", \"cs\", \"da\", \"nl\", \"en\", \"et\", \"fi\", \"fr\", \"de\", \"el\", \"hu\", \"it\", \"lv\", \"lt\", \"mt\", \"pl\", \"pt\", \"ro\", \"sk\", \"sl\", \"es\", \"sv\", \"ru\", \"uk\"]",
             ),
             (
@@ -508,7 +455,7 @@ impl Database {
                 "Parakeet v2",
                 "661 MB",
                 661_i64 * 1024 * 1024,
-                "Previous Parakeet English model with stable transcription quality.",
+                "English only. Fast and accurate.",
                 "[\"en\"]",
             ),
             (
@@ -516,15 +463,31 @@ impl Database {
                 "Qwen3-ASR 0.6B",
                 "1.9 GB",
                 1880_i64 * 1024 * 1024,
-                "Qwen3-ASR speech recognition model for accurate multilingual transcription.",
+                "Accurate in 30 languages, including Chinese, Japanese, Korean, Hindi and Arabic. Needs a fast computer.",
                 "[\"zh\", \"en\", \"yue\", \"ar\", \"de\", \"fr\", \"es\", \"pt\", \"id\", \"it\", \"ko\", \"ru\", \"th\", \"vi\", \"ja\", \"tr\", \"hi\", \"ms\", \"nl\", \"sv\", \"da\", \"fi\", \"pl\", \"cs\", \"fil\", \"fa\", \"el\", \"hu\", \"mk\", \"ro\"]",
+            ),
+            (
+                "qwen3-asr-1.7b",
+                "Qwen3-ASR 1.7B",
+                "4.7 GB",
+                4481_i64 * 1024 * 1024,
+                "The most accurate model here, in 30 languages. Needs a powerful computer with 8 GB of free memory.",
+                "[\"zh\", \"en\", \"yue\", \"ar\", \"de\", \"fr\", \"es\", \"pt\", \"id\", \"it\", \"ko\", \"ru\", \"th\", \"vi\", \"ja\", \"tr\", \"hi\", \"ms\", \"nl\", \"sv\", \"da\", \"fi\", \"pl\", \"cs\", \"fil\", \"fa\", \"el\", \"hu\", \"mk\", \"ro\"]",
+            ),
+            (
+                "cohere-transcribe",
+                "Cohere Transcribe",
+                "2.8 GB",
+                2756_i64 * 1024 * 1024,
+                "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3.",
+                "[\"en\", \"de\", \"fr\", \"it\", \"es\", \"pt\", \"el\", \"nl\", \"pl\", \"ar\", \"vi\", \"zh\", \"ja\", \"ko\"]",
             ),
             (
                 "tinyasr",
                 "TinyASR",
                 "35 MB per language",
                 35_i64 * 1024 * 1024,
-                "Telegram's tiny speech model. Very fast on any CPU, with a small download for each language.",
+                "Telegram's small, very fast model for 75 languages, and the best choice for Bangla. One small download per language.",
                 "[\"en\", \"ru\", \"uk\", \"es\", \"it\", \"pt\", \"fr\", \"de\", \"bn\", \"hi\", \"mr\", \"ur\", \"ar\", \"zh\", \"yue\", \"ja\", \"ko\", \"vi\", \"id\", \"ms\", \"th\", \"lo\", \"km\", \"my\", \"tr\", \"az\", \"fa\", \"he\", \"ku\", \"ckb\", \"gu\", \"pa\", \"si\", \"or\", \"as\", \"ta\", \"te\", \"kn\", \"ml\", \"pl\", \"cs\", \"sk\", \"nl\", \"sv\", \"no\", \"nn\", \"da\", \"is\", \"af\", \"ro\", \"sq\", \"hu\", \"fi\", \"et\", \"lt\", \"lv\", \"bg\", \"sr\", \"hr\", \"bs\", \"sl\", \"mk\", \"el\", \"be\", \"ka\", \"hy\", \"kk\", \"ky\", \"uz\", \"tk\", \"tg\", \"tt\", \"ba\", \"mn\", \"am\"]",
             ),
         ];

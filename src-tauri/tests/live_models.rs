@@ -115,6 +115,14 @@ fn clips(language: &str) -> Vec<(Vec<f32>, String)> {
         .collect()
 }
 
+/// The most memory this process has used, where Linux tells.
+fn peak_memory() -> String {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| Some(status.split("VmHWM:").nth(1)?.lines().next()?.trim().to_string()))
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
 async fn load(downloader: &ModelDownloader, id: &str, language: &str) -> Transcriber {
     if id == TINYASR_MODEL_ID {
         downloader.download_tinyasr(language, |_| {}).await.unwrap();
@@ -177,13 +185,15 @@ async fn every_model_transcribes_well() {
 
             println!(
                 "SCORE {id} {language}: {:.1}% wrong, {:.2} s per second of speech, \
-                 {:.1}% wrong in one {:.0} s recording, live {:.1}% wrong with {before_end} of {} words before the end",
+                 {:.1}% wrong in one {:.0} s recording, live {:.1}% wrong with {before_end} of {} words before the end, \
+                 {} memory",
                 100.0 * wrong as f64 / total as f64,
                 busy / seconds,
                 100.0 * long_wrong as f64 / total as f64,
                 long.len() as f64 / RATE,
                 100.0 * live_wrong as f64 / expected.len() as f64,
                 expected.len(),
+                peak_memory(),
             );
         }
     }

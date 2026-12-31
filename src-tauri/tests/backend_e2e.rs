@@ -92,30 +92,30 @@ fn e2e_onboarding_selects_model_completes_setup_and_persists() {
     let models_dir = app_data_dir.join("models");
     let db = Database::new(app_data_dir.clone()).unwrap();
     let downloader = ModelDownloader::new(models_dir);
-    let model_path = downloader.get_model_path("base");
+    let model_path = downloader.get_model_path("large-v3-turbo");
 
     std::fs::create_dir_all(model_path.parent().unwrap()).unwrap();
     std::fs::write(&model_path, b"fake base model").unwrap();
 
-    assert!(downloader.is_model_downloaded("base"));
-    db.set_model_downloaded("base", true, Some(&model_path.to_string_lossy()))
+    assert!(downloader.is_model_downloaded("large-v3-turbo"));
+    db.set_model_downloaded("large-v3-turbo", true, Some(&model_path.to_string_lossy()))
         .unwrap();
-    db.set_selected_model(Some("base")).unwrap();
+    db.set_selected_model(Some("large-v3-turbo")).unwrap();
     db.update_setting("language", "en").unwrap();
     db.set_setup_complete(true).unwrap();
 
     let state = db.get_app_state().unwrap();
     assert!(!state.is_first_launch);
     assert!(state.setup_complete);
-    assert_eq!(state.selected_model_id, Some("base".to_string()));
+    assert_eq!(state.selected_model_id, Some("large-v3-turbo".to_string()));
 
     drop(db);
     let reopened = Database::new(app_data_dir).unwrap();
     let settings = reopened.get_settings().unwrap();
     let state = reopened.get_app_state().unwrap();
-    let model = reopened.get_model("base").unwrap().unwrap();
+    let model = reopened.get_model("large-v3-turbo").unwrap().unwrap();
 
-    assert_eq!(settings.selected_model_id, "base");
+    assert_eq!(settings.selected_model_id, "large-v3-turbo");
     assert_eq!(settings.language, "en");
     assert!(state.setup_complete);
     assert!(model.downloaded);
@@ -445,16 +445,16 @@ async fn e2e_model_download_updates_database_and_survives_reopen() {
     let mut downloader = ModelDownloader::new(models_dir);
     downloader.test_url_override = Some(server.url("/ggml-base.bin"));
 
-    let downloaded_path = downloader.download_model("base", |_| {}).await.unwrap();
+    let downloaded_path = downloader.download_model("large-v3-turbo", |_| {}).await.unwrap();
 
     mock.assert();
     assert!(downloaded_path.exists());
-    assert!(downloader.is_model_downloaded("base"));
+    assert!(downloader.is_model_downloaded("large-v3-turbo"));
 
-    db.set_model_downloaded("base", true, Some(&downloaded_path.to_string_lossy()))
+    db.set_model_downloaded("large-v3-turbo", true, Some(&downloaded_path.to_string_lossy()))
         .unwrap();
 
-    let model = db.get_model("base").unwrap().unwrap();
+    let model = db.get_model("large-v3-turbo").unwrap().unwrap();
     assert!(model.downloaded);
     assert_eq!(
         model.download_path,
@@ -463,7 +463,7 @@ async fn e2e_model_download_updates_database_and_survives_reopen() {
 
     drop(db);
     let reopened = Database::new(app_data_dir).unwrap();
-    let reopened_model = reopened.get_model("base").unwrap().unwrap();
+    let reopened_model = reopened.get_model("large-v3-turbo").unwrap().unwrap();
 
     assert!(reopened_model.downloaded);
     assert_eq!(

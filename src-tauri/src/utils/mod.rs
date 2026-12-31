@@ -65,7 +65,6 @@ pub mod text {
             | "parakeet-v2" => language == "en",
             "parakeet-v3" => language == "auto" || PARAKEET_V3_LANGUAGES.contains(&language),
             "tinyasr" => crate::transcription::tinyasr_pack(language).is_some(),
-            "medium-bn" => language == "bn",
             "cohere-transcribe" => COHERE_LANGUAGES.contains(&language),
             "qwen3-asr-0.6b" | "qwen3-asr-1.7b" => language == "auto" || QWEN3_ASR_LANGUAGES.contains(&language),
             _ => language == "auto" || is_valid_language_code(language),

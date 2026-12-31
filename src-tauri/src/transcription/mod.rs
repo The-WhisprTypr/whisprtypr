@@ -7,7 +7,7 @@ pub mod whisper;
 
 pub use cohere::CohereTranscriber;
 pub use models::{
-    get_directory_files, get_model_filename, get_model_sha256, get_model_url, get_parakeet_files,
+    get_directory_files, get_file_sha256, get_model_filename, get_model_url, get_parakeet_files,
     get_qwen3_asr_files, get_weight_sizes, ParakeetFile, LOCAL_MODEL_IDS,
 };
 pub use parakeet::configure_ort_acceleration;
@@ -21,9 +21,10 @@ pub use whisper::WhisperTranscriber;
 
 use qwen3::Qwen3AsrTranscriber;
 
-/// Pieces of 18 to 24 seconds, the last one up to 29.
-const PIECE_SAMPLES: usize = 16_000 * 24;
-const PIECE_SEARCH: usize = 16_000 * 5;
+/// Pieces of 12 to 28 seconds: long enough to hold a pause between two sentences.
+const PIECE_SAMPLES: usize = 16_000 * 28;
+const PIECE_SEARCH: usize = 16_000 * 16;
+const LAST_PIECE: usize = 16_000 * 29;
 
 /// Transcribe long audio piece by piece, cut at pauses.
 ///
@@ -37,7 +38,7 @@ fn in_pieces(
         return Err("No audio samples to transcribe".to_string());
     }
     let mut parts: Vec<String> = Vec::new();
-    for piece in crate::utils::split_at_pauses(audio_samples, PIECE_SAMPLES, PIECE_SEARCH) {
+    for piece in crate::utils::split_at_pauses(audio_samples, PIECE_SAMPLES, PIECE_SEARCH, LAST_PIECE) {
         if crate::utils::is_silent(piece) {
             continue;
         }

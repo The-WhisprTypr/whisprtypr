@@ -64,7 +64,7 @@ impl Default for AppSettings {
             toggle_key: "Alt+Shift+D".to_string(),
             hotkey_mode: "push-to-talk".to_string(),
             language: "en".to_string(),
-            selected_model_id: "base".to_string(),
+            selected_model_id: "parakeet-v3".to_string(),
             show_recording_indicator: true,
             show_recording_overlay: true,
             play_audio_feedback: true,

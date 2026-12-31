@@ -11,6 +11,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 ### Added
 - **TinyASR (Telegram)**: New local model for 75 languages, including Bengali. Runs on any CPU and downloads one ~35 MB pack per group of languages, when that language is first chosen.
 - **Type while speaking** (Settings > Output, off by default): the words appear at the cursor as they are said, with every local model. Nothing that was typed is changed afterwards. Models too slow for that type phrase by phrase, at each pause. Grammar check, voice commands, code dictation and AI formatting are skipped in this mode.
+- **Cohere Transcribe** (14 languages) and **Qwen3-ASR 1.7B** (30 languages): two of the most accurate open models.
 - **Microphone picker** in Settings and setup. The setup test now uses the same recorder as dictation and says when it hears nothing.
 - **Code dictation** switch (off by default). It holds the programming features that used to be part of smart text processing: `camel case`, `function get user`, spoken symbols and `@file.ts` mentions. **Turn it on if you relied on them.**
 - **Opus audio**: WhatsApp and Telegram voice notes, WebM and MKV files, plus MP4 and MOV video.
@@ -18,6 +19,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 - Update notices have an Install button. The provider used for AI formatting can be chosen.
 
 ### Changed
+- The model list now holds only models that did well on real recordings. The smaller Whisper models are gone from it, because Parakeet and TinyASR are faster and more accurate. If you already downloaded one, it stays.
 - Voice commands count only when said on their own, so "I am going home" no longer presses Home. They run in the order they were spoken, after the text before them is typed.
 - Grammar check runs on English only and no longer "corrects" names or spelling.
 - The recording overlay is a small window that lets clicks through. It also shows "Transcribing" and errors.

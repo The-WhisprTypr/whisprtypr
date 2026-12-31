@@ -307,7 +307,7 @@ export function dbModelToFrontend(db: DbWhisperModel): WhisperModel {
     description: db.description,
     languages,
     downloaded: db.downloaded,
-    recommended: ["base", "parakeet-v3"].includes(db.id),
+    recommended: ["parakeet-v3", "tinyasr"].includes(db.id),
   };
 
   if (capabilities) {

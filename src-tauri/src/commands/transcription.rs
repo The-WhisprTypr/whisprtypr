@@ -264,7 +264,7 @@ async fn transcribe_samples(
     let chunks: Vec<Vec<f32>> = if labels_speakers {
         vec![samples]
     } else {
-        split_at_pauses(&samples, CHUNK_SAMPLES, CUT_SEARCH_SAMPLES)
+        split_at_pauses(&samples, CHUNK_SAMPLES, CUT_SEARCH_SAMPLES, CHUNK_SAMPLES + CUT_SEARCH_SAMPLES)
             .into_iter()
             .map(<[f32]>::to_vec)
             .collect()
@@ -765,7 +765,7 @@ mod tests {
         // 10 s of tone with one silent second at 3.5 s, cut around 4 s looking back 2 s.
         let mut samples = vec![0.5f32; 160_000];
         samples[56_000..72_000].fill(0.0);
-        let chunks = split_at_pauses(&samples, 64_000, 32_000);
+        let chunks = split_at_pauses(&samples, 64_000, 32_000, 96_000);
 
         assert_eq!(chunks.iter().map(|c| c.len()).sum::<usize>(), samples.len());
         assert!((56_000..72_000).contains(&chunks[0].len()), "{}", chunks[0].len());
@@ -786,8 +786,8 @@ mod tests {
 
     #[test]
     fn short_audio_stays_in_one_piece() {
-        assert_eq!(split_at_pauses(&[0.1; 1000], 64_000, 32_000).len(), 1);
-        assert_eq!(split_at_pauses(&[], 64_000, 32_000).len(), 1);
+        assert_eq!(split_at_pauses(&[0.1; 1000], 64_000, 32_000, 96_000).len(), 1);
+        assert_eq!(split_at_pauses(&[], 64_000, 32_000, 96_000).len(), 1);
     }
 
     #[test]

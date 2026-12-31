@@ -153,26 +153,28 @@ pub fn interleaved_to_mono(samples: &[f32], channels: usize) -> Vec<f32> {
     }
 }
 
-/// Split long audio at the quietest moment near each chunk end.
-pub fn split_at_pauses(samples: &[f32], chunk: usize, search: usize) -> Vec<&[f32]> {
+/// Split long audio at pauses. Pieces are up to `chunk` samples long, and at most `search` shorter
+/// because of the pause. The last piece can have up to `last` samples.
+pub fn split_at_pauses(samples: &[f32], chunk: usize, search: usize, last: usize) -> Vec<&[f32]> {
     const FRAME: usize = 1_600; // 100 ms
+    const PAUSE_FRAMES: usize = 3;
     let mut chunks = Vec::new();
     let mut rest = samples;
-    while rest.len() > chunk + search {
-        let from = chunk.saturating_sub(search);
-        let quietest = (from..chunk)
-            .step_by(FRAME)
-            .min_by(|&a, &b| {
-                let energy = |start: usize| -> f32 {
-                    rest[start..(start + FRAME).min(rest.len())]
-                        .iter()
-                        .map(|s| s * s)
-                        .sum()
-                };
-                energy(a).total_cmp(&energy(b))
-            })
-            .unwrap_or(chunk);
-        let (head, tail) = rest.split_at((quietest + FRAME / 2).max(1));
+    while rest.len() > last.max(chunk) {
+        let levels: Vec<f32> = rest[chunk.saturating_sub(search)..chunk]
+            .chunks_exact(FRAME)
+            .map(|frame| frame.iter().map(|s| s * s).sum())
+            .collect();
+        // Quiet for 300 ms, not just the gap inside a word. The latest of equally quiet places.
+        let quietest = levels
+            .windows(PAUSE_FRAMES)
+            .enumerate()
+            .rev()
+            .min_by(|(_, a), (_, b)| a.iter().sum::<f32>().total_cmp(&b.iter().sum()))
+            .map_or(chunk, |(index, _)| {
+                chunk.saturating_sub(search) + index * FRAME + PAUSE_FRAMES * FRAME / 2
+            });
+        let (head, tail) = rest.split_at(quietest.max(1));
         chunks.push(head);
         rest = tail;
     }
