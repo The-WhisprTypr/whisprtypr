@@ -34,13 +34,34 @@ pub fn default_base_url_for_provider(provider: &str) -> &str {
     }
 }
 
-pub fn default_model_for_provider(provider: &str) -> &str {
+pub fn default_model_for_provider(provider: &str) -> &'static str {
     match provider.to_lowercase().as_str() {
-        "openai" => "gpt-4o-mini",
-        "deepseek" => "deepseek-chat",
-        "anthropic" => "claude-3-5-sonnet-20241022",
-        "gemini" => "gemini-1.5-flash",
-        _ => "gpt-4o-mini",
+        "openai" => "gpt-6-luna",
+        "deepseek" => "deepseek-flash",
+        "anthropic" => "claude-haiku-5-5",
+        "gemini" => "gemini-3.5-flash-lite",
+        _ => "gpt-6-luna",
+    }
+}
+
+/// The model to use for a request: `model`, or the default when it is empty or has been switched
+/// off by its provider (earlier versions of the app saved those names).
+pub fn current_model<'a>(provider: &str, model: &'a str) -> &'a str {
+    let model = model.trim();
+    let retired = match provider.to_lowercase().as_str() {
+        "openai" => matches!(model, "gpt-4o-mini" | "gpt-4o"),
+        "deepseek" => matches!(model, "deepseek-chat" | "deepseek-reasoner"),
+        "anthropic" => model.starts_with("claude-3"),
+        "gemini" => {
+            let name = model.trim_start_matches("models/");
+            name.starts_with("gemini-1") || name.starts_with("gemini-2.0")
+        }
+        _ => false,
+    };
+    if model.is_empty() || retired {
+        default_model_for_provider(provider)
+    } else {
+        model
     }
 }
 
@@ -49,15 +70,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_default_model_for_provider() {
-        assert_eq!(default_model_for_provider("openai"), "gpt-4o-mini");
-        assert_eq!(default_model_for_provider("deepseek"), "deepseek-chat");
+    fn test_retired_models_fall_back_to_the_default() {
+        assert_eq!(current_model("openai", "gpt-4o-mini"), "gpt-6-luna");
+        assert_eq!(current_model("deepseek", "deepseek-chat"), "deepseek-flash");
         assert_eq!(
-            default_model_for_provider("anthropic"),
-            "claude-3-5-sonnet-20241022"
+            current_model("anthropic", "claude-3-5-sonnet-20241022"),
+            "claude-haiku-5-5"
         );
-        assert_eq!(default_model_for_provider("gemini"), "gemini-1.5-flash");
-        assert_eq!(default_model_for_provider("custom"), "gpt-4o-mini");
+        assert_eq!(
+            current_model("gemini", "models/gemini-1.5-flash"),
+            "gemini-3.5-flash-lite"
+        );
+        // A model the user picked, or runs on their own server, is left alone.
+        assert_eq!(current_model("openai", "gpt-6-sol"), "gpt-6-sol");
+        assert_eq!(current_model("custom", "gpt-4o-mini"), "gpt-4o-mini");
     }
 
     #[test]
@@ -91,18 +117,5 @@ mod tests {
         assert!(prompt.contains("user"));
         assert!(prompt.contains("Hello world"));
         assert!(prompt.contains("Clean the text."));
-    }
-
-    #[test]
-    fn test_format_text_with_ai_empty_input() {
-        let result = formatting::format_text_with_ai(
-            "openai",
-            "gpt-4o-mini",
-            "fake_key",
-            None,
-            "Clean text.",
-            "",
-        );
-        let _ = result;
     }
 }

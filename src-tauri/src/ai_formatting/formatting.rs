@@ -1,8 +1,8 @@
 use crate::cloud_transcription::build_http_client;
-use reqwest::header::{HeaderMap, HeaderValue, CONTENT_TYPE};
+use reqwest::header::{HeaderMap, HeaderValue};
 
+use crate::ai_formatting::current_model;
 use crate::ai_formatting::default_base_url_for_provider;
-use crate::ai_formatting::default_model_for_provider;
 use crate::ai_formatting::DEFAULT_ANTHROPIC_BASE_URL;
 use crate::ai_formatting::DEFAULT_DEEPSEEK_BASE_URL;
 use crate::ai_formatting::DEFAULT_GEMINI_BASE_URL;
@@ -84,9 +84,10 @@ pub async fn test_ai_provider_connection(
             let base = base_url
                 .unwrap_or(DEFAULT_GEMINI_BASE_URL)
                 .trim_end_matches('/');
-            let url = format!("{}/models?key={}", base, key);
+            let url = format!("{}/models", base);
             let resp = client
                 .get(&url)
+                .header("x-goog-api-key", key)
                 .send()
                 .await
                 .map_err(|e| format!("Failed to reach Gemini API: {}", e))?;
@@ -178,204 +179,174 @@ pub async fn format_text_with_ai(
         return Err("No API key configured for AI formatting provider".to_string());
     }
 
-    let effective_model = if model.trim().is_empty() {
-        default_model_for_provider(provider)
-    } else {
-        model
-    };
+    let effective_model = current_model(provider, model);
 
     let client = build_http_client(60)?;
 
     match provider.to_lowercase().as_str() {
-        "openai" | "deepseek" => {
+        "openai" | "deepseek" | "custom" => {
             let base = base_url
                 .unwrap_or(default_base_url_for_provider(provider))
                 .trim_end_matches('/');
-            let url = format!("{}/chat/completions", base);
 
-            let req_body = serde_json::json!({
-                "model": effective_model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_text}
-                ],
-                "temperature": 0.3,
-                "max_tokens": 4000
-            });
-
-            let resp = client
-                .post(&url)
-                .header("Authorization", format!("Bearer {}", key))
-                .json(&req_body)
-                .send()
-                .await
-                .map_err(|e| format!("{} request failed: {}", provider, e))?;
-
-            if !resp.status().is_success() {
-                let status = resp.status();
-                let err_text = resp.text().await.unwrap_or_default();
-                return Err(format!(
-                    "{} formatting failed ({}): {}",
-                    provider, status, err_text
+            let mut request = client
+                .post(format!("{}/chat/completions", base))
+                .json(&chat_request_body(
+                    provider,
+                    effective_model,
+                    system_prompt,
+                    user_text,
                 ));
+            if !key.is_empty() {
+                request = request.header("Authorization", format!("Bearer {}", key));
             }
 
-            let json: serde_json::Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("Failed to parse {} response: {}", provider, e))?;
-
-            let formatted = json["choices"][0]["message"]["content"]
-                .as_str()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-
-            Ok(formatted)
+            let json = send(request, provider).await?;
+            let choice = &json["choices"][0];
+            finished_text(
+                choice["message"]["content"].as_str(),
+                choice["finish_reason"].as_str() == Some("length"),
+            )
         }
 
         "anthropic" => {
             let base = base_url
                 .unwrap_or(DEFAULT_ANTHROPIC_BASE_URL)
                 .trim_end_matches('/');
-            let url = format!("{}/messages", base);
-
-            let req_body = serde_json::json!({
-                "model": effective_model,
-                "max_tokens": 4000,
-                "messages": [{"role": "user", "content": format!("INSTRUCTIONS: {}\n\nTRANSCRIPT:\n{}", system_prompt, user_text)}],
-            });
-
-            let resp = client
-                .post(&url)
+            let request = client
+                .post(format!("{}/messages", base))
                 .header("x-api-key", key)
                 .header("anthropic-version", "2023-06-01")
-                .header(CONTENT_TYPE, "application/json")
-                .json(&req_body)
-                .send()
-                .await
-                .map_err(|e| format!("Anthropic request failed: {}", e))?;
+                .json(&serde_json::json!({
+                    "model": effective_model,
+                    "max_tokens": 16000,
+                    "system": system_prompt,
+                    "messages": [{"role": "user", "content": user_text}],
+                }));
 
-            if !resp.status().is_success() {
-                let status = resp.status();
-                let err_text = resp.text().await.unwrap_or_default();
-                return Err(format!(
-                    "Anthropic formatting failed ({}): {}",
-                    status, err_text
-                ));
-            }
-
-            let json: serde_json::Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("Failed to parse Anthropic response: {}", e))?;
-
-            let formatted = json["content"][0]["text"]
-                .as_str()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-
-            Ok(formatted)
+            let json = send(request, provider).await?;
+            let text = json["content"]
+                .as_array()
+                .and_then(|blocks| blocks.iter().find_map(|b| b["text"].as_str()));
+            finished_text(text, json["stop_reason"].as_str() == Some("max_tokens"))
         }
 
         "gemini" => {
             let base = base_url
                 .unwrap_or(DEFAULT_GEMINI_BASE_URL)
                 .trim_end_matches('/');
-            let effective_model = if effective_model.starts_with("gemini") {
-                effective_model.to_string()
-            } else {
-                format!("models/{}", effective_model)
-            };
-            let url = format!("{}/{}:generateContent?key={}", base, effective_model, key);
+            // The key goes in a header so it cannot end up in an error message or a proxy log.
+            let request = client
+                .post(gemini_url(base, effective_model))
+                .header("x-goog-api-key", key)
+                .json(&serde_json::json!({
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
+                    "contents": [{"role": "user", "parts": [{"text": user_text}]}]
+                }));
 
-            let combined = format!("{}\n\n{}", system_prompt, user_text);
-
-            let req_body = serde_json::json!({
-                "contents": [{"parts": [{"text": combined}]}]
+            let json = send(request, provider).await?;
+            let candidate = &json["candidates"][0];
+            let text: Option<String> = candidate["content"]["parts"].as_array().map(|parts| {
+                parts
+                    .iter()
+                    .filter(|p| p["thought"].as_bool() != Some(true))
+                    .filter_map(|p| p["text"].as_str())
+                    .collect()
             });
-
-            let resp = client
-                .post(&url)
-                .header(CONTENT_TYPE, "application/json")
-                .json(&req_body)
-                .send()
-                .await
-                .map_err(|e| format!("Gemini request failed: {}", e))?;
-
-            if !resp.status().is_success() {
-                let status = resp.status();
-                let err_text = resp.text().await.unwrap_or_default();
-                return Err(format!(
-                    "Gemini formatting failed ({}): {}",
-                    status, err_text
-                ));
-            }
-
-            let json: serde_json::Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("Failed to parse Gemini response: {}", e))?;
-
-            let formatted = json["candidates"][0]["content"]["parts"][0]["text"]
-                .as_str()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-
-            Ok(formatted)
-        }
-
-        "custom" => {
-            let base = base_url
-                .unwrap_or("http://localhost:8000/v1")
-                .trim_end_matches('/');
-            let url = format!("{}/chat/completions", base);
-
-            let req_body = serde_json::json!({
-                "model": effective_model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_text}
-                ],
-                "temperature": 0.3,
-                "max_tokens": 4000
-            });
-
-            let mut req = client.post(&url).json(&req_body);
-            if !key.is_empty() {
-                req = req.header("Authorization", format!("Bearer {}", key));
-            }
-
-            let resp = req
-                .send()
-                .await
-                .map_err(|e| format!("Custom endpoint request failed: {}", e))?;
-
-            if !resp.status().is_success() {
-                let status = resp.status();
-                let err_text = resp.text().await.unwrap_or_default();
-                return Err(format!(
-                    "Custom endpoint formatting failed ({}): {}",
-                    status, err_text
-                ));
-            }
-
-            let json: serde_json::Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("Failed to parse custom endpoint response: {}", e))?;
-
-            let formatted = json["choices"][0]["message"]["content"]
-                .as_str()
-                .unwrap_or("")
-                .trim()
-                .to_string();
-
-            Ok(formatted)
+            finished_text(
+                text.as_deref(),
+                candidate["finishReason"].as_str() == Some("MAX_TOKENS"),
+            )
         }
 
         _ => Err(format!("Unsupported AI formatting provider: {}", provider)),
+    }
+}
+
+fn gemini_url(base: &str, model: &str) -> String {
+    format!(
+        "{}/models/{}:generateContent",
+        base,
+        model.trim_start_matches("models/")
+    )
+}
+
+/// No token limit and no temperature: newer OpenAI models reject `max_tokens` and custom
+/// temperatures, and a limit would cut long dictations short.
+fn chat_request_body(
+    provider: &str,
+    model: &str,
+    system_prompt: &str,
+    user_text: &str,
+) -> serde_json::Value {
+    let mut body = serde_json::json!({
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_text}
+        ],
+    });
+    // Tidying up a sentence needs no reasoning, which would only add seconds.
+    if provider.eq_ignore_ascii_case("openai") && model.starts_with("gpt-6") {
+        body["reasoning_effort"] = "none".into();
+    }
+    if provider.eq_ignore_ascii_case("deepseek") {
+        body["thinking"] = serde_json::json!({"type": "disabled"});
+    }
+    body
+}
+
+async fn send(
+    request: reqwest::RequestBuilder,
+    provider: &str,
+) -> Result<serde_json::Value, String> {
+    let resp = request
+        .send()
+        .await
+        .map_err(|e| format!("{} request failed: {}", provider, e))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err(format!(
+            "{} formatting failed ({}): {}",
+            provider, status, text
+        ));
+    }
+
+    resp.json()
+        .await
+        .map_err(|e| format!("Failed to parse {} response: {}", provider, e))
+}
+
+/// An empty or cut-off answer is an error, so the caller keeps the words that were spoken.
+fn finished_text(text: Option<&str>, cut_off: bool) -> Result<String, String> {
+    if cut_off {
+        return Err("The AI answer was cut off".to_string());
+    }
+    match text.map(str::trim) {
+        Some(text) if !text.is_empty() => Ok(text.to_string()),
+        _ => Err("The AI answer was empty".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gemini_url_names_the_model_once() {
+        let expected = "https://x/v1beta/models/gemini-3.5-flash-lite:generateContent";
+        for model in ["gemini-3.5-flash-lite", "models/gemini-3.5-flash-lite"] {
+            assert_eq!(gemini_url("https://x/v1beta", model), expected);
+        }
+    }
+
+    #[test]
+    fn unfinished_answers_are_errors() {
+        assert_eq!(finished_text(Some(" Hi. "), false), Ok("Hi.".to_string()));
+        assert!(finished_text(Some("Hi and"), true).is_err());
+        assert!(finished_text(Some("  "), false).is_err());
+        assert!(finished_text(None, false).is_err());
     }
 }

@@ -1,5 +1,6 @@
 use crate::downloader::{DownloadProgress, ModelDownloader};
 use futures_util::StreamExt;
+use sha2::{Digest, Sha256};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use tokio::fs;
@@ -15,8 +16,7 @@ pub async fn download_directory_model<F>(
 where
     F: Fn(DownloadProgress) + Send + 'static,
 {
-    let files = crate::transcription::get_parakeet_files(model_id)
-        .or_else(|| crate::transcription::get_qwen3_asr_files(model_id))
+    let files = crate::transcription::get_directory_files(model_id)
         .ok_or_else(|| format!("Unknown {} model: {}", model_name, model_id))?;
 
     fs::create_dir_all(&downloader.models_dir)
@@ -81,6 +81,7 @@ where
             .map_err(|e| format!("Failed to create temp file for {}: {}", file.filename, e))?;
 
         let mut stream = response.bytes_stream();
+        let mut hasher = Sha256::new();
         while let Some(chunk) = stream.next().await {
             if ModelDownloader::is_cancelled(&cancel_token) {
                 drop(output);
@@ -97,6 +98,7 @@ where
                 .await
                 .map_err(|e| format!("Failed to write {}: {}", file.filename, e))?;
 
+            hasher.update(&chunk);
             total_downloaded = total_downloaded.saturating_add(chunk.len() as u64);
 
             let percentage = if total_size > 0 {
@@ -118,6 +120,14 @@ where
             .await
             .map_err(|e| format!("Failed to flush {}: {}", file.filename, e))?;
 
+        drop(output);
+
+        let expected = crate::transcription::get_file_sha256(file.filename);
+        if expected.is_some_and(|sha256| hex::encode(hasher.finalize()) != sha256) {
+            let _ = fs::remove_file(&temp_path).await;
+            return Err(format!("{} arrived damaged. Please try again.", file.filename));
+        }
+
         fs::rename(&temp_path, &final_path)
             .await
             .map_err(|e| format!("Failed to finalize {}: {}", file.filename, e))?;
@@ -125,7 +135,7 @@ where
 
     validate_directory_model(model_id, &model_dir).await?;
 
-    if model_id == "qwen3-asr-0.6b" {
+    if model_id.starts_with("qwen3-asr-") {
         crate::downloader::directory::generate_qwen3_asr_tokenizer(downloader, &model_dir).await?;
     }
 
@@ -140,8 +150,7 @@ where
 }
 
 pub fn is_model_downloaded(downloader: &ModelDownloader, model_id: &str) -> bool {
-    if let Some(files) = crate::transcription::get_parakeet_files(model_id)
-        .or_else(|| crate::transcription::get_qwen3_asr_files(model_id))
+    if let Some(files) = crate::transcription::get_directory_files(model_id)
     {
         let model_dir = downloader.get_model_path(model_id);
         let all_downloaded = model_dir.is_dir()
@@ -149,50 +158,46 @@ pub fn is_model_downloaded(downloader: &ModelDownloader, model_id: &str) -> bool
                 .iter()
                 .all(|file| model_dir.join(file.filename).is_file());
 
-        if model_id == "qwen3-asr-0.6b" {
-            return all_downloaded
-                && model_dir.join("tokenizer.json").is_file()
-                && model_dir
-                    .join("model.safetensors")
-                    .metadata()
-                    .map(|metadata| metadata.len() >= 1_800_000_000)
-                    .unwrap_or(false);
-        }
+        let complete = crate::transcription::get_weight_sizes(model_id)
+            .iter()
+            .all(|(name, size)| {
+                model_dir.join(name).metadata().is_ok_and(|file| file.len() >= *size)
+            });
+        let has_tokenizer =
+            !model_id.starts_with("qwen3-asr-") || model_dir.join("tokenizer.json").is_file();
+        return all_downloaded && complete && has_tokenizer;
+    }
 
-        return all_downloaded;
+    if model_id == crate::transcription::TINYASR_MODEL_ID {
+        return super::tinyasr::is_any_pack_downloaded(&downloader.get_model_path(model_id));
     }
 
     downloader.get_model_path(model_id).exists()
 }
 
 pub fn expected_directory_model_size(model_id: &str) -> Option<u64> {
-    match model_id {
-        "qwen3-asr-0.6b" => {
-            Some(1_880_000_000 + 1_671_853 + 2_780_000 + 6_193 + 12_500 + 1_161 + 330 + 142)
-        }
-        _ => None,
-    }
+    let weights = crate::transcription::get_weight_sizes(model_id);
+    (!weights.is_empty()).then(|| weights.iter().map(|(_, size)| size).sum())
 }
 
 pub async fn validate_directory_model(
     model_id: &str,
     model_dir: &std::path::Path,
 ) -> Result<(), String> {
-    if model_id == "qwen3-asr-0.6b" {
-        let weights_path = model_dir.join("model.safetensors");
-        let weights_size = tokio::fs::metadata(&weights_path)
+    for (name, size) in crate::transcription::get_weight_sizes(model_id) {
+        let found = tokio::fs::metadata(model_dir.join(name))
             .await
-            .map_err(|e| format!("Qwen3-ASR weights are missing: {}", e))?
+            .map_err(|e| format!("{} is missing: {}", name, e))?
             .len();
-
-        if weights_size < 1_800_000_000 {
+        if found < *size {
             return Err(format!(
-                "Qwen3-ASR weights download is incomplete: expected about 1.88 GB, got {:.2} MB",
-                weights_size as f64 / 1_048_576.0
+                "The download is incomplete: {} has {:.0} of {:.0} MB",
+                name,
+                found as f64 / 1_048_576.0,
+                *size as f64 / 1_048_576.0
             ));
         }
     }
-
     Ok(())
 }
 

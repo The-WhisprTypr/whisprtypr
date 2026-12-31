@@ -3,9 +3,11 @@ import {
     BookText,
     Circle,
     Clipboard,
+    Code,
     Globe,
     Keyboard,
     Maximize2,
+    Mic,
     Monitor,
     Power,
     RefreshCw,
@@ -28,11 +30,22 @@ import { setAutoStart } from "@/lib/preferences-api";
 import { cn } from "@/lib/utils";
 import { hideRecordingOverlay, reportError } from "@/lib/voice-api";
 import { useAppStore } from "@/store";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { MicrophonePicker } from "@/components/microphone-picker";
+import { hotkeyProblem, useHotkeyCapture } from "@/lib/hotkey-capture";
+import { errorText } from "@/lib/errors";
 import { Logo } from "@/components/logo";
 import { LANGUAGE_NAMES } from "@/types";
 import { GRAMMAR_DIALECT_LABELS, type GrammarDialect } from "@/types";
+
+type HotkeyField = "pushToTalkKey" | "toggleKey" | "translationHotkey";
+
+const HOTKEY_LABELS: Record<HotkeyField, string> = {
+  pushToTalkKey: "Push to talk key",
+  toggleKey: "Toggle key",
+  translationHotkey: "Translation hotkey",
+};
 
 interface SettingsViewProps {
   onClose: () => void;
@@ -42,120 +55,67 @@ export function SettingsView(_props: SettingsViewProps) {
   const { settings, updateSettings } = useAppStore();
   const { error: toastError } = useToast();
 
-  const [recordingPushToTalk, setRecordingPushToTalk] = useState(false);
-  const [recordingToggle, setRecordingToggle] = useState(false);
+  const [capturing, setCapturing] = useState<HotkeyField | null>(null);
   const [recordingSecondsLeft, setRecordingSecondsLeft] = useState(0);
+  const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
-  const getErrorMessage = (error: unknown) =>
-    error instanceof Error
-      ? error.message
-      : String(error || "Something went wrong");
+  useHotkeyCapture(capturing !== null, {
+    onCancel: () => setCapturing(null),
+    onCapture: async (hotkey) => {
+      const field = capturing;
+      setCapturing(null);
+      if (!field) return;
 
-  // Ref so the keydown listener always knows which field to write to
-  // without being re-bound on every state change.
-  const recordingTypeRef = useRef<"pushToTalk" | "toggle" | null>(null);
+      const others = Object.fromEntries(
+        (Object.keys(HOTKEY_LABELS) as HotkeyField[])
+          // Push to talk and toggle are never active together.
+          .filter((other) => other !== field)
+          .filter((other) => field === "translationHotkey" || other === "translationHotkey")
+          .filter((other) => other !== "translationHotkey" || settings.translationEnabled)
+          .map((other) => [HOTKEY_LABELS[other], settings[other]]),
+      );
+      const problem = await hotkeyProblem(hotkey, others);
+      setHotkeyError(problem);
+      if (!problem) updateSettings({ [field]: hotkey });
+    },
+  });
+
+  // Give up when no key is pressed.
   useEffect(() => {
-    recordingTypeRef.current = recordingPushToTalk
-      ? "pushToTalk"
-      : recordingToggle
-        ? "toggle"
-        : null;
-  }, [recordingPushToTalk, recordingToggle]);
-
-  // Single, effect-managed keydown listener for hotkey capture. Always
-  // removed on cleanup so a stale listener can never fire and overwrite
-  // the wrong field.
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const type = recordingTypeRef.current;
-      if (!type) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      const parts: string[] = [];
-      if (e.ctrlKey) parts.push("Ctrl");
-      if (e.shiftKey) parts.push("Shift");
-      if (e.altKey) parts.push("Alt");
-      if (e.metaKey) parts.push("Meta");
-
-      let key = e.key;
-      if (key === " ") key = "Space";
-      else if (key.length === 1) key = key.toUpperCase();
-      else if (key.startsWith("Arrow")) key = key;
-      else if (
-        key === "Control" ||
-        key === "Shift" ||
-        key === "Alt" ||
-        key === "Meta"
-      ) {
-        return;
-      }
-
-      parts.push(key);
-      const hotkey = parts.join("+");
-
-      if (type === "pushToTalk") {
-        updateSettings({ pushToTalkKey: hotkey });
-        setSettingsError(null);
-        setRecordingPushToTalk(false);
-      } else {
-        updateSettings({ toggleKey: hotkey });
-        setSettingsError(null);
-        setRecordingToggle(false);
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [updateSettings]);
-
-  // Tick the seconds-remaining counter while a capture is active
-  useEffect(() => {
-    if (!recordingPushToTalk && !recordingToggle) return;
-    setRecordingSecondsLeft(5);
-    const interval = window.setInterval(() => {
-      setRecordingSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!capturing) return;
+    setRecordingSecondsLeft(8);
+    const interval = window.setInterval(() => setRecordingSecondsLeft((left) => left - 1), 1000);
     return () => window.clearInterval(interval);
-  }, [recordingPushToTalk, recordingToggle]);
-
-  // 5s timeout to abort the capture if no key is pressed
+  }, [capturing]);
   useEffect(() => {
-    if (!recordingPushToTalk && !recordingToggle) return;
-    const timer = window.setTimeout(() => {
-      setRecordingPushToTalk(false);
-      setRecordingToggle(false);
-      setRecordingSecondsLeft(0);
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [recordingPushToTalk, recordingToggle]);
+    if (recordingSecondsLeft <= 0) setCapturing(null);
+  }, [recordingSecondsLeft]);
 
-  const handleRecordHotkey = (type: "pushToTalk" | "toggle") => {
-    if (type === "pushToTalk") {
-      setRecordingPushToTalk(true);
-      setRecordingToggle(false);
-    } else {
-      setRecordingToggle(true);
-      setRecordingPushToTalk(false);
-    }
-    setRecordingSecondsLeft(5);
-  };
+  const hotkeyField = (field: HotkeyField) => (
+    <HotkeyCaptureField
+      label={HOTKEY_LABELS[field]}
+      value={settings[field]}
+      isRecording={capturing === field}
+      secondsLeft={recordingSecondsLeft}
+      onRecord={() => {
+        setHotkeyError(null);
+        setRecordingSecondsLeft(8);
+        setCapturing(field);
+      }}
+    />
+  );
 
-  const activeCount =
-    Number(settings.showRecordingOverlay) +
-    Number(settings.playAudioFeedback) +
-    Number(settings.postProcessingEnabled) +
-    Number(settings.voiceCommandsEnabled);
+  const powerUps = [
+    settings.showRecordingOverlay,
+    settings.playAudioFeedback,
+    settings.postProcessingEnabled,
+    settings.voiceCommandsEnabled,
+    settings.grammarCheckEnabled,
+    settings.codeDictationEnabled,
+    settings.liveTypingEnabled,
+  ];
+  const activeCount = powerUps.filter(Boolean).length;
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-canvas">
@@ -193,7 +153,7 @@ export function SettingsView(_props: SettingsViewProps) {
                 <h2
                   className="display-md text-on-dark"
                 >
-                  {activeCount} of 5 power-ups <span className="text-primary">active</span>.
+                  {activeCount} of {powerUps.length} power-ups <span className="text-primary">active</span>.
                 </h2>
                 <p className="body-sm text-on-dark-soft mt-2 max-w-xl">
                   Configure hotkeys, transcription behavior, and how Whisprtypr shows up on your desktop.
@@ -265,21 +225,16 @@ export function SettingsView(_props: SettingsViewProps) {
               <div className="h-px bg-hairline-soft" />
 
               <div className="grid grid-cols-1 min-[520px]:grid-cols-2 gap-3">
-                <HotkeyCaptureField
-                  label="Push to talk key"
-                  value={settings.pushToTalkKey}
-                  isRecording={recordingPushToTalk}
-                  secondsLeft={recordingSecondsLeft}
-                  onRecord={() => handleRecordHotkey("pushToTalk")}
-                />
-                <HotkeyCaptureField
-                  label="Toggle key"
-                  value={settings.toggleKey}
-                  isRecording={recordingToggle}
-                  secondsLeft={recordingSecondsLeft}
-                  onRecord={() => handleRecordHotkey("toggle")}
-                />
+                {hotkeyField("pushToTalkKey")}
+                {hotkeyField("toggleKey")}
               </div>
+              {hotkeyError ? (
+                <p className="caption text-destructive" role="alert">{hotkeyError}</p>
+              ) : (
+                <p className="caption text-body-muted">
+                  Combine Ctrl, Alt, Shift or Win/Cmd with a key, or use a function key. Esc cancels.
+                </p>
+              )}
             </div>
           </section>
 
@@ -310,17 +265,7 @@ export function SettingsView(_props: SettingsViewProps) {
                 <>
                   <div className="h-px bg-hairline-soft" />
 
-                  <HotkeyCaptureField
-                    label="Translation hotkey"
-                    value={settings.translationHotkey}
-                    isRecording={recordingPushToTalk}
-                    secondsLeft={recordingSecondsLeft}
-                    onRecord={() => {
-                      setRecordingPushToTalk(true);
-                      setRecordingToggle(false);
-                      setRecordingSecondsLeft(5);
-                    }}
-                  />
+                  {hotkeyField("translationHotkey")}
 
                   <div className="grid grid-cols-1 min-[520px]:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -419,6 +364,16 @@ export function SettingsView(_props: SettingsViewProps) {
             </div>
 
             <div className="divide-y divide-hairline-soft">
+              <div className="grid grid-cols-[auto_1fr_auto] gap-2.5 sm:gap-3 items-center pb-2.5">
+                <div className="icon-plate">
+                  <Mic className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <Label className="body-sm-strong text-ink">Microphone</Label>
+                  <p className="caption text-body-muted mt-0.5">Used from the next recording on</p>
+                </div>
+                <MicrophonePicker className="w-[220px]" />
+              </div>
               <SettingRow
                 icon={<Waves className="h-3.5 w-3.5" />}
                 iconClass={settings.showRecordingOverlay ? "bg-primary/10 text-primary" : ""}
@@ -500,7 +455,7 @@ export function SettingsView(_props: SettingsViewProps) {
                     await setAutoStart(checked);
                     updateSettings({ autoStartOnBoot: checked });
                   } catch (err) {
-                    const message = getErrorMessage(err);
+                    const message = errorText(err);
                     console.error("Failed to set autostart:", err);
                     setSettingsError("Could not change Start on Boot.");
                     toastError(
@@ -567,7 +522,7 @@ export function SettingsView(_props: SettingsViewProps) {
                 icon={<Sparkles className="h-3.5 w-3.5" />}
                 iconClass={settings.postProcessingEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Smart text processing"
-                description='Auto-format: "camel case" → camelCase'
+                description='Capitals, "new line", web addresses and your vocabulary'
                 checked={settings.postProcessingEnabled}
                 onChange={(checked) => updateSettings({ postProcessingEnabled: checked })}
               />
@@ -575,15 +530,30 @@ export function SettingsView(_props: SettingsViewProps) {
                 icon={<Zap className="h-3.5 w-3.5" />}
                 iconClass={settings.voiceCommandsEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Voice commands"
-                description="Allow spoken editing commands like undo, paste, delete line"
+                description='Say "undo that", "select all" or "press enter" on its own to use the keys'
                 checked={settings.voiceCommandsEnabled}
                 onChange={(checked) => updateSettings({ voiceCommandsEnabled: checked })}
+              />
+              <SettingRow
+                icon={<Code className="h-3.5 w-3.5" />}
+                iconClass={settings.codeDictationEnabled ? "bg-primary/10 text-primary" : ""}
+                title="Code dictation"
+                description='For programming: "function get user" → getUser(), "index dot ts" → @index.ts'
+                checked={settings.codeDictationEnabled}
+                onChange={(checked) =>
+                  updateSettings(
+                    // It is part of text processing, so it cannot work without it.
+                    checked
+                      ? { codeDictationEnabled: true, postProcessingEnabled: true }
+                      : { codeDictationEnabled: false },
+                  )
+                }
               />
               <SettingRow
                 icon={<BookText className="h-3.5 w-3.5" />}
                 iconClass={settings.grammarCheckEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Grammar check"
-                description="Fix spelling and grammar with a local offline checker (Harper)"
+                description="Fix small slips in English text, offline (Harper). Other languages and names stay as spoken."
                 checked={settings.grammarCheckEnabled}
                 onChange={(checked) => updateSettings({ grammarCheckEnabled: checked })}
               />
@@ -631,13 +601,46 @@ export function SettingsView(_props: SettingsViewProps) {
             </div>
 
             <div className="divide-y divide-hairline-soft">
+              <div>
+                <SettingRow
+                  icon={<Mic className="h-3.5 w-3.5" />}
+                  iconClass={settings.liveTypingEnabled ? "bg-primary/10 text-primary" : ""}
+                  title="Type while speaking"
+                  description="Words appear at the cursor as you say them. Works with local models."
+                  checked={settings.liveTypingEnabled}
+                  onChange={(checked) =>
+                    updateSettings(
+                      // Held keys would turn typed text into shortcuts, so recording has to start
+                      // and stop with a press.
+                      checked
+                        ? { liveTypingEnabled: true, clipboardMode: false, hotkeyMode: "toggle" }
+                        : { liveTypingEnabled: false },
+                    )
+                  }
+                />
+                {settings.liveTypingEnabled && (
+                  <p className="caption text-body-muted pb-3">
+                    {settings.selectedModelId.startsWith("cloud:")
+                      ? "Not in use now, because a cloud model is selected. Choose a local model to use it."
+                      : settings.hotkeyMode === "push-to-talk"
+                        ? "With push to talk, the words appear when you release the key. Set the recording mode to Toggle to see them as you speak."
+                        : `Press ${settings.toggleKey} to start and again to stop. Grammar check, voice commands, code dictation and AI formatting need whole sentences, so they are skipped.`}
+                  </p>
+                )}
+              </div>
               <SettingRow
                 icon={<Clipboard className="h-3.5 w-3.5" />}
                 iconClass={settings.clipboardMode ? "bg-primary/10 text-primary" : ""}
                 title="Clipboard mode"
                 description="Copy text to clipboard instead of typing at cursor"
                 checked={settings.clipboardMode}
-                onChange={(checked) => updateSettings({ clipboardMode: checked })}
+                onChange={(checked) =>
+                  updateSettings(
+                    checked
+                      ? { clipboardMode: true, liveTypingEnabled: false }
+                      : { clipboardMode: false },
+                  )
+                }
               />
             </div>
           </section>
@@ -738,7 +741,7 @@ function HotkeyCaptureField({
                 <span className="relative h-2 w-2 rounded-full bg-primary" />
               </span>
               <span className="body-sm-strong text-primary truncate">
-                Press any key...
+                Press the new keys...
               </span>
               <span className="caption text-body-muted shrink-0 ml-auto tabular-nums">
                 {secondsLeft}s

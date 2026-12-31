@@ -18,25 +18,9 @@ pub fn add_transcription(
         ));
     }
 
-    const VALID_MODEL_IDS: &[&str] = &[
-        "tiny",
-        "base",
-        "small",
-        "medium",
-        "large",
-        "large-v3",
-        "large-v3-turbo",
-        "tiny.en",
-        "base.en",
-        "small.en",
-        "medium.en",
-        "distil-small.en",
-        "parakeet-v2",
-        "parakeet-v3",
-        "qwen3-asr-0.6b",
-    ];
 
-    let is_valid = VALID_MODEL_IDS.contains(&model_id.as_str()) || model_id.starts_with("cloud:");
+    let is_valid = crate::transcription::LOCAL_MODEL_IDS.contains(&model_id.as_str()) || model_id.starts_with("cloud:")
+        || model_id.starts_with("translation:");
 
     if !is_valid {
         return Err(crate::CommandError::Database(

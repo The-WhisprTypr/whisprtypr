@@ -4,6 +4,50 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
+## Unreleased
+
+## 1.1.0
+
+### Added
+- **TinyASR (Telegram)**: New local model for 75 languages, including Bengali. Runs on any CPU and downloads one ~35 MB pack per group of languages, when that language is first chosen.
+- **Type while speaking** (Settings > Output, off by default): the words appear at the cursor as they are said, with every local model. Nothing that was typed is changed afterwards. Models too slow for that type phrase by phrase, at each pause. Grammar check, voice commands, code dictation and AI formatting are skipped in this mode.
+- **Cohere Transcribe** (14 languages) and **Qwen3-ASR 1.7B** (30 languages): two of the most accurate open models.
+- **Microphone picker** in Settings and setup. The setup test now uses the same recorder as dictation and says when it hears nothing.
+- **Code dictation** switch (off by default). It holds the programming features that used to be part of smart text processing: `camel case`, `function get user`, spoken symbols and `@file.ts` mentions. **Turn it on if you relied on them.**
+- **Opus audio**: WhatsApp and Telegram voice notes, WebM and MKV files, plus MP4 and MOV video.
+- Progress, a cancel button and an error per file when transcribing files. Dropping files on the window works.
+- Update notices have an Install button. The provider used for AI formatting can be chosen.
+
+### Changed
+- The model list now holds only models that did well on real recordings. The smaller Whisper models are gone from it, because Parakeet and TinyASR are faster and more accurate. If you already downloaded one, it stays.
+- Voice commands count only when said on their own, so "I am going home" no longer presses Home. They run in the order they were spoken, after the text before them is typed.
+- Grammar check runs on English only and no longer "corrects" names or spelling.
+- The recording overlay is a small window that lets clicks through. It also shows "Transcribing" and errors.
+- Default cloud models replaced where the provider has retired them (Anthropic, Gemini, DeepSeek, Groq) or announced it (OpenAI, early 2027).
+- The main window can be made smaller, minimised and maximised, and appears in the taskbar.
+
+### Fixed
+- Whisper dropped words when speech was fast, and transcribed other languages as English when set to auto-detect.
+- AI formatting always failed and lost the dictation. If a provider fails now, the words are typed as spoken.
+- Errors were never shown. They now appear in the app and on top of the window being worked in.
+- A quick tap left the microphone on; a second dictation during processing was lost; recordings over five minutes stopped silently.
+- The app contacted the licence server several times per dictation, and a rate limit or proxy error removed the licence.
+- The device ID could change on Windows (WMIC removed, USB drive plugged in), which broke the licence and saved API keys. Existing IDs are kept.
+- The app crashed at start without Accessibility permission on macOS, or with a non-Latin character in a saved key.
+- macOS called the downloaded app "damaged" because the bundle was not signed. It is signed ad hoc now, so it can be allowed in System Settings.
+- Whisper closed the app with "illegal instruction" on processors other than the one of the build machine.
+- Long recordings lost whole sentences with Whisper and Parakeet, and everything after about four minutes with Qwen3.
+- Qwen3 typed `<asr_text>` in front of the text.
+- Loading a Parakeet model on macOS closed the app, because the bundled ONNX Runtime was older than the version asked for.
+- Hotkeys the system refuses are reported instead of silently disabling all hotkeys. Keys are read by position, so other keyboard layouts work.
+- Clipboard mode had no effect, and dictating overwrote the clipboard. It is restored afterwards.
+- Translation failed on longer dictations, hid its errors, and did not work in toggle mode.
+- M4A files recorded in mono were decoded at double speed. Audio is now filtered before it is converted to 16 kHz.
+- Saving a provider with an empty key field erased the key.
+- Tray menu entries, factory reset, re-running setup, export of more than 1,000 entries, and history times outside UTC.
+- Only one copy of the app can run at a time.
+- Windows and Linux were missing from the update file, so the app never found updates there.
+
 ## 1.0.1
 
 ### Fixed

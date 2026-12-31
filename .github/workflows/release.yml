@@ -252,6 +252,14 @@ jobs:
           args: ${{ matrix.args }}
           includeUpdaterJson: false
 
+      # A Mac app that does not open must not be published.
+      - name: Open the app (macOS)
+        if: contains(matrix.args, 'aarch64-apple-darwin')
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Whisprtypr.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          scripts/macos-launch-test.sh "$APP"
+
   publish-release:
     runs-on: ubuntu-latest
     needs: [create-release, build-tauri]
@@ -310,11 +318,11 @@ jobs:
           const files = fs.readdirSync(dir);
           const { VERSION, PUB_DATE, RELEASE_URL, NOTES } = process.env;
 
-          // Tauri v2 updater platform keys → asset filename patterns.
-          // Each pattern matches the updater-compatible bundle for that target.
+          // Tauri v2 updater platform keys → asset filename patterns. The updater installs the
+          // same installer and AppImage that people download.
           const platformDefs = [
-            { key: "windows-x86_64",  re: /\.nsis\.zip$/i },
-            { key: "linux-x86_64",    re: /\.AppImage\.tar\.gz$/i },
+            { key: "windows-x86_64",  re: /_x64-setup\.exe$/i },
+            { key: "linux-x86_64",    re: /_amd64\.AppImage$/i },
             { key: "darwin-aarch64",  re: /(aarch64|arm64).*\.app\.tar\.gz$/i },
             { key: "darwin-x86_64",   re: /(x86_64|x64).*\.app\.tar\.gz$/i },
           ];
@@ -374,6 +382,13 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --clobber
 
+      - name: Check that all updater platforms are there
+        run: |
+          for platform in windows-x86_64 linux-x86_64 darwin-aarch64 darwin-x86_64; do
+            jq -e --arg p "$platform" '.platforms[$p].signature' release-assets/latest.json > /dev/null \
+              || { echo "::error::latest.json has no entry for $platform"; exit 1; }
+          done
+
       - name: Publish Release
         uses: actions/github-script@v7
         env:
@@ -381,12 +396,21 @@ jobs:
           release_was_draft: ${{ needs.create-release.outputs.release_was_draft }}
         with:
           script: |
+            // Release notes: the section of this version in the changelog.
+            const version = context.ref.replace('refs/tags/v', '');
+            const changelog = require('fs').readFileSync('CHANGELOG.md', 'utf8');
+            const section = changelog.split(/^## /m).find((part) => part.split('\n')[0].trim() === version);
+            const changes = section ? section.slice(section.indexOf('\n')).trim() : '';
             const payload = {
               owner: context.repo.owner,
               repo: context.repo.repo,
               release_id: Number(process.env.release_id),
               body: [
-                'See the assets section below to download the installer for your platform.'
+                'Download the installer for your platform from the assets below.',
+                '',
+                '**macOS:** the first time, macOS says the app was not opened. Click Done, then go to System Settings > Privacy & Security and click Open Anyway.',
+                '',
+                changes
               ].join('\n')
             };
 

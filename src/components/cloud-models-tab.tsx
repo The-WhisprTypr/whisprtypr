@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
     AlertCircle,
     Check,
@@ -142,7 +143,7 @@ export function CloudModelsTab({
         `${PROVIDERS_META.find((p) => p.id === providerId)?.name} is ready for transcription`
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       toastError("Failed to save key", msg);
     } finally {
       setSavingProvider(null);
@@ -165,7 +166,7 @@ export function CloudModelsTab({
         `${PROVIDERS_META.find((p) => p.id === providerId)?.name} key has been removed`
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       toastError("Failed to remove key", msg);
     } finally {
       setSavingProvider(null);
@@ -202,7 +203,7 @@ export function CloudModelsTab({
       }));
       toastSuccess("Connection Successful", resultMsg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       setTestResults((prev) => ({
         ...prev,
         [providerId]: { ok: false, message: msg },
@@ -396,13 +397,7 @@ export function CloudModelsTab({
                       <div className="relative flex items-center">
                         <input
                           type={isShowKey ? "text" : "password"}
-                          value={
-                            inputKeys[meta.id] !== undefined
-                              ? inputKeys[meta.id]
-                              : isConfigured && info?.masked_key
-                              ? info.masked_key
-                              : ""
-                          }
+                          value={inputKeys[meta.id] ?? ""}
                           onChange={(e) =>
                             setInputKeys((prev) => ({
                               ...prev,
@@ -411,7 +406,7 @@ export function CloudModelsTab({
                           }
                           placeholder={
                             isConfigured && info?.masked_key
-                              ? info.masked_key
+                              ? `Saved: ${info.masked_key}`
                               : meta.placeholder
                           }
                           className="w-full h-8 pl-2.5 pr-14 text-xs bg-canvas rounded-lg border border-hairline text-ink focus:outline-none focus:border-primary font-mono"

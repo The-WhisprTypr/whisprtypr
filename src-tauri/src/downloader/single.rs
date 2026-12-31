@@ -14,22 +14,11 @@ pub async fn download_model_inner<F>(
 where
     F: Fn(DownloadProgress) + Send + 'static,
 {
-    if crate::transcription::get_parakeet_files(model_id).is_some() {
+    if crate::transcription::get_directory_files(model_id).is_some() {
         return crate::downloader::directory::download_directory_model(
             downloader,
             model_id,
-            "Parakeet",
-            progress_callback,
-            cancel_token,
-        )
-        .await;
-    }
-
-    if crate::transcription::get_qwen3_asr_files(model_id).is_some() {
-        return crate::downloader::directory::download_directory_model(
-            downloader,
             model_id,
-            "Qwen3-ASR",
             progress_callback,
             cancel_token,
         )

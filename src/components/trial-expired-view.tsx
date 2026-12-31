@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
     AlertCircle,
     Check,
@@ -64,7 +65,7 @@ export function TrialExpiredView({
       }
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Failed to activate license";
+        errorText(err, "Failed to activate license");
       toastError("Activation failed", msg);
       setError(msg);
     } finally {

@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
     AlertCircle,
     Check,
@@ -27,6 +28,7 @@ const STEPS_TOTAL = 4;
 const STEP_INDEX = 1;
 
 export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
+  const { success: toastSuccess, error: toastError } = useToast();
   const [license, setLicense] = useState<LicenseData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isActivating, setIsActivating] = useState(false);
@@ -47,8 +49,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
       const data = await getLicense();
       setLicense(data);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to load license";
-      const { error: toastError } = useToast();
+      const msg = errorText(err, "Failed to load license");
       toastError("Failed to load license", msg);
     } finally {
       setIsLoading(false);
@@ -65,7 +66,6 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
     setError(null);
     setSuccess(null);
 
-    const { success: toastSuccess, error: toastError } = useToast();
     try {
       const data = await activateLicense(licenseKey.trim());
       setLicense(data);
@@ -75,7 +75,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
       setTimeout(() => onNext(), 1500);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Failed to activate license";
+        errorText(err, "Failed to activate license");
       toastError("Activation failed", msg);
       setError(msg);
     } finally {
@@ -84,7 +84,6 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
   };
 
   const handleStartTrial = async () => {
-    const { success: toastSuccess, error: toastError } = useToast();
     setIsStartingTrial(true);
     setError(null);
     setSuccess(null);
@@ -96,7 +95,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
       toastSuccess("Trial started", "Your 7-day trial has started");
       setTimeout(() => onNext(), 1500);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to start trial";
+      const msg = errorText(err, "Failed to start trial");
       toastError("Trial failed", msg);
       setError(msg);
     } finally {

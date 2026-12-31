@@ -1,0 +1,109 @@
+name: macOS Launch Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to download and open
+        default: "1.0.1"
+
+permissions:
+  contents: read
+
+jobs:
+  released:
+    name: Released ${{ inputs.version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from the release page
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          ARCH="$([ "$(uname -m)" = arm64 ] && echo aarch64 || echo x64)"
+          curl -fsSL -o app.dmg "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Whisprtypr_${VERSION}_${ARCH}.dmg"
+          # The disk image shows the licence and waits for a yes
+          yes | PAGER=cat hdiutil attach app.dmg -mountpoint /tmp/dmg -nobrowse > /dev/null
+          cp -R /tmp/dmg/Whisprtypr.app /Applications/
+      - name: Open it without the download mark
+        if: always()
+        run: scripts/macos-launch-test.sh /Applications/Whisprtypr.app
+      # Fails until the app is notarised by Apple
+      - name: Open it as a downloaded app
+        if: always()
+        continue-on-error: true
+        run: scripts/macos-launch-test.sh /Applications/Whisprtypr.app --downloaded
+
+  build:
+    name: Build and open (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            ort_arch: arm64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            ort_arch: x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      # Homebrew compiles LLVM for half an hour on Intel; the libclang in Xcode does the job.
+      - name: Use the libclang from Xcode
+        run: |
+          echo "LIBCLANG_PATH=$(dirname "$(dirname "$(xcrun -f clang)")")/lib" >> "$GITHUB_ENV"
+          command -v cmake || brew install cmake
+          # src-tauri/.cargo/config.toml points CMAKE at a Windows path unless it is set here
+          echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
+      - name: Setup ONNX Runtime
+        run: |
+          ORT_VERSION="1.23.2"
+          ORT_NAME="onnxruntime-osx-${{ matrix.ort_arch }}-${ORT_VERSION}"
+          curl -fsSL "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/${ORT_NAME}.tgz" | tar -xz -C "${RUNNER_TEMP}"
+          ORT_DIR="${RUNNER_TEMP}/${ORT_NAME}"
+          echo "ORT_LIB_PATH=${ORT_DIR}/lib" >> "$GITHUB_ENV"
+          echo "ORT_LIB_LOCATION=${ORT_DIR}/lib" >> "$GITHUB_ENV"
+          echo "ORT_PREFER_DYNAMIC_LINK=1" >> "$GITHUB_ENV"
+          mkdir -p src-tauri/Frameworks
+          cp "${ORT_DIR}/lib/libonnxruntime.${ORT_VERSION}.dylib" src-tauri/Frameworks/
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --bundles app,dmg --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Install from the disk image
+        run: |
+          yes | PAGER=cat hdiutil attach src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg -mountpoint /tmp/dmg -nobrowse > /dev/null
+          cp -R /tmp/dmg/Whisprtypr.app /Applications/
+      - name: Open the app
+        run: scripts/macos-launch-test.sh /Applications/Whisprtypr.app
+      - name: Open it as a downloaded app
+        if: always()
+        continue-on-error: true
+        run: scripts/macos-launch-test.sh /Applications/Whisprtypr.app --downloaded
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch-${{ matrix.target }}
+          path: |
+            launch-test
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+      - name: Backend tests on macOS
+        if: always()
+        working-directory: src-tauri
+        run: |
+          export DYLD_LIBRARY_PATH="$ORT_LIB_PATH"
+          cargo test --target ${{ matrix.target }}

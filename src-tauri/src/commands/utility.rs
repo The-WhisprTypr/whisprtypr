@@ -1,4 +1,7 @@
 use crate::{CommandError, CommandResult};
+use log::{debug, warn};
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -32,159 +35,210 @@ pub fn get_models_dir(app: AppHandle) -> CommandResult<String> {
     Ok(path.join("models").to_string_lossy().to_string())
 }
 
+/// Check a hotkey before it is saved.
+#[tauri::command]
+pub fn validate_hotkey(hotkey: String) -> CommandResult<()> {
+    parse_hotkey(&hotkey).map(|_| ()).map_err(CommandError::Hotkey)
+}
+
+enum KeyState {
+    Held,
+    LetGo(Instant),
+}
+
+/// The last hotkey event of a hotkey with Ctrl, Alt, Shift or Win/Cmd.
+static KEY_STATE: Mutex<Option<KeyState>> = Mutex::new(None);
+
+fn lock_key_state() -> MutexGuard<'static, Option<KeyState>> {
+    KEY_STATE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True while the user still presses Ctrl, Alt or the like for a hotkey. Text typed at that
+/// moment would arrive as shortcuts. The release event comes with the first key let go, so the
+/// others get a moment longer.
+pub(super) fn hotkey_blocks_typing() -> bool {
+    match &*lock_key_state() {
+        Some(KeyState::Held) => true,
+        Some(KeyState::LetGo(at)) => at.elapsed() < Duration::from_millis(200),
+        None => false,
+    }
+}
+
+/// Replace all registered hotkeys.
+///
+/// Every hotkey that can be registered is, even when another one fails, so a bad translation
+/// hotkey never takes dictation down with it. The error names the ones that failed.
 #[tauri::command]
 pub fn register_hotkey(
     app: AppHandle,
     registrations: Vec<HotkeyRegistration>,
 ) -> CommandResult<()> {
-    if registrations.is_empty() {
-        return Ok(());
-    }
-
-    println!("Registering {} hotkeys", registrations.len());
-
+    // The release of a hotkey that is not registered any more would never be reported.
+    *lock_key_state() = None;
     if let Err(e) = app.global_shortcut().unregister_all() {
-        println!("Warning: Failed to unregister existing shortcuts: {}", e);
+        warn!("Failed to unregister existing shortcuts: {}", e);
     }
 
+    let mut problems = Vec::new();
     for reg in registrations {
-        let shortcut = parse_hotkey(&reg.hotkey)
-            .map_err(|e| CommandError::Recording(format!("Invalid hotkey: {}", e)))?;
+        let shortcut = match parse_hotkey(&reg.hotkey) {
+            Ok(shortcut) => shortcut,
+            Err(e) => {
+                problems.push(format!("{} cannot be used: {}", reg.hotkey, e));
+                continue;
+            }
+        };
         let label = reg.label.clone();
-
-        println!(
-            "Registering hotkey: {} -> {:?} (label: {})",
-            reg.hotkey, shortcut, label
-        );
+        let has_modifiers = !shortcut.mods.is_empty();
 
         let result = app
             .global_shortcut()
             .on_shortcut(shortcut, move |app, _shortcut, event| {
-                println!("Shortcut event: {:?} for label: {}", event.state(), label);
-                match event.state() {
-                    ShortcutState::Pressed => {
-                        let _ = app.emit(
-                            "hotkey-pressed",
-                            HotkeyEventPayload {
-                                label: label.clone(),
-                            },
-                        );
-                    }
-                    ShortcutState::Released => {
-                        let _ = app.emit(
-                            "hotkey-released",
-                            HotkeyEventPayload {
-                                label: label.clone(),
-                            },
-                        );
-                    }
+                if has_modifiers {
+                    let held = event.state() == ShortcutState::Pressed;
+                    lock_key_state().replace(if held { KeyState::Held } else { KeyState::LetGo(Instant::now()) });
                 }
+                let name = match event.state() {
+                    ShortcutState::Pressed => "hotkey-pressed",
+                    ShortcutState::Released => "hotkey-released",
+                };
+                let _ = app.emit(
+                    name,
+                    HotkeyEventPayload {
+                        label: label.clone(),
+                    },
+                );
             });
 
-        if let Err(e) = result {
-            println!("Failed to register hotkey {}: {}", reg.hotkey, e);
-            return Err(CommandError::Recording(format!(
-                "Failed to register hotkey {}: {}",
-                reg.hotkey, e
-            )));
+        match result {
+            Ok(()) => debug!("Registered hotkey {} ({})", reg.hotkey, reg.label),
+            Err(e) => {
+                warn!("Failed to register hotkey {}: {}", reg.hotkey, e);
+                problems.push(format!(
+                    "{} is already used by another application. Choose a different one in Settings.",
+                    reg.hotkey
+                ));
+            }
         }
     }
 
-    println!("All hotkeys registered successfully");
-    Ok(())
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(CommandError::Hotkey(problems.join(" ")))
+    }
 }
 
 #[tauri::command]
 pub fn unregister_hotkeys(app: AppHandle) -> CommandResult<()> {
+    *lock_key_state() = None;
     app.global_shortcut()
         .unregister_all()
-        .map_err(|e| CommandError::Recording(format!("Failed to unregister hotkeys: {}", e)))?;
+        .map_err(|e| CommandError::Hotkey(format!("Failed to unregister hotkeys: {}", e)))?;
     Ok(())
 }
 
 pub(crate) fn parse_hotkey(hotkey: &str) -> Result<Shortcut, String> {
-    let parts: Vec<&str> = hotkey.split('+').map(|s| s.trim()).collect();
-
-    if parts.is_empty() {
-        return Err("Empty hotkey".to_string());
-    }
-
     let mut modifiers = Modifiers::empty();
     let mut key_code: Option<Code> = None;
 
-    for part in parts {
-        match part.to_lowercase().as_str() {
-            "ctrl" | "control" => modifiers |= Modifiers::CONTROL,
-            "alt" => modifiers |= Modifiers::ALT,
-            "shift" => modifiers |= Modifiers::SHIFT,
-            "super" | "meta" | "win" | "cmd" => modifiers |= Modifiers::SUPER,
-            "space" => key_code = Some(Code::Space),
-            "enter" | "return" => key_code = Some(Code::Enter),
-            "tab" => key_code = Some(Code::Tab),
-            "escape" | "esc" => key_code = Some(Code::Escape),
-            "backspace" => key_code = Some(Code::Backspace),
-            "delete" => key_code = Some(Code::Delete),
-            "f1" => key_code = Some(Code::F1),
-            "f2" => key_code = Some(Code::F2),
-            "f3" => key_code = Some(Code::F3),
-            "f4" => key_code = Some(Code::F4),
-            "f5" => key_code = Some(Code::F5),
-            "f6" => key_code = Some(Code::F6),
-            "f7" => key_code = Some(Code::F7),
-            "f8" => key_code = Some(Code::F8),
-            "f9" => key_code = Some(Code::F9),
-            "f10" => key_code = Some(Code::F10),
-            "f11" => key_code = Some(Code::F11),
-            "f12" => key_code = Some(Code::F12),
-            s if s.len() == 1 => {
-                let c = s.chars().next().unwrap().to_ascii_uppercase();
-                key_code = match c {
-                    'A' => Some(Code::KeyA),
-                    'B' => Some(Code::KeyB),
-                    'C' => Some(Code::KeyC),
-                    'D' => Some(Code::KeyD),
-                    'E' => Some(Code::KeyE),
-                    'F' => Some(Code::KeyF),
-                    'G' => Some(Code::KeyG),
-                    'H' => Some(Code::KeyH),
-                    'I' => Some(Code::KeyI),
-                    'J' => Some(Code::KeyJ),
-                    'K' => Some(Code::KeyK),
-                    'L' => Some(Code::KeyL),
-                    'M' => Some(Code::KeyM),
-                    'N' => Some(Code::KeyN),
-                    'O' => Some(Code::KeyO),
-                    'P' => Some(Code::KeyP),
-                    'Q' => Some(Code::KeyQ),
-                    'R' => Some(Code::KeyR),
-                    'S' => Some(Code::KeyS),
-                    'T' => Some(Code::KeyT),
-                    'U' => Some(Code::KeyU),
-                    'V' => Some(Code::KeyV),
-                    'W' => Some(Code::KeyW),
-                    'X' => Some(Code::KeyX),
-                    'Y' => Some(Code::KeyY),
-                    'Z' => Some(Code::KeyZ),
-                    '0' => Some(Code::Digit0),
-                    '1' => Some(Code::Digit1),
-                    '2' => Some(Code::Digit2),
-                    '3' => Some(Code::Digit3),
-                    '4' => Some(Code::Digit4),
-                    '5' => Some(Code::Digit5),
-                    '6' => Some(Code::Digit6),
-                    '7' => Some(Code::Digit7),
-                    '8' => Some(Code::Digit8),
-                    '9' => Some(Code::Digit9),
-                    _ => return Err(format!("Unknown key: {}", s)),
-                };
+    for part in hotkey.split('+').map(|s| s.trim()) {
+        let lower = part.to_lowercase();
+        let code = match lower.as_str() {
+            "ctrl" | "control" => {
+                modifiers |= Modifiers::CONTROL;
+                continue;
             }
-            _ => return Err(format!("Unknown key or modifier: {}", part)),
+            "alt" | "option" => {
+                modifiers |= Modifiers::ALT;
+                continue;
+            }
+            "shift" => {
+                modifiers |= Modifiers::SHIFT;
+                continue;
+            }
+            "super" | "meta" | "win" | "cmd" | "command" => {
+                modifiers |= Modifiers::SUPER;
+                continue;
+            }
+            "" => return Err("the key is missing".to_string()),
+            _ => key_from_name(&lower).ok_or_else(|| format!("unknown key \"{}\"", part))?,
+        };
+        if key_code.replace(code).is_some() {
+            return Err("use only one key besides Ctrl, Alt, Shift and Win/Cmd".to_string());
         }
     }
 
-    let code = key_code.ok_or("No key specified in hotkey")?;
+    let code = key_code.ok_or("add a key besides Ctrl, Alt, Shift and Win/Cmd")?;
+
+    // A global hotkey swallows the key everywhere, so plain typing keys need a real modifier.
+    let is_function_key = matches!(
+        code,
+        Code::F1 | Code::F2 | Code::F3 | Code::F4 | Code::F5 | Code::F6 | Code::F7 | Code::F8
+            | Code::F9 | Code::F10 | Code::F11 | Code::F12 | Code::F13 | Code::F14 | Code::F15
+            | Code::F16 | Code::F17 | Code::F18 | Code::F19 | Code::F20 | Code::F21 | Code::F22
+            | Code::F23 | Code::F24
+    );
+    if !is_function_key && !modifiers.intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
+    {
+        return Err("add Ctrl, Alt or Win/Cmd, otherwise you could no longer type it".to_string());
+    }
 
     Ok(Shortcut::new(Some(modifiers), code))
+}
+
+/// Key names as the hotkey recorder writes them, plus common spellings. Lower case.
+fn key_from_name(name: &str) -> Option<Code> {
+    // Letters, digits and function keys share their names with the W3C codes.
+    let mut chars = name.chars();
+    if let (Some(c), None) = (chars.next(), chars.next()) {
+        if c.is_ascii_lowercase() {
+            return format!("Key{}", c.to_ascii_uppercase()).parse().ok();
+        }
+        if c.is_ascii_digit() {
+            return format!("Digit{}", c).parse().ok();
+        }
+    }
+    if let Some(number) = name.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()) {
+        if (1..=24).contains(&number) {
+            return format!("F{}", number).parse().ok();
+        }
+    }
+    if let Some(digit) = name.strip_prefix("numpad").and_then(|n| n.parse::<u8>().ok()) {
+        if digit <= 9 {
+            return format!("Numpad{}", digit).parse().ok();
+        }
+    }
+
+    Some(match name {
+        "space" => Code::Space,
+        "enter" | "return" => Code::Enter,
+        "tab" => Code::Tab,
+        "escape" | "esc" => Code::Escape,
+        "backspace" => Code::Backspace,
+        "delete" | "del" => Code::Delete,
+        "insert" => Code::Insert,
+        "home" => Code::Home,
+        "end" => Code::End,
+        "pageup" => Code::PageUp,
+        "pagedown" => Code::PageDown,
+        "up" | "arrowup" => Code::ArrowUp,
+        "down" | "arrowdown" => Code::ArrowDown,
+        "left" | "arrowleft" => Code::ArrowLeft,
+        "right" | "arrowright" => Code::ArrowRight,
+        "minus" | "-" => Code::Minus,
+        "equal" | "=" => Code::Equal,
+        "bracketleft" | "[" => Code::BracketLeft,
+        "bracketright" | "]" => Code::BracketRight,
+        "backslash" | "\\" => Code::Backslash,
+        "semicolon" | ";" => Code::Semicolon,
+        "quote" | "'" => Code::Quote,
+        "comma" | "," => Code::Comma,
+        "period" | "." => Code::Period,
+        "slash" | "/" => Code::Slash,
+        "backquote" | "`" => Code::Backquote,
+        _ => return None,
+    })
 }
 
 #[tauri::command]
@@ -213,5 +267,28 @@ pub(crate) fn ai_formatting_style_prompt(style: &str) -> &'static str {
         "meeting" => "You are a meeting minutes assistant. The following text was transcribed from a meeting recording. Format it as professional meeting minutes: include a brief summary, list key discussion points, highlight decisions made, and extract action items with responsible parties and deadlines. Use clear headings and bullet points. Return only the formatted text, with no preamble or explanation.",
         "journaling" => "You are a journaling assistant. The following text was transcribed from a personal voice journal entry. Format it as a thoughtful, well-structured journal entry: preserve the personal, reflective tone, organize thoughts into coherent paragraphs, add proper punctuation, and maintain the authentic voice of the writer. Return only the formatted text, with no preamble or explanation.",
         _ => "You are a professional dictation editor. Clean up the following transcribed text: fix grammar, add proper punctuation, and create clean paragraph breaks. Return only the formatted text, with no preamble or explanation.",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hotkeys_the_recorder_can_produce_are_accepted() {
+        for hotkey in [
+            "Alt+Shift+S", "Ctrl+1", "Alt+Space", "Ctrl+ArrowUp", "Ctrl+Alt+Period", "Ctrl+/",
+            "F8", "Shift+F13", "Ctrl+Numpad5", "Cmd+Shift+Backquote", "Ctrl+Insert",
+        ] {
+            assert!(parse_hotkey(hotkey).is_ok(), "{hotkey}: {:?}", parse_hotkey(hotkey));
+        }
+        assert_eq!(parse_hotkey("Alt+Shift+s"), parse_hotkey("shift+alt+S"));
+    }
+
+    #[test]
+    fn hotkeys_that_would_break_typing_are_refused() {
+        for hotkey in ["A", "Shift+A", "Space", "Enter", "", "Ctrl+Shift", "Ctrl+A+B", "Ctrl+\u{09b8}", "Ctrl+Dead"] {
+            assert!(parse_hotkey(hotkey).is_err(), "{hotkey}");
+        }
     }
 }

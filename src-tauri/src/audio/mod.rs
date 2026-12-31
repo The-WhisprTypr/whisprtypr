@@ -7,6 +7,7 @@ use std::thread::JoinHandle;
 pub mod devices;
 pub mod processing;
 pub mod recording;
+pub mod resample;
 pub mod wav;
 
 pub use wav::save_wav;
@@ -126,6 +127,14 @@ impl AudioRecorder {
         Ok(())
     }
 
+    /// Choose the microphone for the next recording without checking that it is connected.
+    /// A missing one falls back to the system default when recording starts.
+    pub fn prefer_input_device(&mut self, name: Option<String>) {
+        if !self.is_recording.load(Ordering::SeqCst) {
+            self.input_device_name = name;
+        }
+    }
+
     pub fn set_capture_config(
         &mut self,
         capture_source: AudioCaptureSource,
@@ -197,7 +206,7 @@ impl AudioRecorder {
         let handle = std::thread::spawn(move || {
             if let Err(e) = recording::run_recording_thread(
                 cmd_rx,
-                init_tx,
+                init_tx.clone(),
                 samples,
                 is_recording.clone(),
                 input_device_name,
@@ -205,7 +214,9 @@ impl AudioRecorder {
                 capture_source,
             ) {
                 is_recording.store(false, Ordering::SeqCst);
-                eprintln!("Recording thread error: {}", e);
+                log::error!("Recording thread error: {}", e);
+                // Tell the caller the real reason instead of letting it time out.
+                let _ = init_tx.send(Err(e));
             }
         });
 
@@ -220,7 +231,7 @@ impl AudioRecorder {
             }
             Err(_) => {
                 self.cleanup_failed_start();
-                Err("Timed out while starting audio input device".to_string())
+                Err("The microphone did not respond. Timed out while starting audio input device".to_string())
             }
         }
     }
@@ -263,8 +274,24 @@ impl AudioRecorder {
         Ok(samples)
     }
 
+    /// What was recorded after the first `from` samples, while recording goes on.
+    pub fn samples_since(&self, from: usize) -> Vec<f32> {
+        let samples = self.samples.lock().unwrap_or_else(|e| e.into_inner());
+        samples.get(from..).unwrap_or_default().to_vec()
+    }
+
     pub fn is_recording(&self) -> bool {
         self.is_recording.load(Ordering::SeqCst)
+    }
+
+    /// Loudness (RMS, 0 to 1) of the last tenth of a second.
+    pub fn current_level(&self) -> f32 {
+        let samples = self.samples.lock().unwrap_or_else(|e| e.into_inner());
+        let recent = &samples[samples.len().saturating_sub(TARGET_SAMPLE_RATE as usize / 10)..];
+        if recent.is_empty() {
+            return 0.0;
+        }
+        (recent.iter().map(|s| s * s).sum::<f32>() / recent.len() as f32).sqrt()
     }
 
     pub fn cancel_recording(&mut self) {

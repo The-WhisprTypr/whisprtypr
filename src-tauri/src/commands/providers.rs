@@ -59,8 +59,16 @@ pub async fn save_cloud_provider(
     base_url: Option<String>,
     custom_model: Option<String>,
 ) -> CommandResult<()> {
-    let encrypted = crate::cloud_transcription::encrypt_api_key(&api_key)
-        .map_err(|e| crate::CommandError::Transcription(format!("Encryption failed: {}", e)))?;
+    // An empty field means "keep the saved key"; deleting it is a separate command.
+    let encrypted = if api_key.trim().is_empty() {
+        db.0.get_cloud_provider(&provider)
+            .map_err(crate::CommandError::Database)?
+            .map(|record| record.api_key)
+            .unwrap_or_default()
+    } else {
+        crate::cloud_transcription::encrypt_api_key(api_key.trim())
+            .map_err(|e| crate::CommandError::Transcription(format!("Encryption failed: {}", e)))?
+    };
     let record = crate::database::CloudProviderRecord {
         id: provider,
         api_key: encrypted,
@@ -168,8 +176,16 @@ pub async fn save_ai_formatting_provider(
     base_url: Option<String>,
     custom_model: Option<String>,
 ) -> CommandResult<()> {
-    let encrypted = crate::cloud_transcription::encrypt_api_key(&api_key)
-        .map_err(|e| crate::CommandError::Transcription(format!("Encryption failed: {}", e)))?;
+    // An empty field means "keep the saved key"; deleting it is a separate command.
+    let encrypted = if api_key.trim().is_empty() {
+        db.0.get_ai_formatting_provider(&provider)
+            .map_err(crate::CommandError::Database)?
+            .map(|record| record.api_key)
+            .unwrap_or_default()
+    } else {
+        crate::cloud_transcription::encrypt_api_key(api_key.trim())
+            .map_err(|e| crate::CommandError::Transcription(format!("Encryption failed: {}", e)))?
+    };
     let record = crate::database::AiFormattingProviderRecord {
         id: provider,
         api_key: encrypted,
@@ -240,7 +256,7 @@ pub async fn format_text_with_ai(
     db: State<'_, DbState>,
     license_manager: State<'_, crate::LicenseManagerState>,
     text: String,
-    style: String,
+    style: Option<String>,
     provider: Option<String>,
     model: Option<String>,
 ) -> CommandResult<String> {
@@ -255,30 +271,37 @@ pub async fn format_text_with_ai(
 
     let settings = db.get_settings().map_err(crate::CommandError::Database)?;
 
-    let provider_id = provider.unwrap_or_else(|| settings.ai_formatting_provider_id.clone());
-    let model_name = model.unwrap_or_else(|| settings.ai_formatting_model.clone());
-
-    let record = db
-        .get_ai_formatting_provider(&provider_id)
-        .map_err(crate::CommandError::Database)?
+    // Use the chosen provider, or else the first one that has a key.
+    let wanted = provider.unwrap_or_else(|| settings.ai_formatting_provider_id.clone());
+    let records = db
+        .get_ai_formatting_providers()
+        .map_err(crate::CommandError::Database)?;
+    let usable = |record: &&crate::database::AiFormattingProviderRecord| {
+        record.id == "custom" || !record.api_key.trim().is_empty()
+    };
+    let record = records
+        .iter()
+        .filter(usable)
+        .find(|record| record.id == wanted)
+        .or_else(|| records.iter().find(usable))
         .ok_or_else(|| {
-            crate::CommandError::Transcription(format!(
-                "AI formatting provider '{}' is not configured. Please add an API key in AI Formatting settings.",
-                provider_id
-            ))
+            crate::CommandError::Transcription(
+                "AI formatting has no API key yet. Add one under AI Formatting.".to_string(),
+            )
         })?;
 
     let api_key = crate::cloud_transcription::decrypt_api_key(&record.api_key);
-    let base_url = record.base_url.as_deref();
-    let custom_model = record.custom_model.as_deref().or(Some(&model_name));
-
+    let model = model
+        .or_else(|| record.custom_model.clone())
+        .unwrap_or_default();
+    let style = style.unwrap_or(settings.ai_formatting_style);
     let style_prompt = crate::commands::utility::ai_formatting_style_prompt(&style);
 
     let formatted = crate::ai_formatting::format_text_with_ai(
-        &provider_id,
-        custom_model.unwrap_or("gpt-4o-mini"),
+        &record.id,
+        &model,
         &api_key,
-        base_url,
+        record.base_url.as_deref(),
         style_prompt,
         &text,
     )

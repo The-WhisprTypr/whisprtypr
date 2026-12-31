@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
     AlertCircle,
     Check,
@@ -39,45 +40,45 @@ const PROVIDERS_META: ProviderMeta[] = [
   {
     id: "openai",
     name: "OpenAI",
-    badge: "GPT-4o · o1",
+    badge: "GPT",
     description:
       "OpenAI's powerful language models for high-quality text formatting and rewriting.",
     placeholder: "sk-...",
     keyUrl: "https://platform.openai.com/api-keys",
-    defaultModel: "gpt-4o-mini",
+    defaultModel: "gpt-6-luna",
     recommended: true,
   },
   {
     id: "gemini",
     name: "Gemini",
-    badge: "Gemini 2.0",
+    badge: "Gemini",
     description:
       "Google's multimodal models with strong reasoning and multilingual formatting capabilities.",
     placeholder: "API key...",
     keyUrl: "https://aistudio.google.com/apikey",
-    defaultModel: "gemini-1.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     recommended: true,
   },
   {
     id: "anthropic",
     name: "Anthropic",
-    badge: "Claude 3.5/4",
+    badge: "Claude",
     description:
       "Constitutional AI with excellent writing, editing, and formatting quality.",
     placeholder: "sk-ant-...",
     keyUrl: "https://console.anthropic.com/settings/keys",
-    defaultModel: "claude-3-5-sonnet-20241022",
+    defaultModel: "claude-haiku-5-5",
     recommended: true,
   },
   {
     id: "deepseek",
     name: "DeepSeek",
-    badge: "DeepSeek-V3/Chat",
+    badge: "DeepSeek",
     description:
       "High-performance open models at competitive pricing.",
     placeholder: "sk-...",
     keyUrl: "https://platform.deepseek.com/api-keys",
-    defaultModel: "deepseek-chat",
+    defaultModel: "deepseek-flash",
   },
   {
     id: "custom",
@@ -87,7 +88,7 @@ const PROVIDERS_META: ProviderMeta[] = [
       "Connect to any self-hosted or OpenAI-compatible LLM endpoint (e.g., Ollama, vLLM, Localhost).",
     placeholder: "Optional API Key...",
     keyUrl: "",
-    defaultModel: "gpt-4o-mini",
+    defaultModel: "",
   },
 ];
 
@@ -96,7 +97,8 @@ interface AiFormattingProvidersTabProps {
 }
 
 export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvidersTabProps) {
-  const { aiFormattingProviders, refreshAiFormattingProviders } = useAppStore();
+  const { aiFormattingProviders, refreshAiFormattingProviders, settings, updateSettings } =
+    useAppStore();
   const { success: toastSuccess, error: toastError } = useToast();
 
   const [inputKeys, setInputKeys] = useState<Record<string, string>>({});
@@ -113,6 +115,11 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
 
   const getProviderInfo = (id: AiFormattingProviderId): AiFormattingProviderInfo | undefined =>
     aiFormattingProviders.find((p) => p.id === id);
+
+  // The backend falls back to the first provider with a key in the same way.
+  const activeProviderId =
+    aiFormattingProviders.find((p) => p.id === settings.aiFormattingProviderId && p.configured)
+      ?.id ?? aiFormattingProviders.find((p) => p.configured)?.id;
 
   const configuredCount = aiFormattingProviders.filter((p) => p.configured).length;
 
@@ -135,12 +142,16 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
       await refreshAiFormattingProviders();
 
       setInputKeys((prev) => ({ ...prev, [providerId]: "" }));
+      // Start using it, unless another provider is already in use.
+      if (!getProviderInfo(settings.aiFormattingProviderId as AiFormattingProviderId)?.configured) {
+        updateSettings({ aiFormattingProviderId: providerId });
+      }
       toastSuccess(
         "API Key Saved",
         `${PROVIDERS_META.find((p) => p.id === providerId)?.name} is ready for AI formatting`
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       toastError("Failed to save key", msg);
     } finally {
       setSavingProvider(null);
@@ -163,7 +174,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
         `${PROVIDERS_META.find((p) => p.id === providerId)?.name} key has been removed`
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       toastError("Failed to remove key", msg);
     } finally {
       setSavingProvider(null);
@@ -202,7 +213,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
       }));
       toastSuccess("Connection Successful", resultMsg);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorText(err);
       setTestResults((prev) => ({
         ...prev,
         [providerId]: { ok: false, message: msg },
@@ -342,7 +353,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
                           }}
                         >
                           <Check className="h-3 w-3" />
-                          Ready
+                          {activeProviderId === meta.id ? "In use" : "Ready"}
                         </span>
                       ) : (
                         <span className="caption text-body-muted bg-canvas-soft px-2 py-0.5 rounded-full text-xs border border-hairline">
@@ -390,7 +401,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
                                 [meta.id]: e.target.value,
                               }))
                             }
-                            placeholder={meta.defaultModel}
+                            placeholder={meta.defaultModel || "Name of the model on your server"}
                             className="w-full h-8 px-2.5 text-xs bg-canvas rounded-lg border border-hairline text-ink focus:outline-none focus:border-primary"
                           />
                         </div>
@@ -417,13 +428,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
                       <div className="relative flex items-center">
                         <input
                           type={isShowKey ? "text" : "password"}
-                          value={
-                            inputKeys[meta.id] !== undefined
-                              ? inputKeys[meta.id]
-                              : isConfigured && info?.masked_key
-                              ? info.masked_key
-                              : ""
-                          }
+                          value={inputKeys[meta.id] ?? ""}
                           onChange={(e) =>
                             setInputKeys((prev) => ({
                               ...prev,
@@ -432,7 +437,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
                           }
                           placeholder={
                             isConfigured && info?.masked_key
-                              ? info.masked_key
+                              ? `Saved: ${info.masked_key}`
                               : meta.placeholder
                           }
                           className="w-full h-8 pl-2.5 pr-14 text-xs bg-canvas rounded-lg border border-hairline text-ink focus:outline-none focus:border-primary font-mono"
@@ -490,6 +495,14 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {isConfigured && activeProviderId !== meta.id && (
+                      <button
+                        onClick={() => updateSettings({ aiFormattingProviderId: meta.id })}
+                        className="paper-button-outline size-sm cursor-pointer"
+                      >
+                        Use this
+                      </button>
+                    )}
                     <button
                       onClick={() => handleTestConnection(meta.id)}
                       disabled={isTesting || isSaving || testingProvider !== null}

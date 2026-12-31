@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
     AlertCircle,
     Check,
@@ -32,7 +33,7 @@ export function UpdaterView() {
       .then(setCurrentVersion)
       .catch((error) => {
         const message =
-          error instanceof Error ? error.message : "Could not read app version";
+          errorText(error, "Could not read app version");
         setVersionError(message);
         reportError("system", message, "warning", {
           userAction: "Read app version",
@@ -59,7 +60,7 @@ export function UpdaterView() {
       }
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to check for updates";
+        errorText(error, "Failed to check for updates");
       setStatus({ status: "error", message });
       toastError(message);
       await reportError("network", message, "error", {
@@ -93,7 +94,7 @@ export function UpdaterView() {
       }
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to download update";
+        errorText(error, "Failed to download update");
       setStatus({ status: "error", message });
       toastError(message);
       await reportError("network", message, "error", {
@@ -107,7 +108,7 @@ export function UpdaterView() {
       await relaunchApp();
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to restart application";
+        errorText(error, "Failed to restart application");
       toastError(message);
       await reportError("system", message, "error", {
         userAction: "Restart to apply update",

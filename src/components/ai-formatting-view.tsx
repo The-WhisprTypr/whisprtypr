@@ -33,7 +33,10 @@ export function AiFormattingView(_props: AiFormattingViewProps) {
   );
 
   const activeProviderName =
-    aiFormattingProviders.find((p) => p.id === aiFormattingProviderId)?.name ?? null;
+    (
+      aiFormattingProviders.find((p) => p.id === aiFormattingProviderId && p.configured) ??
+      aiFormattingProviders.find((p) => p.configured)
+    )?.name ?? null;
   const configuredCount = aiFormattingProviders.filter((p) => p.configured).length;
 
   const handleToggleEnable = async (enabled: boolean) => {

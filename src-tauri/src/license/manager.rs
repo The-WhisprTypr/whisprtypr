@@ -7,7 +7,7 @@ use crate::license::cache::{clear_cache, load_cache, store_cache};
 use crate::license::device::{get_device_conditions, get_device_meta};
 use crate::license::models::{
     ActivateRequest, ActivateResponse, DeactivateRequest, LicenseInfo, LicenseStatus,
-    LicenseValidationOutcome, PolarError, ValidateResponse, CACHE_VERSION,
+    LicenseValidationOutcome, PolarError, ValidateResponse, BACKGROUND_REFRESH_HOURS, CACHE_VERSION,
     ONLINE_VALIDATION_MIN_INTERVAL_HOURS, POLAR_API_BASE, POLAR_ORG_ID, REQUEST_TIMEOUT_SECS,
 };
 use crate::security;
@@ -43,6 +43,21 @@ impl LicenseManager {
             return false;
         };
         crate::license::models::cached_license_allows_offline(&cache)
+    }
+
+    /// Renew a cached licence that is getting old. Errors are left for the next real check.
+    pub async fn refresh_in_background(&self) {
+        let Some(cache) = load_cache() else {
+            return;
+        };
+        let age_hours = chrono::DateTime::parse_from_rfc3339(&cache.last_validated_at)
+            .map(|t| (chrono::Utc::now() - t.with_timezone(&chrono::Utc)).num_hours())
+            .unwrap_or(i64::MAX);
+        if age_hours >= BACKGROUND_REFRESH_HOURS {
+            if let Err(e) = self.validate().await {
+                warn!("Background license refresh failed: {}", e);
+            }
+        }
     }
 
     fn mark_online_attempt(&self) {
@@ -303,32 +318,6 @@ impl LicenseManager {
                 Ok(data) => {
                     let license_status = self.check_license_status_from_validate(&data);
 
-                    if let Some(limit) = data.limit_activations {
-                        if limit > 0 {
-                            if let Ok(license_key_info) = crate::license::api::get_license_key(
-                                &self.client,
-                                &self.api_base,
-                                &cached.license_key_id,
-                            )
-                            .await
-                            {
-                                let activation_count = license_key_info.activations.len() as i32;
-                                if activation_count >= limit {
-                                    warn!(
-                                        "Activation limit reached: {} activations, limit: {}",
-                                        activation_count, limit
-                                    );
-                                    let _ = clear_cache();
-                                    return Err(format!(
-                                        "Activation limit reached ({}/{}). Please deactivate from another device first.",
-                                        activation_count, limit
-                                    ));
-                                }
-                                info!("Activation count: {}/{}", activation_count, limit);
-                            }
-                        }
-                    }
-
                     info!("License validated successfully!");
                     info!("  Status: {} -> {:?}", data.status, license_status);
                     info!("  Validations: {}", data.validations);
@@ -406,29 +395,6 @@ impl LicenseManager {
         .await?;
 
         let license_status = self.check_license_status_from_validate(&data);
-
-        if let Some(limit) = data.limit_activations {
-            if limit > 0 {
-                if let Ok(license_key_info) =
-                    crate::license::api::get_license_key(&self.client, &self.api_base, &data.id)
-                        .await
-                {
-                    let activation_count = license_key_info.activations.len() as i32;
-                    if activation_count >= limit {
-                        warn!(
-                            "Activation limit reached: {} activations, limit: {}",
-                            activation_count, limit
-                        );
-                        let _ = clear_cache();
-                        return Err(format!(
-                            "Activation limit reached ({}/{}). Please deactivate from another device first.",
-                            activation_count, limit
-                        ));
-                    }
-                    info!("Activation count: {}/{}", activation_count, limit);
-                }
-            }
-        }
 
         let cache = crate::license::models::CachedLicense {
             license_key: license_key.to_string(),
@@ -650,15 +616,9 @@ fn mask_key(key: &str) -> String {
 }
 
 fn is_authoritative_validate_error(error: &str) -> bool {
-    if error.contains("rejected by the license server") {
-        return true;
-    }
-
-    error.contains("HTTP 400")
-        || error.contains("HTTP 401")
-        || error.contains("HTTP 403")
-        || error.contains("HTTP 404")
-        || error.contains("HTTP 422")
+    // The wording used by `perform_validate` and `validate` for a final refusal. A status code
+    // alone is not enough: a proxy can answer 403 too.
+    error.contains("License validation was rejected")
 }
 
 #[cfg(test)]

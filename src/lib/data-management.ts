@@ -3,12 +3,24 @@
  * Export, import, backup, and cleanup functions
  */
 
+import { errorText } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import {
-  clearTranscriptionHistory,
   getTranscriptionHistory,
   type TranscriptionHistoryItem,
 } from "./voice-api";
+
+/** The backend returns at most this many entries per call. */
+const HISTORY_PAGE = 1000;
+
+async function getAllHistory(): Promise<TranscriptionHistoryItem[]> {
+  const all: TranscriptionHistoryItem[] = [];
+  for (;;) {
+    const page = await getTranscriptionHistory(HISTORY_PAGE, all.length);
+    all.push(...page);
+    if (page.length < HISTORY_PAGE) return all;
+  }
+}
 
 export interface ExportData {
   version: string;
@@ -20,10 +32,10 @@ export interface ExportData {
  * Export history data as JSON
  */
 export async function exportAppData(): Promise<string> {
-  const history = await getTranscriptionHistory(10000); // Get all history
+  const history = await getAllHistory();
 
   const exportData: ExportData = {
-    version: "1.0.1",
+    version: await invoke<string>("get_app_version"),
     exportedAt: new Date().toISOString(),
     history,
   };
@@ -59,9 +71,9 @@ export async function importAppData(jsonData: string): Promise<{
         try {
           await invoke("add_transcription", {
             text: item.text,
-            model_id: item.model_id,
+            modelId: item.model_id,
             language: item.language,
-            duration_ms: item.duration_ms,
+            durationMs: item.duration_ms,
           });
           historyCount++;
         } catch {
@@ -76,7 +88,7 @@ export async function importAppData(jsonData: string): Promise<{
       success: false,
       historyCount: 0,
       error:
-        error instanceof Error ? error.message : "Failed to parse import file",
+        errorText(error, "Failed to parse import file"),
     };
   }
 }
@@ -89,7 +101,7 @@ export async function getStorageStats(): Promise<{
   oldestEntry?: string;
   newestEntry?: string;
 }> {
-  const history = await getTranscriptionHistory(10000);
+  const history = await getAllHistory();
 
   if (history.length === 0) {
     return { historyCount: 0 };
@@ -112,7 +124,7 @@ export async function getStorageStats(): Promise<{
  * Clear history older than specified days
  */
 export async function clearOldHistory(daysToKeep: number): Promise<number> {
-  const history = await getTranscriptionHistory(10000);
+  const history = await getAllHistory();
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
 
@@ -133,13 +145,10 @@ export async function clearOldHistory(daysToKeep: number): Promise<number> {
 }
 
 /**
- * Clear all app data (factory reset)
+ * Reset settings, setup, history and provider keys. Downloaded models and the license stay.
  */
 export async function factoryReset(): Promise<void> {
-  // Clear history
-  await clearTranscriptionHistory();
-
-  // Reset settings will be handled by the store
+  await invoke("factory_reset");
 }
 
 /**

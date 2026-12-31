@@ -16,13 +16,15 @@ Open-source, local-first voice typing for your desktop.
 ## Features
 
 - **Dictate anywhere** — global hotkeys, push-to-talk, toggle recording, and automatic insertion at the active cursor.
-- **Local transcription** — Whisper on macOS and Windows with downloadable models. No audio leaves your device by default.
+- **Local transcription** — Parakeet, TinyASR, Cohere Transcribe, Qwen3-ASR and Whisper Large as downloadable models. No audio leaves your device by default.
+- **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
 - **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
 - **AI formatting** — clean up rough dictation with OpenAI, Anthropic, Gemini, or a custom OpenAI-compatible endpoint.
 - **Custom vocabulary** — define domain-specific terms that local models consistently mangle, and have them replaced automatically.
 - **File transcription** — transcribe audio and video files with local or cloud-based engines.
 - **Transcript history** — search, filter, inspect metadata, compare original and formatted text, copy, save, or re-transcribe.
-- **Voice commands** — editing and navigation actions triggered by speech, keeping your hands free.
+- **Voice commands** — say "undo that", "select all" or "press enter" on its own to use the keyboard hands-free. Off by default.
+- **Code dictation** — spoken casing, symbols, functions and file names for programming. Off by default.
 - **Desktop integration** — system tray, background-ready, launch on startup, and recording overlays.
 - **In-app updates** — background update checking with signed and verified installations.
 - **Cross-platform** — Windows, macOS, and Linux desktop support.
@@ -44,6 +46,8 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 |------|-----------|
 | Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
+| Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
+| YouTube and web links | The file is downloaded from the address you paste. YouTube links also download the yt-dlp helper from GitHub. |
 | AI formatting | Transcript is sent to your configured AI provider for rewriting. |
 | Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
 
@@ -51,12 +55,13 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 
 ### macOS
 
-Requirements: macOS 13 or later, microphone permission, and Accessibility permission for cursor insertion.
+Requirements: macOS 13.4 or later, microphone permission, and Accessibility permission for cursor insertion.
 
 1. Download the latest macOS package from [Releases](https://whisprtypr.app).
 2. Open the DMG and drag Whisprtypr to Applications.
-3. Launch, grant the requested permissions, and download a transcription model.
-4. Set your hotkey and start dictating.
+3. Open Whisprtypr. If macOS says it was not opened, click **Done**, go to **System Settings → Privacy & Security**, and click **Open Anyway**. This is needed once, because the app is not notarised by Apple yet.
+4. Grant the requested permissions and download a transcription model.
+5. Set your hotkey and start dictating.
 
 ### Windows
 
@@ -86,7 +91,7 @@ Requirements: 64-bit Windows 10 build 19041 or later, or Windows 11.
 | Desktop shell | Tauri v2 (windowing, menus, updater, permissions, packaging) |
 | Frontend | React 19, TypeScript, Tailwind CSS |
 | Backend | Rust (audio recording, transcription orchestration, hotkeys, history, cursor insertion) |
-| Local engines | Whisper on macOS and Windows; Parakeet on Apple Silicon |
+| Local engines | Parakeet v2 and v3; [TinyASR](https://github.com/dkaraush/tinyasr) (75 languages); Cohere Transcribe; Qwen3-ASR 0.6B and 1.7B; Whisper Large v3 and v3 Turbo |
 | Cloud engines | Groq, OpenAI, Deepgram, Mistral |
 
 ## Build from Source

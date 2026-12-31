@@ -7,6 +7,10 @@ import {
     MicOff,
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { MicrophonePicker } from "@/components/microphone-picker";
+import { dictationError } from "@/lib/errors";
+import { testMicrophone } from "@/lib/voice-api";
+import { useAppStore } from "@/store";
 import { useState } from "react";
 
 interface MicrophoneStepProps {
@@ -17,58 +21,36 @@ interface MicrophoneStepProps {
 const STEPS_TOTAL = 4;
 const STEP_INDEX = 2;
 
-type PermissionStatus = "pending" | "checking" | "granted" | "denied";
+type TestStatus = "pending" | "testing" | "heard" | "silent" | "failed";
+
+/** Quieter than this for three seconds means nobody was heard. */
+const SPEECH_LEVEL = 0.004;
 
 export function MicrophoneStep({ onNext, onBack }: MicrophoneStepProps) {
-  const [status, setStatus] = useState<PermissionStatus>("pending");
-  const [isTestingMic, setIsTestingMic] = useState(false);
+  const inputDeviceName = useAppStore((s) => s.settings.inputDeviceName);
+  const [status, setStatus] = useState<TestStatus>("pending");
   const [micLevel, setMicLevel] = useState(0);
-  const [testCompleted, setTestCompleted] = useState(false);
+  const [problem, setProblem] = useState("");
 
-  const requestPermission = async () => {
-    setStatus("checking");
-    setTestCompleted(false);
-
+  // Uses the same recorder as dictation, so a pass here means dictation will hear you too.
+  const runTest = async () => {
+    setStatus("testing");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const audioContext = new AudioContext();
-      const analyser = audioContext.createAnalyser();
-      const source = audioContext.createMediaStreamSource(stream);
-      source.connect(analyser);
-
-      analyser.fftSize = 256;
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-      setStatus("granted");
-      setIsTestingMic(true);
-
-      let animationId: number;
-      const updateLevel = () => {
-        analyser.getByteFrequencyData(dataArray);
-        const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
-        setMicLevel(Math.min(100, average * 2));
-        animationId = requestAnimationFrame(updateLevel);
-      };
-      updateLevel();
-
-      setTimeout(() => {
-        cancelAnimationFrame(animationId);
-        stream.getTracks().forEach((track) => track.stop());
-        audioContext.close();
-        setIsTestingMic(false);
-        setMicLevel(0);
-        setTestCompleted(true);
-      }, 3000);
+      const loudest = await testMicrophone(inputDeviceName, (level) =>
+        // Speech sits around 0.02 to 0.2; the square root spreads it over the ring.
+        setMicLevel(Math.min(100, Math.sqrt(level) * 220)),
+      );
+      setStatus(loudest >= SPEECH_LEVEL ? "heard" : "silent");
     } catch (error) {
-      console.error("Microphone permission error:", error);
-      setStatus("denied");
+      console.error("Microphone test failed:", error);
+      setProblem(dictationError(error));
+      setStatus("failed");
+    } finally {
+      setMicLevel(0);
     }
   };
 
-  const skipTest = () => {
-    setStatus("granted");
-    setTestCompleted(true);
-  };
+  const isTesting = status === "testing";
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-canvas">
@@ -113,21 +95,19 @@ export function MicrophoneStep({ onNext, onBack }: MicrophoneStepProps) {
                   className={cn(
                     "h-28 w-28 rounded-full flex items-center justify-center transition-all",
                     status === "pending" && "bg-canvas-soft text-ink",
-                    status === "checking" && "bg-canvas-soft text-ink",
-                    status === "granted" && "bg-primary/10 text-primary",
-                    status === "denied" && "bg-destructive/10 text-destructive",
+                    (isTesting || status === "heard") && "bg-primary/10 text-primary",
+                    (status === "silent" || status === "failed") &&
+                      "bg-destructive/10 text-destructive",
                   )}
                   style={{
-                    boxShadow: isTestingMic
+                    boxShadow: isTesting
                       ? `0 0 0 ${micLevel / 3}px rgba(255, 79, 0, 0.25)`
                       : "none",
                   }}
                 >
-                  {status === "checking" ? (
-                    <Loader2 className="h-12 w-12 animate-spin" />
-                  ) : status === "granted" ? (
+                  {status === "heard" ? (
                     <Check className="h-12 w-12" />
-                  ) : status === "denied" ? (
+                  ) : status === "silent" || status === "failed" ? (
                     <MicOff className="h-12 w-12" />
                   ) : (
                     <Mic className="h-12 w-12" />
@@ -135,30 +115,36 @@ export function MicrophoneStep({ onNext, onBack }: MicrophoneStepProps) {
                 </div>
               </div>
 
-              {isTestingMic && (
+              {isTesting && (
                 <p className="text-xs text-body-muted mt-5 animate-pulse">
-                  Speak to test your microphone...
+                  Say something...
                 </p>
               )}
 
-              {status === "granted" && !isTestingMic && testCompleted && (
+              {status === "heard" && (
                 <p className="text-xs font-semibold text-primary mt-5 flex items-center gap-1.5">
                   <Check className="h-4 w-4" />
-                  Microphone ready
+                  We can hear you
                 </p>
               )}
             </div>
 
-            {/* Info / Error messages */}
-            {status === "denied" && (
-              <div
-                className="p-4 rounded-md border flex items-start gap-3 border-[#cf202f]/30 bg-[#cf202f]/5"
-              >
+            <div className="space-y-1.5 mb-4">
+              <p className="text-xs font-semibold text-ink">Microphone</p>
+              <MicrophonePicker className="w-full" />
+            </div>
+
+            {(status === "silent" || status === "failed") && (
+              <div className="p-4 rounded-md border flex items-start gap-3 border-[#cf202f]/30 bg-[#cf202f]/5" role="alert">
                 <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
                 <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-semibold text-ink">Permission denied</p>
+                  <p className="text-xs font-semibold text-ink">
+                    {status === "silent" ? "We heard nothing" : "The microphone did not start"}
+                  </p>
                   <p className="text-xs text-body-muted">
-                    The browser test failed, but don't worry — Whisprtypr uses native audio capture which may still work.
+                    {status === "silent"
+                      ? "Pick another microphone above, check that it is not muted, and allow microphone access for desktop apps in your system's privacy settings."
+                      : problem}
                   </p>
                 </div>
               </div>
@@ -167,54 +153,25 @@ export function MicrophoneStep({ onNext, onBack }: MicrophoneStepProps) {
             {status === "pending" && (
               <div className="p-4 rounded-md border border-hairline bg-canvas-soft flex items-start gap-3">
                 <Info className="h-5 w-5 text-body-muted shrink-0 mt-0.5" />
-                <div className="space-y-1 min-w-0">
-                  <p className="text-xs font-semibold text-ink">Native audio capture</p>
-                  <p className="text-xs text-body-muted">
-                    Whisprtypr uses native audio capture. Test your mic here, or skip if the browser blocks it.
-                  </p>
-                </div>
+                <p className="text-xs text-body-muted">
+                  The test listens for three seconds. Nothing is saved or sent anywhere.
+                </p>
               </div>
             )}
 
             {/* Action buttons */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              {status === "pending" || status === "checking" ? (
-                <>
-                  <button
-                    onClick={requestPermission}
-                    disabled={status === "checking"}
-                    className="paper-button-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {status === "checking" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : null}
-                    {status === "checking" ? "Requesting..." : "Test microphone"}
-                  </button>
-                  <button
-                    onClick={skipTest}
-                    className="paper-button-outline cursor-pointer"
-                  >
-                    Skip
-                  </button>
-                </>
-              ) : null}
-
-              {status === "denied" ? (
-                <>
-                  <button
-                    onClick={requestPermission}
-                    className="paper-button-primary cursor-pointer"
-                  >
-                    Try again
-                  </button>
-                  <button
-                    onClick={skipTest}
-                    className="paper-button-outline cursor-pointer"
-                  >
-                    Skip test
-                  </button>
-                </>
-              ) : null}
+              <button
+                onClick={runTest}
+                disabled={isTesting}
+                className={cn(
+                  status === "heard" ? "paper-button-outline" : "paper-button-primary",
+                  "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+                )}
+              >
+                {isTesting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {isTesting ? "Listening..." : status === "pending" ? "Test microphone" : "Test again"}
+              </button>
             </div>
           </section>
         </div>
@@ -229,16 +186,16 @@ export function MicrophoneStep({ onNext, onBack }: MicrophoneStepProps) {
           >
             Back
           </button>
-          {status === "granted" && testCompleted ? (
-            <button
-              onClick={onNext}
-              className="paper-button-primary cursor-pointer"
-            >
-              Continue
-            </button>
-          ) : (
-            <p className="text-[11px] text-body-muted">Test or skip to continue.</p>
-          )}
+          <button
+            onClick={onNext}
+            disabled={isTesting}
+            className={cn(
+              status === "heard" ? "paper-button-primary" : "paper-button-outline",
+              "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+            )}
+          >
+            {status === "heard" ? "Continue" : "Continue without test"}
+          </button>
         </div>
       </div>
     </div>

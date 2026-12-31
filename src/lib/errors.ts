@@ -129,6 +129,46 @@ const ERROR_MAP: Record<string, UserError> = {
 };
 
 /**
+ * The text of anything that can be thrown. Tauri commands reject with a plain string, not with an
+ * Error, so `error instanceof Error ? error.message : fallback` would hide every backend message.
+ */
+export function errorText(error: unknown, fallback = "Something went wrong"): string {
+  let text: unknown = error;
+  if (error && typeof error === "object") {
+    const { message, payload } = error as { message?: unknown; payload?: unknown };
+    text = message || payload;
+  }
+  if (typeof text !== "string") return fallback;
+  return text.replace(BACKEND_PREFIX, "").trim() || fallback;
+}
+
+/** The kind of error the backend puts in front; useful in logs, noise in the interface. */
+const BACKEND_PREFIX =
+  /^(recording|transcription|post-processing|text injection|hotkey|grammar|license|download|database|io) error: /i;
+
+/** One short sentence about why a dictation failed, for the overlay and the toast. */
+export function dictationError(error: unknown): string {
+  const text = errorText(error);
+  if (/\(401|\(403|invalid api key|unauthorized/i.test(text)) {
+    return "The cloud provider did not accept your API key. Check it under Models.";
+  }
+  if (/\(429/.test(text)) {
+    return "The cloud provider says you have reached your limit. Try again later.";
+  }
+  if (/no input device|no audio recorded|device not found|microphone did not respond/i.test(text)) {
+    return "No sound from the microphone. Check that it is connected and allowed.";
+  }
+  if (/is not downloaded|no model loaded|model file not found/i.test(text)) {
+    return "The speech model is not installed. Download it under Models.";
+  }
+  if (/request failed|failed to reach|error sending request|timed out/i.test(text)) {
+    return "No answer from the server. Check your internet connection.";
+  }
+  // Drop raw server replies; the first sentence says what happened.
+  return text.split(/[:{]\s*[{"]/)[0].slice(0, 160).trim() || "Something went wrong";
+}
+
+/**
  * Parse an error and return a user-friendly message
  */
 export function parseError(error: unknown): UserError {

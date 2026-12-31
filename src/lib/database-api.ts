@@ -43,6 +43,9 @@ export interface DbAppSettings {
     ai_formatting_model: string;
     grammar_check_enabled: boolean;
     grammar_check_dialect: string;
+    code_dictation_enabled: boolean;
+    live_typing_enabled: boolean;
+    input_device_name: string | null;
 }
 
 export interface DbAppState {
@@ -233,6 +236,9 @@ export function dbSettingsToFrontend(db: DbAppSettings): AppSettings {
 
     grammarCheckEnabled: db.grammar_check_enabled ?? true,
     grammarCheckDialect: (db.grammar_check_dialect as GrammarDialect) ?? "american",
+    codeDictationEnabled: db.code_dictation_enabled ?? false,
+    liveTypingEnabled: db.live_typing_enabled ?? false,
+    inputDeviceName: db.input_device_name ?? null,
   };
 }
 
@@ -271,6 +277,9 @@ export function frontendSettingsToDb(settings: AppSettings): DbAppSettings {
 
     grammar_check_enabled: settings.grammarCheckEnabled,
     grammar_check_dialect: settings.grammarCheckDialect,
+    code_dictation_enabled: settings.codeDictationEnabled,
+    live_typing_enabled: settings.liveTypingEnabled,
+    input_device_name: settings.inputDeviceName,
   };
 }
 
@@ -298,7 +307,7 @@ export function dbModelToFrontend(db: DbWhisperModel): WhisperModel {
     description: db.description,
     languages,
     downloaded: db.downloaded,
-    recommended: ["base", "parakeet-v3"].includes(db.id),
+    recommended: ["parakeet-v3", "tinyasr"].includes(db.id),
   };
 
   if (capabilities) {

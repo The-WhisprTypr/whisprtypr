@@ -1,0 +1,77 @@
+name: Speech Model Test
+
+# Downloads every local model the way the app does and scores it on real speech. Gigabytes of
+# traffic, so it is started by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Quicker to build than the settings for a release, and as fast to run.
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+  CARGO_PROFILE_RELEASE_OPT_LEVEL: 3
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev pkg-config libasound2-dev libgtk-3-dev libayatana-appindicator3-dev libclang-dev clang cmake libxdo-dev
+          echo "LIBCLANG_PATH=$(find /usr/lib -name 'libclang.so*' -printf '%h\n' | head -1)" >> "$GITHUB_ENV"
+          echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
+      - name: Build the test
+        working-directory: src-tauri
+        run: |
+          cargo test --release --test live_models --no-run --message-format=json > build.json
+          cp "$(jq -r 'select(.executable != null and .target.name == "live_models") | .executable' build.json)" ../model-test
+      - name: Speech samples
+        run: python3 scripts/speech-clips.py clips 12 en_us bn_in fr_fr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-test
+          path: |
+            model-test
+            clips
+          retention-days: 1
+
+  model:
+    needs: build
+    name: ${{ matrix.model }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - tinyasr
+          - parakeet-v3
+          - parakeet-v2
+          - cohere-transcribe
+          - qwen3-asr-0.6b
+          - qwen3-asr-1.7b
+          - large-v3-turbo
+          - large-v3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: model-test
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libxdo3 libasound2t64 libayatana-appindicator3-1
+      - name: Test
+        env:
+          LIVE_MODELS: ${{ matrix.model }}
+          MODEL_CLIPS: clips
+          # Whisper cannot write Bangla and takes forever trying.
+          MODEL_LANGUAGES: ${{ startsWith(matrix.model, 'large') && 'en,fr' || 'en,bn,fr' }}
+        run: |
+          chmod +x model-test
+          ./model-test every_model --ignored --nocapture 2> "$RUNNER_TEMP/details.log" \
+            || { grep -vE "whisper_|^$" "$RUNNER_TEMP/details.log" | tail -40; exit 1; }

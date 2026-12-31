@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import {
     AlertCircle,
     Check,
@@ -88,7 +89,7 @@ export function HistoryView(_props: { onClose: () => void }) {
   const { success: toastSuccess, error: toastError } = useToast();
 
   const getErrorMessage = (error: unknown) =>
-    error instanceof Error ? error.message : String(error || "Something went wrong");
+    errorText(error);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(totalCount / pageSize)),
@@ -304,7 +305,7 @@ export function HistoryView(_props: { onClose: () => void }) {
             >
               {totalCount > 0 ? (
                 <>
-                  <span className="text-primary">{totalCount}</span> transcriptions saved.
+                  <span className="text-primary">{totalCount}</span> {totalCount === 1 ? "transcription" : "transcriptions"} saved.
                 </>
               ) : (
                 "Your transcription archive."

@@ -1,402 +1,405 @@
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
-  registerHotkey,
-  unregisterHotkeys,
+  addTranscription,
+  cancelRecording,
+  executeShortcut,
+  extractVoiceCommands,
+  finishLiveDictation,
+  formatTextWithAi,
+  hideRecordingOverlay,
+  injectText,
+  loadModel,
   onHotkeyPressed,
   onHotkeyReleased,
-  startRecording,
-  stopRecording,
-  loadModel,
-  transcribeAudio,
-  injectText,
-  addTranscription,
-  showRecordingOverlay,
-  hideRecordingOverlay,
-  recordAndTranslate,
+  onLiveDictationFailed,
+  onTrayStartRecording,
+  onTrayStopRecording,
   postProcessText,
-  formatTextWithAi,
-  extractVoiceCommands,
-  processVoiceCommands,
-  stripVoiceCommandTokens,
+  recordAndTranscribe,
+  recordAndTranslate,
+  registerHotkey,
+  showRecordingOverlay,
+  splitDictation,
+  startLiveDictation,
+  startRecording,
+  unregisterHotkeys,
+  type DictationPart,
+  type DictationResult,
   type HotkeyRegistration,
-  type HotkeyEventPayload,
 } from "@/lib/voice-api";
+import { dictationError } from "@/lib/errors";
 import { playFeedbackSound } from "@/lib/preferences-api";
-import type { UnlistenFn } from "@tauri-apps/api/event";
 import { useAppStore } from "@/store";
+import { toast } from "sonner";
+
+type Mode = "dictation" | "translate";
+
+/** One press of the hotkey, from the microphone opening until it closes. */
+interface Session {
+  mode: Mode;
+  /** The backend types the words while they are spoken. */
+  live: boolean;
+  startedAt: number;
+  /** Resolves to true once the microphone is recording, false when it could not start. */
+  started: Promise<boolean>;
+  limitTimer: ReturnType<typeof setTimeout>;
+}
+
+/** The backend stops recording after five minutes; finish just before that. */
+const MAX_RECORDING_MS = 5 * 60 * 1000 - 500;
+const ERROR_NOTICE_MS = 5000;
+/** Shorter presses are accidental, so say nothing when they hold no speech. */
+const MIN_SPEECH_MS = 800;
+
+/** Owns recording, transcription and typing. Lives outside React so it never sees stale state. */
+class Dictation {
+  private session: Session | null = null;
+  /** Recordings that are still being transcribed or typed. */
+  private pending = 0;
+  /** Results are typed one after another, in the order they were spoken. */
+  private queue: Promise<void> = Promise.resolve();
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  get activeMode(): Mode | null {
+    return this.session?.mode ?? null;
+  }
+
+  start(mode: Mode) {
+    if (this.session) return;
+    const { settings, setErrorMessage } = useAppStore.getState();
+
+    setErrorMessage(null);
+    const live =
+      mode === "dictation" &&
+      settings.liveTypingEnabled &&
+      !settings.clipboardMode &&
+      !settings.selectedModelId.startsWith("cloud:");
+    const session: Session = {
+      mode,
+      live,
+      startedAt: Date.now(),
+      started: this.open(live).then(
+        () => true,
+        (error) => {
+          console.error("Failed to start recording:", error);
+          if (this.session === session) this.close();
+          this.fail(error);
+          return false;
+        },
+      ),
+      limitTimer: setTimeout(() => {
+        toast.info("Recording stopped after 5 minutes", {
+          description: "What you said so far is being transcribed. Press the hotkey to go on.",
+          duration: 10000,
+        });
+        this.finish();
+      }, MAX_RECORDING_MS),
+    };
+    this.session = session;
+    this.refresh();
+    if (settings.playAudioFeedback) playFeedbackSound("start");
+    void this.prepareModel(session);
+  }
+
+  private async open(live: boolean) {
+    await startRecording();
+    if (!live) return;
+    try {
+      await startLiveDictation();
+    } catch (error) {
+      await cancelRecording().catch(console.error);
+      throw error;
+    }
+  }
+
+  /** Load the model while the user speaks, and stop them early if it cannot be used. */
+  private async prepareModel(session: Session) {
+    const { settings, selectedModel } = useAppStore.getState();
+    if (!selectedModel?.id) return;
+    try {
+      await loadModel(
+        selectedModel.id,
+        session.mode === "translate" ? settings.translationSourceLanguage : settings.language,
+      );
+    } catch (error) {
+      // Once recording has ended, transcribing reports the same problem.
+      if (!(await session.started) || this.session !== session) return;
+      console.error("Failed to load the model:", error);
+      this.close();
+      await cancelRecording().catch(console.error);
+      this.fail(error);
+    }
+  }
+
+  private close() {
+    if (this.session) clearTimeout(this.session.limitTimer);
+    this.session = null;
+  }
+
+  /** Stop the microphone and type the result. A new recording can start straight away. */
+  finish() {
+    const session = this.session;
+    if (!session) return;
+    const heldMs = Date.now() - session.startedAt;
+    this.close();
+    this.pending += 1;
+    this.refresh();
+
+    const result = this.stopAndTranscribe(session);
+    // Handled below; this only keeps a rejection from being reported as unhandled meanwhile.
+    result.catch(() => {});
+    this.queue = this.queue.then(async () => {
+      try {
+        const spoken = await result;
+        if (spoken) await this.deliver(spoken, session, heldMs);
+      } catch (error) {
+        console.error("Dictation failed:", error);
+        this.fail(error);
+      } finally {
+        this.pending -= 1;
+        this.refresh();
+      }
+    });
+  }
+
+  private async stopAndTranscribe(session: Session): Promise<DictationResult | null> {
+    // A quick tap can end before the microphone has opened. Wait for it, or it would stay on.
+    if (!(await session.started)) return null;
+
+    const { settings } = useAppStore.getState();
+    if (settings.playAudioFeedback) playFeedbackSound("stop");
+
+    if (session.live) return await finishLiveDictation();
+    return session.mode === "translate"
+      ? await recordAndTranslate(
+          settings.translationSourceLanguage,
+          settings.translationTargetLanguage,
+          settings.translationApiKey,
+        )
+      : await recordAndTranscribe();
+  }
+
+  private async deliver(spoken: DictationResult, { mode, live }: Session, heldMs: number) {
+    const { settings, selectedModel, setLastTranscription } = useAppStore.getState();
+    if (!spoken.text.trim()) {
+      if (spoken.error) throw new Error(spoken.error);
+      if (heldMs < MIN_SPEECH_MS) return;
+      if (spoken.duration_ms === 0) throw new Error("No audio recorded");
+      this.notify("No speech heard");
+      return;
+    }
+
+    const parts: DictationPart[] = live
+      ? [{ type: "text", text: spoken.text }]
+      : mode === "translate"
+        ? await this.processTranslation(spoken.text)
+        : await this.processDictation(spoken.text);
+    const text = parts
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join(" ");
+
+    // Save first: if typing fails, the words are still in History.
+    if (text) {
+      setLastTranscription(text);
+      const source =
+        mode === "translate"
+          ? `translation:${settings.translationSourceLanguage}->${settings.translationTargetLanguage}`
+          : selectedModel?.id;
+      const language =
+        mode === "translate" ? settings.translationTargetLanguage : settings.language;
+      if (source) {
+        await addTranscription(text, source, language, spoken.duration_ms).catch((error) =>
+          console.error("Failed to save to history:", error),
+        );
+      }
+    }
+
+    if (spoken.error) {
+      throw new Error(`${dictationError(spoken.error)} Your text is in History.`);
+    }
+    if (live) return;
+
+    try {
+      for (const part of parts) {
+        if (part.type === "text") {
+          await injectText(part.text);
+        } else {
+          await executeShortcut(part.shortcut);
+        }
+      }
+    } catch (error) {
+      throw new Error(`${dictationError(error)}${text ? " Your text is in History." : ""}`);
+    }
+  }
+
+  private async processDictation(text: string): Promise<DictationPart[]> {
+    const { settings } = useAppStore.getState();
+    let processed = text;
+    try {
+      if (settings.postProcessingEnabled) {
+        processed = await postProcessText(text);
+      } else if (settings.voiceCommandsEnabled) {
+        processed = await extractVoiceCommands(text);
+      }
+    } catch (error) {
+      // The plain transcript is better than nothing.
+      console.error("Text processing failed:", error);
+    }
+
+    const parts = splitDictation(processed);
+    if (settings.aiFormattingEnabled) {
+      for (const part of parts) {
+        if (part.type !== "text") continue;
+        try {
+          part.text = await formatTextWithAi(part.text, settings.aiFormattingStyle);
+        } catch (error) {
+          console.error("AI formatting failed:", error);
+          toast.warning("AI formatting did not work", {
+            description: `${dictationError(error)} Your words were typed as spoken.`,
+            duration: 8000,
+          });
+          break;
+        }
+      }
+    }
+    return parts;
+  }
+
+  private async processTranslation(text: string): Promise<DictationPart[]> {
+    const { settings } = useAppStore.getState();
+    if (settings.postProcessingEnabled) {
+      try {
+        text = await postProcessText(text, settings.translationTargetLanguage);
+      } catch (error) {
+        console.error("Text processing failed:", error);
+      }
+    }
+    return text.trim() ? [{ type: "text", text: text.trim() }] : [];
+  }
+
+  /** Tell the user what went wrong, in the app and on top of whatever they are working in. */
+  private fail(error: unknown) {
+    const message = dictationError(error);
+    useAppStore.getState().setErrorMessage(message);
+    toast.error("Dictation failed", { description: message, duration: 8000 });
+    this.notify(message, true);
+  }
+
+  private notify(message: string, isError = false) {
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(
+      () => {
+        this.noticeTimer = undefined;
+        this.refresh();
+      },
+      isError ? ERROR_NOTICE_MS : 2000,
+    );
+    this.refresh();
+    if (!this.session) {
+      // Errors show even when the recording overlay is switched off: otherwise nothing at all
+      // would tell someone working in another window that their words were lost.
+      const { settings } = useAppStore.getState();
+      if (isError || settings.showRecordingOverlay) {
+        showRecordingOverlay(settings.recordingOverlayPosition, "error", message).catch(
+          console.warn,
+        );
+      }
+    }
+  }
+
+  /** Bring the status and the overlay in line with what is going on. */
+  private refresh() {
+    const { settings, setRecordingStatus } = useAppStore.getState();
+    const state = this.session ? "recording" : this.pending > 0 ? "processing" : null;
+    setRecordingStatus(state ?? (this.noticeTimer ? "error" : "idle"));
+
+    if (state === "recording") {
+      clearTimeout(this.noticeTimer);
+      this.noticeTimer = undefined;
+    }
+    // A notice stays up until its timer ends or a new recording starts.
+    if (this.noticeTimer) return;
+
+    if (state && settings.showRecordingOverlay) {
+      showRecordingOverlay(settings.recordingOverlayPosition, state).catch(console.warn);
+    } else {
+      hideRecordingOverlay().catch(console.warn);
+    }
+  }
+}
+
+const dictation = new Dictation();
 
 export function useHotkey() {
-  const {
-    setupComplete,
-    settings,
-    selectedModel,
-    setRecordingStatus,
-    setLastTranscription,
-    setErrorMessage,
-  } = useAppStore();
-  const isRecordingRef = useRef(false);
-  const isTranslationActiveRef = useRef(false);
-  const unlistenPressedRef = useRef<UnlistenFn | null>(null);
-  const unlistenReleasedRef = useRef<UnlistenFn | null>(null);
+  const setupComplete = useAppStore((s) => s.setupComplete);
+  const settings = useAppStore((s) => s.settings);
+  const selectedModel = useAppStore((s) => s.selectedModel);
+  const hotkeysPaused = useAppStore((s) => s.hotkeysPaused);
+  const setModelReady = useAppStore((s) => s.setModelReady);
+  const lastHotkeyError = useRef("");
 
-  const currentHotkey =
-    settings.hotkeyMode === "push-to-talk"
-      ? settings.pushToTalkKey
-      : settings.toggleKey;
+  const dictationHotkey =
+    settings.hotkeyMode === "push-to-talk" ? settings.pushToTalkKey : settings.toggleKey;
+  const translationHotkey = settings.translationEnabled ? settings.translationHotkey : "";
 
-  // Refs so the listeners always see current values without re-binding
-  const settingsRef = useRef(settings);
-  const selectedModelRef = useRef(selectedModel);
+  // Register the hotkeys. Both calls run on the backend's main thread in the order they are
+  // sent, so the clean-up of one run can never undo the registration of the next.
   useEffect(() => {
-    settingsRef.current = settings;
-    selectedModelRef.current = selectedModel;
-  }, [settings, selectedModel]);
-
-  const isEnabled = setupComplete;
-
-  // Show / hide the OS-level recording overlay. We fire-and-forget because
-  // show/hide are best-effort UI hints — failing to show the overlay must
-  // not block the actual recording from starting.
-  const showOverlay = useCallback(() => {
-    if (settingsRef.current.showRecordingOverlay) {
-      showRecordingOverlay(settingsRef.current.recordingOverlayPosition).catch((err) => {
-        console.warn("Failed to show recording overlay:", err);
-      });
-    }
-  }, []);
-
-  const hideOverlay = useCallback(() => {
-    hideRecordingOverlay().catch((err) => {
-      console.warn("Failed to hide recording overlay:", err);
-    });
-  }, []);
-
-  // Handle recording start
-  const handleRecordingStart = useCallback(async (sourceLanguage?: string) => {
-    if (isRecordingRef.current) return;
-
-    // Set recording state immediately to prevent race conditions with
-    // rapid press/release events in push-to-talk mode. The release event
-    // handler checks this flag, so it must be set before any async work.
-    isRecordingRef.current = true;
-    setRecordingStatus("recording");
-    showOverlay();
-
-    // Play start feedback sound if enabled
-    if (settingsRef.current.playAudioFeedback) {
-      playFeedbackSound("start");
-    }
-
-    try {
-      const model = selectedModelRef.current;
-      const lang = sourceLanguage || settingsRef.current.language;
-
-      const recordingPromise = startRecording();
-
-      if (model?.id) {
-        await loadModel(model.id, lang);
-      }
-
-      await recordingPromise;
-    } catch (error) {
-      console.error("Failed to start recording:", error);
-      isRecordingRef.current = false;
-      setRecordingStatus("error");
-      setErrorMessage(
-        error instanceof Error ? error.message : "Failed to start recording",
-      );
-      hideOverlay();
-      setTimeout(() => setRecordingStatus("idle"), 2000);
-      if (settingsRef.current.playAudioFeedback) {
-        playFeedbackSound("stop");
-      }
-    }
-  }, [setRecordingStatus, setErrorMessage, showOverlay, hideOverlay]);
-
-  /**
-   * Apply post-processing and voice commands to transcribed text based
-   * on the user's settings.
-   *
-   * The backend `post_process_text` command handles BOTH voice commands
-   * (producing control markers like [[UNDO]]) AND smart text formatting
-   * (camelCase, file paths, etc.) in a single pass. When voice commands
-   * are enabled but smart text processing is disabled, we use the
-   * dedicated `extract_voice_commands` command which skips formatting.
-   *
-   * AI formatting is applied AFTER post-processing (and AFTER voice commands
-   * are stripped) so that the LLM receives the cleaned-up transcription
-   * rather than raw voice-command markers.
-   */
-  const processTranscription = useCallback(
-    async (
-      text: string,
-      appSettings: {
-        postProcessingEnabled: boolean;
-        voiceCommandsEnabled: boolean;
-        aiFormattingEnabled: boolean;
-      }
-    ): Promise<string> => {
-      let result = text;
-
-      if (appSettings.voiceCommandsEnabled && appSettings.postProcessingEnabled) {
-        result = await postProcessText(result);
-        result = await processVoiceCommands(result);
-      } else if (appSettings.voiceCommandsEnabled) {
-        result = await extractVoiceCommands(result);
-        result = await processVoiceCommands(result);
-      } else if (appSettings.postProcessingEnabled) {
-        result = await postProcessText(result);
-      } else {
-        result = stripVoiceCommandTokens(result);
-      }
-
-      if (appSettings.aiFormattingEnabled && result.trim()) {
-        result = await formatTextWithAi(result);
-      }
-
-      return result;
-    },
-    [],
-  );
-
-  // Handle recording stop (regular dictation)
-  const handleRecordingStop = useCallback(async () => {
-    if (!isRecordingRef.current) return;
-
-    try {
-      setRecordingStatus("processing");
-      hideOverlay();
-
-      const audioData = await stopRecording();
-
-      const text = await transcribeAudio(audioData);
-
-      if (text) {
-        const processed = await processTranscription(text, {
-          postProcessingEnabled: settingsRef.current.postProcessingEnabled,
-          voiceCommandsEnabled: settingsRef.current.voiceCommandsEnabled,
-          aiFormattingEnabled: settingsRef.current.aiFormattingEnabled,
-        });
-
-        if (processed) {
-          await injectText(processed);
-        }
-
-        const model = selectedModelRef.current;
-        const lang = settingsRef.current.language;
-        if (model?.id) {
-          // Convert audio samples to duration in milliseconds (samples at 16kHz)
-          const durationMs = Math.round((audioData.length / 16000) * 1000);
-          await addTranscription(processed || text, model.id, lang, durationMs);
-        }
-
-        setLastTranscription(processed || text);
-      }
-
-      // Play stop feedback sound if enabled
-      if (settingsRef.current.playAudioFeedback) {
-        playFeedbackSound("stop");
-      }
-
-      isRecordingRef.current = false;
-      setRecordingStatus("idle");
-    } catch (error) {
-      console.error("Failed to stop recording:", error);
-      isRecordingRef.current = false;
-      hideOverlay();
-      // Play stop feedback sound even on error if enabled
-      if (settingsRef.current.playAudioFeedback) {
-        playFeedbackSound("stop");
-      }
-      setErrorMessage(
-        error instanceof Error ? error.message : "Failed to transcribe",
-      );
-      setRecordingStatus("error");
-      setTimeout(() => setRecordingStatus("idle"), 2000);
-    }
-  }, [
-    setRecordingStatus,
-    setLastTranscription,
-    setErrorMessage,
-    hideOverlay,
-  ]);
-
-  // Handle recording stop with translation
-  const handleRecordingStopWithTranslation = useCallback(async (sourceLanguage: string, targetLanguage: string) => {
-    if (!isRecordingRef.current) return;
-
-    try {
-      setRecordingStatus("processing");
-      hideOverlay();
-
-      const text = await recordAndTranslate(sourceLanguage, targetLanguage, settingsRef.current.postProcessingEnabled, settingsRef.current.translationApiKey);
-
-      if (text && text.trim()) {
-        await injectText(text);
-
-        const model = selectedModelRef.current;
-        if (model?.id) {
-          const durationMs = 0;
-          await addTranscription(text, `translation:${sourceLanguage}->${targetLanguage}`, sourceLanguage, durationMs);
-        }
-
-        setLastTranscription(text);
-      }
-
-      // Play stop feedback sound if enabled
-      if (settingsRef.current.playAudioFeedback) {
-        playFeedbackSound("stop");
-      }
-
-      isRecordingRef.current = false;
-      setRecordingStatus("idle");
-    } catch (error) {
-      console.error("Failed to stop recording with translation:", error);
-      isRecordingRef.current = false;
-      hideOverlay();
-      // Play stop feedback sound even on error if enabled
-      if (settingsRef.current.playAudioFeedback) {
-        playFeedbackSound("stop");
-      }
-      setErrorMessage(
-        error instanceof Error ? error.message : "Failed to translate",
-      );
-      setRecordingStatus("error");
-      setTimeout(() => setRecordingStatus("idle"), 2000);
-    }
-  }, [setRecordingStatus, setLastTranscription, setErrorMessage, hideOverlay]);
-
-  // Register hotkey + set up listeners. Re-runs only when the bound hotkey
-  // string or the enabled state actually changes.
-  useEffect(() => {
-    if (!isEnabled) {
-      return;
-    }
+    if (!setupComplete || hotkeysPaused) return;
 
     const registrations: HotkeyRegistration[] = [];
+    if (dictationHotkey) registrations.push({ hotkey: dictationHotkey, label: "dictation" });
+    if (translationHotkey) registrations.push({ hotkey: translationHotkey, label: "translate" });
 
-    if (currentHotkey) {
-      registrations.push({ hotkey: currentHotkey, label: "dictation" });
-    }
-
-    if (settings.translationEnabled && settings.translationHotkey) {
-      registrations.push({ hotkey: settings.translationHotkey, label: "translate" });
-    }
-
-    if (registrations.length === 0) {
-      return;
-    }
-
-    let cancelled = false;
-
-    // Register the hotkey. Await it so the cleanup that unregisters runs
-    // only after a real registration is in place.
-    (async () => {
-      try {
-        await registerHotkey(registrations);
-        if (cancelled) {
-          await unregisterHotkeys().catch(console.error);
-        }
-      } catch (err) {
-        console.error("Failed to register hotkey:", err);
-      }
-    })();
-
-    const trigger = (eventType: "pressed" | "released", label: string) => {
-      if (label === "translate") {
-        if (settingsRef.current.translationEnabled && settingsRef.current.translationHotkey) {
-          if (settingsRef.current.hotkeyMode === "push-to-talk") {
-            // Push-to-talk: press starts, release stops
-            if (eventType === "pressed") {
-              if (!isTranslationActiveRef.current) {
-                isTranslationActiveRef.current = true;
-                handleRecordingStart(settingsRef.current.translationSourceLanguage);
-              }
-            } else if (isTranslationActiveRef.current) {
-              isTranslationActiveRef.current = false;
-              handleRecordingStopWithTranslation(
-                settingsRef.current.translationSourceLanguage,
-                settingsRef.current.translationTargetLanguage,
-              );
-            }
-          } else if (eventType === "pressed") {
-            // Toggle mode: only respond to pressed
-            if (isRecordingRef.current) {
-              handleRecordingStop();
-            } else {
-              handleRecordingStart(settingsRef.current.translationSourceLanguage);
-            }
-          }
-        }
-      } else if (settingsRef.current.hotkeyMode === "push-to-talk") {
-        // Push-to-talk: press starts, release stops
-        if (eventType === "pressed") {
-          handleRecordingStart();
-        } else {
-          handleRecordingStop();
-        }
-      } else if (eventType === "pressed") {
-        // Toggle mode: only respond to pressed
-        if (isRecordingRef.current) {
-          handleRecordingStop();
-        } else {
-          handleRecordingStart();
-        }
-      }
-    };
-
-    const onPressed = (payload: HotkeyEventPayload) => {
-      trigger("pressed", payload.label);
-    };
-
-    const onReleased = (payload: HotkeyEventPayload) => {
-      trigger("released", payload.label);
-    };
-
-    onHotkeyPressed(onPressed)
-      .then((fn) => {
-        if (cancelled) {
-          fn();
-        } else {
-          unlistenPressedRef.current = fn;
-        }
+    registerHotkey(registrations)
+      .then(() => {
+        lastHotkeyError.current = "";
       })
-      .catch((err) => {
-        console.error("Failed to set up onHotkeyPressed:", err);
-      });
-
-    onHotkeyReleased(onReleased)
-      .then((fn) => {
-        if (cancelled) {
-          fn();
-        } else {
-          unlistenReleasedRef.current = fn;
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to set up onHotkeyReleased:", err);
+      .catch((error) => {
+        const message = dictationError(error);
+        console.error("Failed to register hotkey:", error);
+        if (message === lastHotkeyError.current) return;
+        lastHotkeyError.current = message;
+        toast.error("Hotkey not available", { description: message, duration: 12000 });
       });
 
     return () => {
-      cancelled = true;
-      unlistenPressedRef.current?.();
-      unlistenPressedRef.current = null;
-      unlistenReleasedRef.current?.();
-      unlistenReleasedRef.current = null;
       unregisterHotkeys().catch(console.error);
     };
-  }, [
-    isEnabled,
-    currentHotkey,
-    settings.translationEnabled,
-    settings.translationHotkey,
-    settings.translationSourceLanguage,
-    settings.translationTargetLanguage,
-    settings.hotkeyMode,
-    handleRecordingStart,
-    handleRecordingStop,
-    handleRecordingStopWithTranslation,
-  ]);
+  }, [setupComplete, hotkeysPaused, dictationHotkey, translationHotkey]);
+
+  // React to hotkeys and to the tray menu.
+  useEffect(() => {
+    if (!setupComplete) return;
+
+    const pressed = (mode: Mode) => {
+      const toggle = useAppStore.getState().settings.hotkeyMode === "toggle";
+      if (toggle && dictation.activeMode) {
+        // Either hotkey ends what is running, in the mode it was started in.
+        dictation.finish();
+      } else {
+        dictation.start(mode);
+      }
+    };
+    const released = (mode: Mode) => {
+      const pushToTalk = useAppStore.getState().settings.hotkeyMode === "push-to-talk";
+      if (pushToTalk && dictation.activeMode === mode) dictation.finish();
+    };
+    const modeOf = (label: string): Mode => (label === "translate" ? "translate" : "dictation");
+
+    const subscriptions = [
+      onHotkeyPressed(({ label }) => pressed(modeOf(label))),
+      onHotkeyReleased(({ label }) => released(modeOf(label))),
+      onTrayStartRecording(() => dictation.start("dictation")),
+      onTrayStopRecording(() => dictation.finish()),
+      onLiveDictationFailed(() => dictation.finish()),
+    ];
+    subscriptions.forEach((s) => s.catch((e) => console.error("Failed to listen:", e)));
+
+    return () => {
+      subscriptions.forEach((s) => s.then((unlisten) => unlisten()).catch(() => {}));
+    };
+  }, [setupComplete]);
 
   // Preload the selected model in the background as soon as setup is
   // complete. This makes the first hotkey press feel instant — the heavy
@@ -404,9 +407,8 @@ export function useHotkey() {
   const selectedModelId = selectedModel?.id;
   const selectedModelDownloaded = selectedModel?.downloaded === true;
   const currentLanguage = settings.language;
-  const setModelReady = useAppStore((s) => s.setModelReady);
   useEffect(() => {
-    if (!isEnabled) return;
+    if (!setupComplete) return;
     if (!selectedModelId) return;
     if (!selectedModelDownloaded) return;
 
@@ -415,9 +417,7 @@ export function useHotkey() {
     let cancelled = false;
     loadModel(selectedModelId, currentLanguage)
       .then(() => {
-        if (cancelled) return;
-        console.log(`Model ${selectedModelId} preloaded and ready`);
-        setModelReady(true);
+        if (!cancelled) setModelReady(true);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -429,7 +429,7 @@ export function useHotkey() {
       cancelled = true;
     };
   }, [
-    isEnabled,
+    setupComplete,
     selectedModelId,
     selectedModelDownloaded,
     currentLanguage,
@@ -442,8 +442,4 @@ export function useHotkey() {
       hideRecordingOverlay().catch(console.error);
     };
   }, []);
-
-  return {
-    isRecording: isRecordingRef.current,
-  };
 }

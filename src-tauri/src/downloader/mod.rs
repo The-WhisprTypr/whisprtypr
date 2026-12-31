@@ -1,5 +1,6 @@
 pub mod directory;
 pub mod single;
+mod tinyasr;
 
 use reqwest::Client;
 use std::path::PathBuf;
@@ -20,6 +21,7 @@ pub struct ModelDownloader {
     pub(crate) models_dir: PathBuf,
     pub(crate) cancel_tokens: Mutex<Vec<(String, Arc<AtomicBool>)>>,
     pub test_url_override: Option<String>,
+    tinyasr_lock: tokio::sync::Mutex<()>,
 }
 
 impl ModelDownloader {
@@ -29,6 +31,7 @@ impl ModelDownloader {
             models_dir,
             cancel_tokens: Mutex::new(Vec::new()),
             test_url_override: None,
+            tinyasr_lock: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -84,9 +87,37 @@ impl ModelDownloader {
     where
         F: Fn(DownloadProgress) + Send + 'static,
     {
+        if model_id == crate::transcription::TINYASR_MODEL_ID {
+            return self
+                .download_tinyasr(
+                    crate::transcription::TINYASR_DEFAULT_LANGUAGE,
+                    progress_callback,
+                )
+                .await;
+        }
+
         let cancel_token = self.create_cancel_token(model_id);
         let result =
             single::download_model_inner(self, model_id, progress_callback, cancel_token).await;
+        self.clear_cancel_token(model_id);
+        result
+    }
+
+    /// Installs the TinyASR files for `language`; returns at once if they are already there.
+    pub async fn download_tinyasr<F>(
+        &self,
+        language: &str,
+        progress_callback: F,
+    ) -> Result<PathBuf, String>
+    where
+        F: Fn(DownloadProgress) + Send + 'static,
+    {
+        // The models screen and a hotkey press can ask for the same pack at the same time.
+        let _guard = self.tinyasr_lock.lock().await;
+        let model_id = crate::transcription::TINYASR_MODEL_ID;
+        let cancel_token = self.create_cancel_token(model_id);
+        let result =
+            tinyasr::download_language_pack(self, language, progress_callback, &cancel_token).await;
         self.clear_cancel_token(model_id);
         result
     }
@@ -108,24 +139,7 @@ impl ModelDownloader {
     }
 
     pub fn get_downloaded_models(&self) -> Vec<String> {
-        let models = [
-            "tiny",
-            "base",
-            "small",
-            "medium",
-            "large",
-            "large-v3",
-            "large-v3-turbo",
-            "tiny.en",
-            "base.en",
-            "small.en",
-            "medium.en",
-            "distil-small.en",
-            "parakeet-v2",
-            "parakeet-v3",
-            "qwen3-asr-0.6b",
-        ];
-        models
+        crate::transcription::LOCAL_MODEL_IDS
             .iter()
             .filter(|&&id| self.is_model_downloaded(id))
             .map(|&s| s.to_string())

@@ -1,4 +1,4 @@
-use whisprtypr_lib::post_process::{PostProcessor, VocabularyEntry};
+use whisprtypr_lib::post_process::{PostProcessor, ProcessOptions, VocabularyEntry};
 
 fn processor() -> PostProcessor {
     PostProcessor::new()
@@ -174,11 +174,82 @@ fn custom_vocabulary_preserves_canonical_written_form() {
 fn custom_vocabulary_runs_in_voice_command_extractor() {
     let pp = with_vocab(&[("wave e", "Whisprtypr")]);
 
-    let result = pp.extract_voice_commands("wave e delete that");
+    let result = pp.extract_voice_commands("wave e scratch that");
     assert!(result.contains("Whisprtypr"), "got: {:?}", result);
     assert!(
         result.contains("[[DELETE_LAST]]"),
         "expected DELETE_LAST marker in {:?}",
         result
     );
+}
+
+/// What `post_process_text` does with the default settings.
+fn dictate(text: &str) -> String {
+    let options = ProcessOptions {
+        key_commands: false,
+        code: false,
+    };
+    processor().process_with(text, options)
+}
+
+fn dictate_with_commands(text: &str) -> String {
+    let options = ProcessOptions {
+        key_commands: true,
+        code: false,
+    };
+    processor().process_with(text, options)
+}
+
+#[test]
+fn ordinary_sentences_are_not_treated_as_code() {
+    for sentence in [
+        "Let me know when the class starts tomorrow.",
+        "The function of the heart is to pump blood.",
+        "Our salary cap is too low and the colon is part of the body.",
+        "She made a dash for the door as the period ended.",
+        "Two plus two equals four.",
+        "If this works, the rest of the team can go home.",
+        "This is it. For example, not everyone agrees.",
+        "We launched a new line of products.",
+        "I use Node.js and git at work.",
+    ] {
+        assert_eq!(dictate(sentence), sentence);
+    }
+}
+
+#[test]
+fn ordinary_dictation_still_gets_the_useful_formatting() {
+    assert_eq!(dictate("first point new line second point"), "First point\nsecond point");
+    assert_eq!(dictate("send it to example dot com"), "Send it to example.com");
+    assert_eq!(dictate("open the readme dot md file"), "Open the readme.md file");
+    assert_eq!(dictate("the api returns json"), "The API returns JSON");
+    assert_eq!(dictate("hello insert comma world"), "Hello , world");
+    // Byte and character positions differ here; this used to look at the wrong character.
+    assert_eq!(dictate("আমি api ব্যবহার করি"), "আমি API ব্যবহার করি");
+}
+
+#[test]
+fn key_commands_need_to_stand_on_their_own() {
+    for sentence in [
+        "I am going home and this is the end.",
+        "Please copy the file and paste it in the tab.",
+        "Prices go up every year.",
+        "Do not cut corners or escape the rules.",
+        "Enter your name in the next word box.",
+    ] {
+        assert_eq!(dictate_with_commands(sentence), sentence);
+    }
+
+    assert_eq!(dictate_with_commands("Undo that."), "[[UNDO]]");
+    assert_eq!(dictate_with_commands("Select all and copy."), "[[SELECT_ALL]][[COPY]]");
+    assert_eq!(dictate_with_commands("Send the report. Press enter."), "Send the report. [[ENTER]]");
+    assert_eq!(dictate_with_commands("Send the report press enter"), "Send the report [[ENTER]]");
+    assert_eq!(dictate_with_commands("Home."), "[[HOME]]");
+}
+
+#[test]
+fn switched_off_key_commands_leave_no_markers() {
+    for text in ["Undo that.", "Press enter", "Home", "Scratch that. Hello."] {
+        assert!(!dictate(text).contains("[["), "{}", dictate(text));
+    }
 }

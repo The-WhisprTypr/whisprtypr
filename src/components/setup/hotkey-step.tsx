@@ -1,7 +1,8 @@
 import { AlertTriangle, Clipboard, Keyboard, Type } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store";
-import { useEffect, useState } from "react";
+import { hotkeyProblem, useHotkeyCapture } from "@/lib/hotkey-capture";
+import { useState } from "react";
 
 interface HotkeyStepProps {
   onNext: () => void;
@@ -75,53 +76,16 @@ export function HotkeyStep({ onNext, onBack }: HotkeyStepProps) {
     setConflict(null);
   };
 
-  // Document-level keydown listener while recording, so the user doesn't
-  // need to keep the button focused.
-  useEffect(() => {
-    if (!isRecordingHotkey) return;
-
-    const handler = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      const key = e.key;
-      const modifiers: string[] = [];
-      if (e.ctrlKey) modifiers.push("Ctrl");
-      if (e.altKey) modifiers.push("Alt");
-      if (e.shiftKey) modifiers.push("Shift");
-      if (e.metaKey) modifiers.push("Meta");
-
-      if (["Control", "Alt", "Shift", "Meta"].includes(key)) {
-        setRecordedKeys(modifiers);
-        return;
-      }
-
-      const displayKey = key.length === 1 ? key.toUpperCase() : key;
-      const fullHotkey = [...modifiers, displayKey].join("+");
-      setRecordedKeys([...modifiers, displayKey]);
-
-      const conflictingShortcuts: Record<string, string> = {
-        "Ctrl+C": "Copy",
-        "Ctrl+V": "Paste",
-        "Ctrl+X": "Cut",
-        "Ctrl+Z": "Undo",
-        "Ctrl+S": "Save",
-        "Alt+Tab": "Switch Window",
-        "Alt+F4": "Close Window",
-      };
-
-      if (conflictingShortcuts[fullHotkey]) {
-        setConflict(`Conflicts with "${conflictingShortcuts[fullHotkey]}"`);
-      } else {
-        setConflict(null);
-        setCustomHotkey(fullHotkey);
-      }
+  useHotkeyCapture(isRecordingHotkey, {
+    onModifiers: setRecordedKeys,
+    onCancel: () => setIsRecordingHotkey(false),
+    onCapture: async (hotkey) => {
       setIsRecordingHotkey(false);
-    };
-
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isRecordingHotkey]);
+      const problem = await hotkeyProblem(hotkey);
+      setConflict(problem);
+      if (!problem) setCustomHotkey(hotkey);
+    },
+  });
 
   const handleContinue = () => {
     const newSettings: Partial<typeof settings> = {
@@ -280,8 +244,8 @@ export function HotkeyStep({ onNext, onBack }: HotkeyStepProps) {
             <div className="mt-4 p-3.5 rounded-md border border-hairline bg-canvas-soft flex items-start gap-2.5">
               <Keyboard className="h-4 w-4 text-body-muted shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <p className="text-xs text-ink">Combine modifiers + a letter</p>
-                <p className="text-[11px] text-body-muted">Avoid Ctrl+C, Ctrl+V, etc.</p>
+                <p className="text-xs text-ink">Combine Ctrl, Alt or Win/Cmd with a key, or use a function key</p>
+                <p className="text-[11px] text-body-muted">Esc cancels</p>
               </div>
             </div>
           </section>
@@ -361,7 +325,6 @@ export function HotkeyStep({ onNext, onBack }: HotkeyStepProps) {
           </button>
           <button
             onClick={handleContinue}
-            disabled={conflict !== null}
             className="paper-button-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Complete setup

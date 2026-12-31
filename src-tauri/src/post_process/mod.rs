@@ -22,6 +22,16 @@ impl VocabularyEntry {
     }
 }
 
+/// Which parts of the pipeline to run on a piece of dictated text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProcessOptions {
+    /// Turn phrases such as "press enter" or "undo that" into `[[ENTER]]` / `[[UNDO]]` markers.
+    pub key_commands: bool,
+    /// Treat the text as source code: "function get user", "open index dot ts", "camel case ...".
+    /// Off for ordinary dictation, where "class", "colon" and "let" are just words.
+    pub code: bool,
+}
+
 pub struct PostProcessor {
     keywords: HashMap<String, String>,
     file_extensions: Vec<&'static str>,
@@ -32,88 +42,11 @@ impl PostProcessor {
     pub fn new() -> Self {
         let mut keywords = HashMap::new();
 
+        // Only words that are never the start of an ordinary sentence: "If", "This" or "For"
+        // would otherwise lose their capital letter.
         let kw_list = [
-            "if",
-            "else",
-            "for",
-            "while",
-            "do",
-            "switch",
-            "case",
-            "break",
-            "continue",
-            "return",
-            "function",
-            "const",
-            "let",
-            "var",
-            "class",
-            "struct",
-            "enum",
-            "interface",
-            "type",
-            "import",
-            "export",
-            "from",
-            "as",
-            "default",
-            "async",
-            "await",
-            "try",
-            "catch",
-            "finally",
-            "throw",
-            "new",
-            "this",
-            "self",
-            "super",
-            "public",
-            "private",
-            "protected",
-            "static",
-            "final",
-            "abstract",
-            "virtual",
-            "override",
-            "implements",
-            "extends",
-            "null",
-            "undefined",
-            "none",
-            "nil",
-            "true",
-            "false",
-            "and",
-            "or",
-            "not",
-            "in",
-            "is",
-            "typeof",
-            "instanceof",
-            "void",
-            "int",
-            "float",
-            "double",
-            "string",
-            "bool",
-            "boolean",
-            "char",
-            "array",
-            "list",
-            "map",
-            "set",
-            "dict",
-            "tuple",
-            "option",
-            "result",
-            "println",
-            "print",
-            "console",
-            "log",
-            "debug",
-            "info",
-            "warn",
-            "error",
+            "const", "var", "struct", "enum", "async", "await", "typeof", "instanceof", "null",
+            "undefined", "nil", "true", "false", "class", "bool", "boolean", "int", "println",
         ];
 
         for kw in kw_list {
@@ -170,27 +103,59 @@ impl PostProcessor {
         (result, restore_map)
     }
 
+    /// Run everything, including key commands and code formatting.
     pub fn process(&self, text: &str) -> String {
-        let mut result = text.to_string();
+        self.process_with(
+            text,
+            ProcessOptions {
+                key_commands: true,
+                code: true,
+            },
+        )
+    }
 
-        result = self.process_voice_commands(&result);
+    pub fn process_with(&self, text: &str, options: ProcessOptions) -> String {
+        let mut result = self.process_text_commands(text);
+        if options.code {
+            result = COMMAND_CAP
+                .replace_all(&result, |caps: &regex::Captures| capitalize(&caps[1]))
+                .to_string();
+        }
+        if options.key_commands {
+            result = self.process_key_commands(&result);
+        }
 
         let (vocab_result, restore_map) = self.apply_vocabulary(&result);
         result = vocab_result;
 
-        result = self.process_explicit_casing(&result);
-        result = self.process_functions(&result);
-        result = self.process_file_mentions(&result);
-        result = self.process_file_paths(&result);
+        if options.code {
+            result = self.process_explicit_casing(&result);
+            result = self.process_functions(&result);
+            result = self.process_file_mentions(&result);
+            result = self.process_file_paths(&result);
 
-        result = self.process_variables(&result);
-        result = self.process_classes(&result);
-        result = self.process_symbols(&result);
+            result = self.process_variables(&result);
+            result = self.process_classes(&result);
+            result = self.process_symbols(&result);
+        } else {
+            result = SPOKEN_ADDRESS_PATTERN
+                .replace_all(&result, |caps: &regex::Captures| {
+                    format!("{}.{}", &caps[1], caps[2].to_lowercase())
+                })
+                .to_string();
+        }
 
         result = self.fix_sentence_casing(&result);
 
-        result = self.process_abbreviations(&result);
-        result = self.process_keywords(&result);
+        let abbreviations: &Regex = if options.code {
+            &ABBREV_PATTERN
+        } else {
+            &PROSE_ABBREV_PATTERN
+        };
+        result = self.process_abbreviations(&result, abbreviations);
+        if options.code {
+            result = self.process_keywords(&result);
+        }
         result = self.cleanup_whitespace(&result);
 
         for (placeholder, replacement) in &restore_map {
@@ -201,7 +166,7 @@ impl PostProcessor {
     }
 
     pub fn extract_voice_commands(&self, text: &str) -> String {
-        let mut result = self.process_voice_commands(text);
+        let mut result = self.process_key_commands(&self.process_text_commands(text));
         let (vocab_result, restore_map) = self.apply_vocabulary(&result);
         result = vocab_result;
         for (placeholder, replacement) in &restore_map {
@@ -210,7 +175,9 @@ impl PostProcessor {
         result
     }
 
-    fn process_voice_commands(&self, text: &str) -> String {
+    /// Phrases that insert text or change its case. They never press a key, so they are safe
+    /// even when voice commands are switched off.
+    fn process_text_commands(&self, text: &str) -> String {
         let mut result = text.to_string();
 
         result = COMMAND_ALL_CAPS
@@ -221,21 +188,8 @@ impl PostProcessor {
             .replace_all(&result, |caps: &regex::Captures| caps[1].to_lowercase())
             .to_string();
 
-        result = COMMAND_CAP
-            .replace_all(&result, |caps: &regex::Captures| {
-                let word = &caps[1];
-                let mut chars = word.chars();
-                match chars.next() {
-                    Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
-                    None => String::new(),
-                }
-            })
-            .to_string();
-
-        result = NEW_PARAGRAPH_PATTERN
-            .replace_all(&result, "\n\n")
-            .to_string();
-        result = NEWLINE_PATTERN.replace_all(&result, "\n").to_string();
+        result = replace_line_break(&result, &NEW_PARAGRAPH_PATTERN, "\n\n");
+        result = replace_line_break(&result, &NEWLINE_PATTERN, "\n");
 
         result = COMMAND_ELLIPSIS.replace_all(&result, "...").to_string();
         result = COMMAND_QUESTION_MARK.replace_all(&result, "?").to_string();
@@ -265,87 +219,26 @@ impl PostProcessor {
         result = COMMAND_NO_SPACE.replace_all(&result, "").to_string();
         result = COMMAND_SPACE.replace_all(&result, " ").to_string();
 
-        result = COMMAND_DELETE_THAT
-            .replace_all(&result, "[[DELETE_LAST]]")
-            .to_string();
-        result = COMMAND_UNDO.replace_all(&result, "[[UNDO]]").to_string();
-        result = COMMAND_REDO.replace_all(&result, "[[REDO]]").to_string();
-        result = COMMAND_SELECT_ALL
-            .replace_all(&result, "[[SELECT_ALL]]")
-            .to_string();
-        result = COMMAND_COPY_THAT
-            .replace_all(&result, "[[COPY]]")
-            .to_string();
-        result = COMMAND_CUT_THAT.replace_all(&result, "[[CUT]]").to_string();
-        result = COMMAND_PASTE_THAT
-            .replace_all(&result, "[[PASTE]]")
-            .to_string();
+        result
+    }
 
-        result = COMMAND_BACKSPACE
-            .replace_all(&result, "[[BACKSPACE]]")
-            .to_string();
-        result = COMMAND_DELETE_FORWARD
-            .replace_all(&result, "[[DELETE_FORWARD]]")
-            .to_string();
-        result = COMMAND_DELETE_WORD
-            .replace_all(&result, "[[DELETE_WORD]]")
-            .to_string();
-        result = COMMAND_DELETE_LINE
-            .replace_all(&result, "[[DELETE_LINE]]")
-            .to_string();
-        result = COMMAND_ENTER.replace_all(&result, "[[ENTER]]").to_string();
-        result = COMMAND_TAB_KEY.replace_all(&result, "[[TAB]]").to_string();
-        result = COMMAND_ESCAPE
-            .replace_all(&result, "[[ESCAPE]]")
-            .to_string();
-        result = COMMAND_PAGE_UP
-            .replace_all(&result, "[[PAGE_UP]]")
-            .to_string();
-        result = COMMAND_PAGE_DOWN
-            .replace_all(&result, "[[PAGE_DOWN]]")
-            .to_string();
-
-        result = COMMAND_GO_LEFT.replace_all(&result, "[[LEFT]]").to_string();
-        result = COMMAND_GO_RIGHT
-            .replace_all(&result, "[[RIGHT]]")
-            .to_string();
-        result = COMMAND_GO_UP.replace_all(&result, "[[UP]]").to_string();
-        result = COMMAND_GO_DOWN.replace_all(&result, "[[DOWN]]").to_string();
-        result = COMMAND_SELECT_LEFT
-            .replace_all(&result, "[[SELECT_LEFT]]")
-            .to_string();
-        result = COMMAND_SELECT_RIGHT
-            .replace_all(&result, "[[SELECT_RIGHT]]")
-            .to_string();
-        result = COMMAND_SELECT_UP
-            .replace_all(&result, "[[SELECT_UP]]")
-            .to_string();
-        result = COMMAND_SELECT_DOWN
-            .replace_all(&result, "[[SELECT_DOWN]]")
-            .to_string();
-        result = COMMAND_SELECT_WORD_LEFT
-            .replace_all(&result, "[[SELECT_WORD_LEFT]]")
-            .to_string();
-        result = COMMAND_SELECT_WORD_RIGHT
-            .replace_all(&result, "[[SELECT_WORD_RIGHT]]")
-            .to_string();
-        result = COMMAND_GO_WORD_LEFT
-            .replace_all(&result, "[[WORD_LEFT]]")
-            .to_string();
-        result = COMMAND_GO_WORD_RIGHT
-            .replace_all(&result, "[[WORD_RIGHT]]")
-            .to_string();
-        result = COMMAND_SELECT_TO_START
-            .replace_all(&result, "[[SELECT_TO_START]]")
-            .to_string();
-        result = COMMAND_SELECT_TO_END
-            .replace_all(&result, "[[SELECT_TO_END]]")
-            .to_string();
-        result = COMMAND_GO_START
-            .replace_all(&result, "[[HOME]]")
-            .to_string();
-        result = COMMAND_GO_END.replace_all(&result, "[[END]]").to_string();
-
+    /// Turn spoken key commands into markers.
+    ///
+    /// A command counts only when it is said on its own: it has to fill a whole clause (between
+    /// punctuation, line breaks or the ends of the text). "I am going home" and "copy this to
+    /// Anna" therefore stay as they are. Explicit wording ("press enter", "scratch that") works
+    /// anywhere.
+    fn process_key_commands(&self, text: &str) -> String {
+        let mut result = String::with_capacity(text.len());
+        let mut clause_start = 0;
+        for (index, c) in text.char_indices() {
+            if matches!(c, '.' | ',' | '!' | '?' | ';' | '\n' | '\u{0964}') {
+                let end = index + c.len_utf8();
+                push_clause(&mut result, &text[clause_start..index], &text[index..end]);
+                clause_start = end;
+            }
+        }
+        push_clause(&mut result, &text[clause_start..], "");
         result
     }
 
@@ -512,20 +405,15 @@ impl PostProcessor {
         lines_result.join("\n")
     }
 
-    fn process_abbreviations(&self, text: &str) -> String {
+    fn process_abbreviations(&self, text: &str, pattern: &Regex) -> String {
         let mut result = String::new();
         let mut last_end = 0;
 
-        for cap in ABBREV_PATTERN.captures_iter(text) {
+        for cap in pattern.captures_iter(text) {
             let m = cap.get(1).unwrap();
             let start = m.start();
 
-            let is_file_ext = if start > 0 {
-                let prev_char = text.chars().nth(start - 1).unwrap_or(' ');
-                prev_char == '@' || prev_char == '.'
-            } else {
-                false
-            };
+            let is_file_ext = matches!(text[..start].chars().last(), Some('@' | '.'));
 
             result.push_str(&text[last_end..start]);
 
@@ -549,9 +437,9 @@ impl PostProcessor {
         for (i, c) in text.char_indices() {
             if c.is_alphabetic()
                 && (i == 0
-                    || !text
+                    || !text[..i]
                         .chars()
-                        .nth(i - 1)
+                        .last()
                         .map(|p| p.is_alphanumeric())
                         .unwrap_or(false))
             {
@@ -634,6 +522,89 @@ impl PostProcessor {
 
         result.trim().to_string()
     }
+}
+
+fn capitalize(word: &str) -> String {
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
+        None => String::new(),
+    }
+}
+
+/// Replace "new line" / "new paragraph" unless the phrase is part of a sentence, as in
+/// "a new line of products".
+fn replace_line_break(text: &str, pattern: &Regex, replacement: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut last_end = 0;
+    for m in pattern.find_iter(text) {
+        let previous = text[..m.start()]
+            .split_whitespace()
+            .next_back()
+            .unwrap_or("")
+            .to_lowercase();
+        let next = text[m.end()..].split_whitespace().next().unwrap_or("");
+        let is_phrase = LINE_BREAK_DETERMINERS.contains(&previous.as_str())
+            || next.eq_ignore_ascii_case("of");
+        if !is_phrase {
+            result.push_str(text[last_end..m.start()].trim_end_matches(' '));
+            result.push_str(replacement);
+            let rest = &text[m.end()..];
+            last_end = m.end() + (rest.len() - rest.trim_start_matches(' ').len());
+        }
+    }
+    result.push_str(&text[last_end..]);
+    result
+}
+
+/// Append one clause to `out`, replaced by markers when it consists only of key commands.
+fn push_clause(out: &mut String, clause: &str, delimiter: &str) {
+    if let Some(tokens) = clause_as_commands(clause) {
+        let leading = &clause[..clause.len() - clause.trim_start().len()];
+        out.push_str(leading);
+        out.push_str(&tokens);
+        // The recogniser ends a spoken command with punctuation; only a line break was asked for.
+        if delimiter == "\n" {
+            out.push('\n');
+        }
+        return;
+    }
+
+    let mut rest = clause.to_string();
+    for (pattern, token) in EXPLICIT_KEY_COMMANDS.iter() {
+        rest = pattern.replace_all(&rest, *token).to_string();
+    }
+    let ends_with_command = rest.trim_end().ends_with("]]");
+    out.push_str(&rest);
+    if !ends_with_command || delimiter == "\n" {
+        out.push_str(delimiter);
+    }
+}
+
+/// `Some(markers)` when the whole clause is a list of key commands, e.g. "select all and copy".
+fn clause_as_commands(clause: &str) -> Option<String> {
+    let mut rest = clause.trim();
+    if rest.is_empty() {
+        return None;
+    }
+    let mut tokens = String::new();
+    while !rest.is_empty() {
+        let (length, token) = KEY_COMMANDS
+            .iter()
+            .filter_map(|(pattern, token)| pattern.find(rest).map(|m| (m.end(), *token)))
+            .max_by_key(|(length, _)| *length)?;
+        tokens.push_str(token);
+        rest = rest[length..].trim_start();
+        for joiner in ["and then ", "and ", "then "] {
+            if let Some(prefix) = rest.get(..joiner.len()) {
+                if prefix.eq_ignore_ascii_case(joiner) {
+                    rest = rest[joiner.len()..].trim_start();
+                    break;
+                }
+            }
+        }
+    }
+    Some(tokens)
 }
 
 impl Default for PostProcessor {

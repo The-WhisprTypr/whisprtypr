@@ -1,8 +1,21 @@
-use crate::{CommandError, CommandResult, TextInjectorState, TextInjectionRateLimiter};
-use tauri::State;
+use crate::{
+    text_inject::TextInjector, CommandError, CommandResult, DbState, TextInjectionRateLimiter,
+    TextInjectorState,
+};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, State};
+
+/// How long applications get to read the clipboard after Ctrl/Cmd+V.
+const CLIPBOARD_RESTORE_DELAY: Duration = Duration::from_millis(600);
+
+// Both commands stay synchronous on purpose: Tauri runs those on the main thread, which macOS
+// requires for keyboard events.
 
 #[tauri::command]
 pub fn inject_text(
+    app: AppHandle,
+    db: State<DbState>,
     injector: State<TextInjectorState>,
     rate_limiter: State<TextInjectionRateLimiter>,
     text: String,
@@ -20,10 +33,35 @@ pub fn inject_text(
         return Err(CommandError::TextInjection("No text to inject".to_string()));
     }
 
-    let mut injector_guard = injector.0.lock().unwrap();
-    injector_guard
-        .inject_text(&sanitized)
-        .map_err(CommandError::TextInjection)
+    let clipboard_only = db.0.get_settings().is_ok_and(|s| s.clipboard_mode);
+    if clipboard_only {
+        return injector
+            .0
+            .lock()
+            .unwrap()
+            .copy_text(&sanitized)
+            .map_err(CommandError::TextInjection);
+    }
+
+    type_at_cursor(&app, &injector.0, &sanitized).map_err(CommandError::TextInjection)
+}
+
+/// Type `text` where the cursor is. Must run on the main thread.
+pub(crate) fn type_at_cursor(
+    app: &AppHandle,
+    injector: &Arc<Mutex<TextInjector>>,
+    text: &str,
+) -> Result<(), String> {
+    let paste = injector.lock().unwrap().inject_text(text)?;
+    if let Some(paste) = paste {
+        let (app, injector) = (app.clone(), injector.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(CLIPBOARD_RESTORE_DELAY);
+            let _ = app
+                .run_on_main_thread(move || injector.lock().unwrap().restore_clipboard(paste));
+        });
+    }
+    Ok(())
 }
 
 #[tauri::command]

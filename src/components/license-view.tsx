@@ -30,6 +30,7 @@ import {
     getLicense,
     getLicenseStatusMessage,
     isLicenseActive,
+    copyLicenseKey,
     maskLicenseKey,
     type LicenseData,
 } from "@/lib/license-api";
@@ -121,18 +122,14 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
   };
 
   const handleCopyLicense = async () => {
-    // Prefer the unmasked display_key (the real license key). The
-    // license_key field is already masked by the backend, so copying it
-    // would paste "1234****9012" instead of the real key.
-    const keyToCopy = license?.display_key || license?.license_key;
-    if (keyToCopy) {
-      try {
-        await navigator.clipboard.writeText(keyToCopy);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      } catch (err) {
-        console.error("Copy failed:", err);
-      }
+    try {
+      // The key itself never reaches the interface; the backend puts it on the clipboard.
+      await copyLicenseKey();
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Copy failed:", err);
+      setError(getErrorMessage(err));
     }
   };
 
@@ -155,7 +152,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
             ) : isTrial ? (
               <>Your trial is <span className="text-primary">active</span>.</>
             ) : (
-              <>Unlock everything WhisperTypr can do.</>
+              <>Unlock everything Whisprtypr can do.</>
             )}
           </h1>
         </div>
@@ -199,7 +196,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                           <>Trial in progress.</>
                         ) : (
                           <>
-                            WhisperTypr is <span className="text-primary">unlocked</span> with a license.
+                            Whisprtypr is <span className="text-primary">unlocked</span> with a license.
                           </>
                         )}
                       </h2>

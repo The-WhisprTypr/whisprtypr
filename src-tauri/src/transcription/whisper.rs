@@ -43,37 +43,66 @@ impl WhisperTranscriber {
     }
 
     pub fn transcribe(&self, audio_samples: &[f32]) -> Result<String, String> {
+        super::in_pieces(audio_samples, |piece| self.run(piece, None))
+    }
+
+    /// Whisper always works through 30 seconds, however short the speech is. Letting it look only
+    /// at the part that holds audio is several times faster, which live dictation needs. It gets
+    /// stuck more often that way, so the caller has to check for that.
+    pub fn transcribe_live(&self, audio_samples: &[f32]) -> Result<String, String> {
+        const POSITIONS_PER_SECOND: usize = 50;
+        const MARGIN_SECONDS: usize = 2;
+        let positions = audio_samples.len() * POSITIONS_PER_SECOND / 16_000
+            + MARGIN_SECONDS * POSITIONS_PER_SECOND;
+        // 0 means all of the 1500 positions.
+        self.run(audio_samples, Some(if positions < 1500 { positions as i32 } else { 0 }))
+    }
+
+    /// `live`: how much of the 30 seconds to look at.
+    fn run(&self, audio_samples: &[f32], live: Option<i32>) -> Result<String, String> {
         if audio_samples.is_empty() {
             return Err("No audio samples to transcribe".to_string());
         }
 
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
 
-        if !self.language.is_empty() && self.language != "auto" {
+        // whisper.cpp assumes English unless it is told to detect the language.
+        if self.language.is_empty() || self.language == "auto" {
+            params.set_language(Some("auto"));
+        } else {
             params.set_language(Some(&self.language));
         }
 
         params.set_translate(false);
-        params.set_single_segment(true);
         params.set_print_progress(false);
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_print_special(false);
         params.set_token_timestamps(false);
-        params.set_no_timestamps(true);
+        // Whisper hears 30 seconds at a time and uses its timestamps to decide where the next
+        // window starts. Without them, or with a cap on tokens per segment, the rest of a window
+        // is thrown away as soon as the first segment ends.
+        params.set_no_timestamps(false);
         params.set_no_context(true);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        params.set_max_tokens(64);
-        params.set_audio_ctx(0);
+        params.set_audio_ctx(live.unwrap_or(0));
 
         let num_threads = std::thread::available_parallelism()
             .map(|p| p.get() as i32)
             .unwrap_or(4);
         params.set_n_threads(num_threads);
-        params.set_entropy_thold(2.8);
+        // Retry with a higher temperature when a window comes out as a repeating loop.
+        params.set_entropy_thold(2.4);
         params.set_temperature(0.0);
-        params.set_temperature_inc(0.0);
+        params.set_temperature_inc(0.2);
+        if live.is_some() {
+            // Guessing again at a higher temperature is what turns a second of speech into a long
+            // loop. The next reading comes in a moment and knows more.
+            params.set_temperature_inc(0.0);
+            // Far more than anyone can say, but it ends a loop early.
+            params.set_max_tokens((audio_samples.len() / 16_000 * 30 + 30) as i32);
+        }
         params.set_length_penalty(1.0);
 
         let mut state = self

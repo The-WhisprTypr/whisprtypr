@@ -4,11 +4,12 @@ import { SetupWizard } from "@/components/setup";
 import { TrialExpiredView } from "@/components/trial-expired-view";
 import { Toaster } from "@/components/ui/sonner";
 import { canUseApp } from "@/lib/license-api";
-import { checkForUpdates } from "@/lib/updater-api";
+import { checkForUpdates, downloadAndInstallUpdate, formatProgress, relaunchApp } from "@/lib/updater-api";
+import { onTrayNavigate } from "@/lib/voice-api";
+import { toast } from "sonner";
 import { initSentry } from "@/lib/sentry";
 import { useAppStore, useIsInitialized } from "@/store";
 import { useHotkey } from "@/hooks/use-hotkey";
-import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "@/components/icons";
 import { useEffect, useState } from "react";
 import "./App.css";
@@ -19,13 +20,41 @@ type AppAccessState = {
   daysRemaining?: number;
 };
 
+const UPDATE_TOAST = "app-update";
+
+/** Install in the background and offer the restart once it is ready. */
+async function installUpdate(version: string) {
+  toast.loading(`Downloading update ${version}`, { id: UPDATE_TOAST, duration: Infinity });
+  const result = await downloadAndInstallUpdate((progress) => {
+    toast.loading(`Downloading update ${version}`, {
+      id: UPDATE_TOAST,
+      description: formatProgress(progress),
+      duration: Infinity,
+    });
+  });
+  if (result.status === "ready") {
+    toast.success(`Update ${version} is installed`, {
+      id: UPDATE_TOAST,
+      description: "It is used after a restart.",
+      duration: Infinity,
+      action: { label: "Restart", onClick: () => void relaunchApp() },
+    });
+  } else {
+    toast.error("The update could not be installed", {
+      id: UPDATE_TOAST,
+      description: "Try again later under Help & Support.",
+      duration: 10000,
+    });
+  }
+}
+
 function AppContent() {
   const { setupComplete, initializeFromDb } = useAppStore();
+  const autoCheckForUpdates = useAppStore((s) => s.settings.autoCheckForUpdates);
   const isInitialized = useIsInitialized();
   const [accessState, setAccessState] = useState<AppAccessState | null>(null);
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [currentPage, setCurrentPage] = useState<Page>("overview");
-  const { success: toastSuccess } = useToast();
 
   const refreshAccessState = async () => {
     try {
@@ -65,8 +94,7 @@ function AppContent() {
 
     initSentry();
 
-    const { settings } = useAppStore.getState();
-    if (!settings.autoCheckForUpdates) {
+    if (!autoCheckForUpdates) {
       return;
     }
 
@@ -74,7 +102,20 @@ function AppContent() {
       try {
         const result = await checkForUpdates();
         if (result.status === "available") {
-          toastSuccess(`Update ${result.info.version} available!`);
+          const { version } = result.info;
+          toast.info(`Update ${version} is available`, {
+            id: UPDATE_TOAST,
+            duration: Infinity,
+            closeButton: true,
+            action: {
+              label: "Install",
+              onClick: (event) => {
+                // Keep the toast: it shows the progress.
+                event.preventDefault();
+                void installUpdate(version);
+              },
+            },
+          });
         }
       } catch {
         // Silently fail background checks
@@ -86,7 +127,17 @@ function AppContent() {
     const intervalId = setInterval(runCheck, 24 * 60 * 60 * 1000);
 
     return () => clearInterval(intervalId);
-  }, [isInitialized, setupComplete, toastSuccess]);
+  }, [isInitialized, setupComplete, autoCheckForUpdates]);
+
+  // Tray menu entries such as "History" and "Settings".
+  useEffect(() => {
+    const subscription = onTrayNavigate((target) =>
+      setCurrentPage(target === "main" ? "overview" : target),
+    );
+    return () => {
+      subscription.then((unlisten) => unlisten()).catch(() => {});
+    };
+  }, []);
 
   const handleLicenseActivated = async () => {
     await refreshAccessState();

@@ -32,6 +32,9 @@ interface OverviewViewProps {
 
 // Format model name for display - converts cloud:provider:model to "Provider: Model"
 function formatModelName(modelId: string): string {
+  if (modelId.startsWith("translation:")) {
+    return `Translation (${modelId.slice("translation:".length).replace("->", " → ")})`;
+  }
   if (modelId.startsWith("cloud:")) {
     const parts = modelId.split(":");
     if (parts.length >= 3) {
@@ -48,6 +51,8 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
     settings,
     selectedModel,
     modelReady,
+    recordingStatus,
+    lastTranscription,
   } = useAppStore();
   const { success: toastSuccess } = useToast();
 
@@ -74,9 +79,10 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
     }
   }, []);
 
+  // Also after every dictation, so the page does not show old numbers.
   useEffect(() => {
     refreshData();
-  }, [refreshData]);
+  }, [refreshData, lastTranscription]);
 
   const stats = useMemo(() => {
     const now = new Date();
@@ -197,7 +203,14 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
     ? `${Math.floor(stats.minutesSaved / 60)}h ${stats.minutesSaved % 60}m`
     : `${stats.minutesSaved}m`;
 
-  const weeklyMax = Math.max(1, ...stats.weeklyBars.map(b => b.value));
+  // Rounded up to a multiple of four, so that every grid line is a whole number.
+  const weeklyMax = Math.max(4, Math.ceil(Math.max(...stats.weeklyBars.map(b => b.value)) / 4) * 4);
+  const liveStatus = {
+    idle: { label: "Idle", color: "#05b169" },
+    recording: { label: "Recording", color: "#ff4f00" },
+    processing: { label: "Transcribing", color: "#ffb38a" },
+    error: { label: "Error", color: "#ff6b6b" },
+  }[recordingStatus];
 
   const handleShareStats = useCallback(async () => {
     const snapshot = [
@@ -276,7 +289,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
 
               <p className="body-md text-on-dark-soft max-w-xl">
                 {selectedModel?.downloaded
-                  ? `${selectedModel.name} is loaded. Hold ${currentHotkey}, speak naturally, and watch your words land at the cursor.`
+                  ? `${selectedModel.name} is loaded. ${settings.hotkeyMode === "push-to-talk" ? "Hold" : "Press"} ${currentHotkey}, speak naturally, and watch your words land at the cursor.`
                   : "Pick a transcription model to get started — everything runs locally on your machine."}
               </p>
 
@@ -285,7 +298,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                   onClick={() => onNavigate("transcribe")}
                   className="paper-button-primary size-md cursor-pointer"
                 >
-                  Start dictating
+                  Transcribe a file
                 </button>
                 <button
                   onClick={() => onNavigate("models")}
@@ -313,8 +326,8 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                     className="badge-pill text-on-dark-soft border border-hairline-soft shrink-0"
                     style={{ background: '#2f2a26' }}
                   >
-                    <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: '#05b169' }} />
-                    Idle
+                    <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ background: liveStatus.color }} />
+                    {liveStatus.label}
                   </span>
                 </div>
 
@@ -337,7 +350,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                     <Keyboard className="h-3 w-3 text-on-dark-soft shrink-0" />
                     <span className="caption text-on-dark-soft truncate">{currentHotkey}</span>
                   </div>
-                  <span className="caption text-on-dark-muted whitespace-nowrap">Press & hold</span>
+                  <span className="caption text-on-dark-muted whitespace-nowrap">{settings.hotkeyMode === "push-to-talk" ? "Press & hold" : "Press to start and stop"}</span>
                 </div>
               </div>
 
@@ -378,7 +391,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
 
                 <h2 className="display-md text-ink">
                   <span className="text-primary">{stats.transcriptionsThisWeek}</span>{" "}
-                  <span className="text-ink">transcriptions</span>
+                  <span className="text-ink">{stats.transcriptionsThisWeek === 1 ? "transcription" : "transcriptions"}</span>
                 </h2>
 
                 <p className="body-sm text-body-muted max-w-sm">
@@ -402,10 +415,10 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                 {/* Chart canvas with grid lines */}
                 <div className="relative pt-5">
                   {/* Horizontal grid lines */}
-                  <div className="absolute inset-x-0 top-5 bottom-5 flex flex-col justify-between pointer-events-none" aria-hidden>
+                  <div className="absolute inset-x-0 top-3 -bottom-2 flex flex-col justify-between pointer-events-none" aria-hidden>
                     {[0, 0.25, 0.5, 0.75, 1].map((p) => (
                       <div key={p} className="flex items-center gap-2">
-                        <span className="caption text-body-mid-0-50 w-6 text-right tabular-nums" style={{ fontSize: '0.5625rem', color: '#c5c0b1' }}>
+                        <span className="caption text-body-mid-0-50 w-6 text-right tabular-nums" style={{ fontSize: '0.6875rem', color: '#6b685e' }}>
                           {Math.round(weeklyMax * (1 - p))}
                         </span>
                         <span className="flex-1 h-px" style={{ background: p === 1 ? 'transparent' : '#ece5d6' }} />
@@ -473,7 +486,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                         <span className="hidden sm:inline">{bar.label}</span>
                         <span className="inline sm:hidden">{bar.shortLabel}</span>
                       </span>
-                      <span className="caption text-body-mid-0-50 tabular-nums" style={{ fontSize: '0.5625rem', color: '#c5c0b1' }}>
+                      <span className="caption text-body-mid-0-50 tabular-nums" style={{ fontSize: '0.6875rem', color: '#6b685e' }}>
                         {bar.date.getDate()}
                       </span>
                     </div>
@@ -617,7 +630,7 @@ export function OverviewView({ onNavigate, trialDaysRemaining }: OverviewViewPro
                   Nothing dictated yet
                 </p>
                 <p className="body-sm text-body-muted mt-1.5 max-w-xs">
-                  Hold {currentHotkey} and start speaking — your first transcription will appear here.
+                  {settings.hotkeyMode === "push-to-talk" ? "Hold" : "Press"} {currentHotkey} and start speaking — your first transcription will appear here.
                 </p>
                 <button
                   onClick={() => onNavigate("transcribe")}

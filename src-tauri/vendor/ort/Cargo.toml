@@ -113,7 +113,6 @@ default = [
     "tracing",
     "download-binaries",
     "tls-native",
-    "copy-dylibs",
     "api-23",
 ]
 directml = ["ort-sys/directml"]

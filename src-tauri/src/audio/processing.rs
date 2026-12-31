@@ -2,6 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
 
+use crate::audio::resample::Resampler;
+
 pub fn mix_audio_sources(primary: &[f32], secondary: &[f32]) -> Vec<f32> {
     let len = primary.len().max(secondary.len());
     let mut mixed = Vec::with_capacity(len);
@@ -18,8 +20,7 @@ pub fn mix_audio_sources(primary: &[f32], secondary: &[f32]) -> Vec<f32> {
 pub fn process_audio_data(
     data: &[f32],
     channels: usize,
-    source_rate: u32,
-    target_rate: u32,
+    resampler: &mut Resampler,
     samples: &Arc<Mutex<Vec<f32>>>,
     is_recording: &AtomicBool,
 ) {
@@ -31,11 +32,8 @@ pub fn process_audio_data(
         data.to_vec()
     };
 
-    let resampled = if source_rate != target_rate {
-        resample(&mono, source_rate, target_rate)
-    } else {
-        mono
-    };
+    let mut resampled = Vec::with_capacity(mono.len());
+    resampler.process(&mono, &mut resampled);
 
     let mut samples = samples.lock().unwrap();
     let remaining = super::MAX_RECORDING_SAMPLES.saturating_sub(samples.len());
@@ -50,28 +48,4 @@ pub fn process_audio_data(
     } else {
         samples.extend(resampled);
     }
-}
-
-pub fn resample(samples: &[f32], source_rate: u32, target_rate: u32) -> Vec<f32> {
-    let ratio = source_rate as f64 / target_rate as f64;
-    let output_len = (samples.len() as f64 / ratio) as usize;
-    let mut output = Vec::with_capacity(output_len);
-
-    for i in 0..output_len {
-        let src_idx = i as f64 * ratio;
-        let idx = src_idx as usize;
-        let frac = src_idx - idx as f64;
-
-        let sample = if idx + 1 < samples.len() {
-            samples[idx] * (1.0 - frac as f32) + samples[idx + 1] * frac as f32
-        } else if idx < samples.len() {
-            samples[idx]
-        } else {
-            0.0
-        };
-
-        output.push(sample);
-    }
-
-    output
 }

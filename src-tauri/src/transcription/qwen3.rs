@@ -65,10 +65,10 @@ impl Qwen3AsrTranscriber {
     }
 
     pub fn transcribe(&self, audio_samples: &[f32]) -> Result<String, String> {
-        if audio_samples.is_empty() {
-            return Err("No audio samples to transcribe".to_string());
-        }
+        super::in_pieces(audio_samples, |piece| self.transcribe_piece(piece))
+    }
 
+    fn transcribe_piece(&self, audio_samples: &[f32]) -> Result<String, String> {
         let mut options = TranscribeOptions::default();
         if !self.language.is_empty() && self.language != "auto" {
             options = options.with_language(qwen3_language_name(&self.language));
@@ -79,10 +79,28 @@ impl Qwen3AsrTranscriber {
             .transcribe_samples(audio_samples, options)
             .map_err(|e| format!("Qwen3-ASR transcription failed: {}", e))?;
 
-        Ok(result.text)
+        Ok(without_tag(&result.text))
     }
 
     pub fn set_language(&mut self, language: &str) {
         self.language = language.to_string();
+    }
+}
+
+/// The model writes "language English<asr_text>Hello". With a fixed language, the engine leaves
+/// the tag in.
+fn without_tag(text: &str) -> String {
+    text.rsplit("<asr_text>").next().unwrap_or(text).trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_tag;
+
+    #[test]
+    fn the_tag_of_the_model_is_not_typed() {
+        assert_eq!(without_tag("<asr_text>However, it works."), "However, it works.");
+        assert_eq!(without_tag("Plain text"), "Plain text");
+        assert_eq!(without_tag("language English<asr_text>"), "");
     }
 }
