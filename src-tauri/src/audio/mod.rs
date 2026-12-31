@@ -274,6 +274,12 @@ impl AudioRecorder {
         Ok(samples)
     }
 
+    /// What was recorded after the first `from` samples, while recording goes on.
+    pub fn samples_since(&self, from: usize) -> Vec<f32> {
+        let samples = self.samples.lock().unwrap_or_else(|e| e.into_inner());
+        samples.get(from..).unwrap_or_default().to_vec()
+    }
+
     pub fn is_recording(&self) -> bool {
         self.is_recording.load(Ordering::SeqCst)
     }

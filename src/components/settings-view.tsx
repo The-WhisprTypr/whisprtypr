@@ -113,6 +113,7 @@ export function SettingsView(_props: SettingsViewProps) {
     settings.voiceCommandsEnabled,
     settings.grammarCheckEnabled,
     settings.codeDictationEnabled,
+    settings.liveTypingEnabled,
   ];
   const activeCount = powerUps.filter(Boolean).length;
 
@@ -600,13 +601,46 @@ export function SettingsView(_props: SettingsViewProps) {
             </div>
 
             <div className="divide-y divide-hairline-soft">
+              <div>
+                <SettingRow
+                  icon={<Mic className="h-3.5 w-3.5" />}
+                  iconClass={settings.liveTypingEnabled ? "bg-primary/10 text-primary" : ""}
+                  title="Type while speaking"
+                  description="Words appear at the cursor as you say them. Works with local models."
+                  checked={settings.liveTypingEnabled}
+                  onChange={(checked) =>
+                    updateSettings(
+                      // Held keys would turn typed text into shortcuts, so recording has to start
+                      // and stop with a press.
+                      checked
+                        ? { liveTypingEnabled: true, clipboardMode: false, hotkeyMode: "toggle" }
+                        : { liveTypingEnabled: false },
+                    )
+                  }
+                />
+                {settings.liveTypingEnabled && (
+                  <p className="caption text-body-muted pb-3">
+                    {settings.selectedModelId.startsWith("cloud:")
+                      ? "Not in use now, because a cloud model is selected. Choose a local model to use it."
+                      : settings.hotkeyMode === "push-to-talk"
+                        ? "With push to talk, the words appear when you release the key. Set the recording mode to Toggle to see them as you speak."
+                        : `Press ${settings.toggleKey} to start and again to stop. Grammar check, voice commands, code dictation and AI formatting need whole sentences, so they are skipped.`}
+                  </p>
+                )}
+              </div>
               <SettingRow
                 icon={<Clipboard className="h-3.5 w-3.5" />}
                 iconClass={settings.clipboardMode ? "bg-primary/10 text-primary" : ""}
                 title="Clipboard mode"
                 description="Copy text to clipboard instead of typing at cursor"
                 checked={settings.clipboardMode}
-                onChange={(checked) => updateSettings({ clipboardMode: checked })}
+                onChange={(checked) =>
+                  updateSettings(
+                    checked
+                      ? { clipboardMode: true, liveTypingEnabled: false }
+                      : { clipboardMode: false },
+                  )
+                }
               />
             </div>
           </section>

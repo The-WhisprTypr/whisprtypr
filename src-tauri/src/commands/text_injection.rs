@@ -1,6 +1,8 @@
 use crate::{
-    CommandError, CommandResult, DbState, TextInjectionRateLimiter, TextInjectorState,
+    text_inject::TextInjector, CommandError, CommandResult, DbState, TextInjectionRateLimiter,
+    TextInjectorState,
 };
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, State};
 
@@ -32,23 +34,31 @@ pub fn inject_text(
     }
 
     let clipboard_only = db.0.get_settings().is_ok_and(|s| s.clipboard_mode);
-    let shared = injector.0.clone();
-    let mut injector_guard = shared.lock().unwrap();
     if clipboard_only {
-        return injector_guard
+        return injector
+            .0
+            .lock()
+            .unwrap()
             .copy_text(&sanitized)
             .map_err(CommandError::TextInjection);
     }
 
-    let restore = injector_guard
-        .inject_text(&sanitized)
-        .map_err(CommandError::TextInjection)?;
-    drop(injector_guard);
+    type_at_cursor(&app, &injector.0, &sanitized).map_err(CommandError::TextInjection)
+}
 
-    if restore {
+/// Type `text` where the cursor is. Must run on the main thread.
+pub(crate) fn type_at_cursor(
+    app: &AppHandle,
+    injector: &Arc<Mutex<TextInjector>>,
+    text: &str,
+) -> Result<(), String> {
+    let paste = injector.lock().unwrap().inject_text(text)?;
+    if let Some(paste) = paste {
+        let (app, injector) = (app.clone(), injector.clone());
         std::thread::spawn(move || {
             std::thread::sleep(CLIPBOARD_RESTORE_DELAY);
-            let _ = app.run_on_main_thread(move || shared.lock().unwrap().restore_clipboard());
+            let _ = app
+                .run_on_main_thread(move || injector.lock().unwrap().restore_clipboard(paste));
         });
     }
     Ok(())

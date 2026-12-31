@@ -37,7 +37,7 @@ pub async fn load_model(
 }
 
 /// Make sure exactly this model and language are loaded. Cheap when they already are.
-async fn ensure_model_loaded(
+pub(super) async fn ensure_model_loaded(
     app: &AppHandle,
     transcriber: &SharedTranscriber,
     downloader: &Arc<ModelDownloader>,
@@ -167,7 +167,7 @@ const MIN_DICTATION_SAMPLES: usize = 16_000 / 4;
 type SharedTranscriber = Arc<Mutex<Option<Transcriber>>>;
 
 /// Lock without giving up after a panic elsewhere: every user replaces or re-reads the value.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -181,12 +181,24 @@ async fn blocking<T: Send + 'static>(
 
 #[derive(serde::Serialize, Clone)]
 pub struct DictationResult {
-    text: String,
+    pub(super) text: String,
     /// Length of the recording, not of the processing.
-    duration_ms: u64,
+    pub(super) duration_ms: u64,
+    /// Live dictation only: why it stopped before the end.
+    pub(super) error: Option<String>,
 }
 
-fn duration_ms(samples: usize) -> u64 {
+impl DictationResult {
+    fn new(text: String, duration_ms: u64) -> Self {
+        Self {
+            text,
+            duration_ms,
+            error: None,
+        }
+    }
+}
+
+pub(super) fn duration_ms(samples: usize) -> u64 {
     samples as u64 * 1000 / 16_000
 }
 
@@ -219,15 +231,15 @@ pub fn split_at_pauses(samples: &[f32], chunk: usize, search: usize) -> Vec<&[f3
 
 /// Everything needed to turn audio into text.
 #[derive(Clone)]
-struct Engine {
-    app: AppHandle,
-    db: Arc<Database>,
-    transcriber: SharedTranscriber,
-    downloader: Arc<ModelDownloader>,
+pub(super) struct Engine {
+    pub(super) app: AppHandle,
+    pub(super) db: Arc<Database>,
+    pub(super) transcriber: SharedTranscriber,
+    pub(super) downloader: Arc<ModelDownloader>,
 }
 
 impl Engine {
-    fn new(app: &AppHandle) -> Self {
+    pub(super) fn new(app: &AppHandle) -> Self {
         Self {
             app: app.clone(),
             db: app.state::<DbState>().0.clone(),
@@ -380,14 +392,11 @@ pub async fn record_and_transcribe(
 
     let duration_ms = duration_ms(samples.len());
     if samples.len() < MIN_DICTATION_SAMPLES {
-        return Ok(DictationResult {
-            text: String::new(),
-            duration_ms,
-        });
+        return Ok(DictationResult::new(String::new(), duration_ms));
     }
     let text =
         transcribe_samples(&engine, samples, None, false, None, |_| {}).await?;
-    Ok(DictationResult { text, duration_ms })
+    Ok(DictationResult::new(text, duration_ms))
 }
 
 #[tauri::command]
@@ -467,10 +476,7 @@ pub async fn record_and_translate(
 
     let duration_ms = duration_ms(samples.len());
     if samples.len() < MIN_DICTATION_SAMPLES {
-        return Ok(DictationResult {
-            text: String::new(),
-            duration_ms,
-        });
+        return Ok(DictationResult::new(String::new(), duration_ms));
     }
     let mut text = transcribe_samples(
         &engine,
@@ -483,7 +489,7 @@ pub async fn record_and_translate(
     .await?;
 
     if text.is_empty() {
-        return Ok(DictationResult { text, duration_ms });
+        return Ok(DictationResult::new(text, duration_ms));
     }
 
     if source_language != target_language {
@@ -516,7 +522,7 @@ pub async fn record_and_translate(
         );
     }
 
-    Ok(DictationResult { text, duration_ms })
+    Ok(DictationResult::new(text, duration_ms))
 }
 
 /// Stop the running file, URL or batch transcription at the next chunk.

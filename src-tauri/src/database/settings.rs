@@ -10,7 +10,7 @@ pub fn get_settings(db: &Database) -> Result<AppSettings> {
                     post_processing_enabled, voice_commands_enabled, clipboard_mode, auto_check_for_updates, recording_overlay_position, custom_vocabulary, diagnostics_enabled,
                     translation_enabled, translation_hotkey, translation_source_language, translation_target_language, translation_api_key,
                     ai_formatting_enabled, ai_formatting_provider_id, ai_formatting_style, ai_formatting_model,
-                    grammar_check_enabled, grammar_check_dialect, code_dictation_enabled, input_device_name
+                    grammar_check_enabled, grammar_check_dialect, code_dictation_enabled, input_device_name, live_typing_enabled
                  FROM settings WHERE id = 1",
         [],
         |row| {
@@ -64,6 +64,7 @@ pub fn get_settings(db: &Database) -> Result<AppSettings> {
                     .unwrap_or_else(|_| "american".to_string()),
                 code_dictation_enabled: row.get::<_, i32>(28).unwrap_or(0) == 1,
                 input_device_name: row.get(29).unwrap_or(None),
+                live_typing_enabled: row.get::<_, i32>(30).unwrap_or(0) == 1,
             })
         },
     )
@@ -105,6 +106,7 @@ pub fn update_settings(db: &Database, settings: &AppSettings) -> Result<()> {
                 grammar_check_dialect = ?28,
                 code_dictation_enabled = ?29,
                 input_device_name = ?30,
+                live_typing_enabled = ?31,
                 updated_at = CURRENT_TIMESTAMP
              WHERE id = 1",
         params![
@@ -138,6 +140,7 @@ pub fn update_settings(db: &Database, settings: &AppSettings) -> Result<()> {
             settings.grammar_check_dialect,
             settings.code_dictation_enabled as i32,
             settings.input_device_name,
+            settings.live_typing_enabled as i32,
         ],
     )?;
     Ok(())
@@ -175,6 +178,7 @@ pub fn update_setting(db: &Database, key: &str, value: &str) -> Result<()> {
         "grammar_check_dialect",
         "code_dictation_enabled",
         "input_device_name",
+        "live_typing_enabled",
     ];
 
     if !ALLOWED_KEYS.contains(&key) {

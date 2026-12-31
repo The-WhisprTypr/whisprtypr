@@ -8,6 +8,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ### Added
 - **TinyASR (Telegram)**: New local model for 75 languages, including Bengali. Runs on any CPU and downloads one ~35 MB pack per group of languages, when that language is first chosen.
+- **Type while speaking** (Settings > Output, off by default): the words appear at the cursor as they are said, with every local model. Nothing that was typed is changed afterwards. Models too slow for that type phrase by phrase, at each pause. Grammar check, voice commands, code dictation and AI formatting are skipped in this mode.
 - **Microphone picker** in Settings and setup. The setup test now uses the same recorder as dictation and says when it hears nothing.
 - **Code dictation** switch (off by default). It holds the programming features that used to be part of smart text processing: `camel case`, `function get user`, spoken symbols and `@file.ts` mentions. **Turn it on if you relied on them.**
 - **Opus audio**: WhatsApp and Telegram voice notes, WebM and MKV files, plus MP4 and MOV video.

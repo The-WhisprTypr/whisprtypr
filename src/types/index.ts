@@ -265,6 +265,9 @@ export interface AppSettings {
   /** Treat dictation as source code: "function get user" becomes getUser(). */
   codeDictationEnabled: boolean;
 
+  /** Type the words while the user is still speaking. Local models only. */
+  liveTypingEnabled: boolean;
+
   /** Microphone to record from; null follows the system default. */
   inputDeviceName: string | null;
 
@@ -367,6 +370,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   grammarCheckEnabled: true,
   grammarCheckDialect: "american" as const,
   codeDictationEnabled: false,
+  liveTypingEnabled: false,
   inputDeviceName: null,
 
   autoStartOnBoot: false,

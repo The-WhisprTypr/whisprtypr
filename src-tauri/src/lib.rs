@@ -9,6 +9,7 @@ pub mod downloader;
 pub mod error_reporting;
 pub mod grammar;
 pub mod license;
+pub mod live;
 pub mod post_process;
 pub mod providers;
 pub mod security;
@@ -424,6 +425,7 @@ pub fn run() {
 
             // Initialize rate limiters (100 requests per 60 seconds)
             app.manage(RecordingRateLimiter(Arc::new(RateLimiter::new(100, 60))));
+            app.manage(commands::LiveDictationState::default());
             app.manage(TranscriptionCancelState(Arc::new(AtomicBool::new(false))));
             app.manage(TranscriptionRateLimiter(Arc::new(RateLimiter::new(50, 60))));
             app.manage(TextInjectionRateLimiter(Arc::new(RateLimiter::new(100, 60))));
@@ -549,6 +551,8 @@ pub fn run() {
             get_loaded_model,
             transcribe_audio,
             record_and_transcribe,
+            start_live_dictation,
+            finish_live_dictation,
             record_and_translate,
             translate_text,
             transcribe_file,

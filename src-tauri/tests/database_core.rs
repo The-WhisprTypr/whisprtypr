@@ -183,14 +183,17 @@ fn new_settings_round_trip_and_start_off() {
     let (_dir, db) = test_database();
     let mut settings = db.get_settings().unwrap();
     assert!(!settings.code_dictation_enabled);
+    assert!(!settings.live_typing_enabled);
     assert_eq!(settings.input_device_name, None);
 
     settings.code_dictation_enabled = true;
+    settings.live_typing_enabled = true;
     settings.input_device_name = Some("USB Mic".to_string());
     db.update_settings(&settings).unwrap();
 
     let stored = db.get_settings().unwrap();
     assert!(stored.code_dictation_enabled);
+    assert!(stored.live_typing_enabled);
     assert_eq!(stored.input_device_name.as_deref(), Some("USB Mic"));
 }
 

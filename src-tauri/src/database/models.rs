@@ -49,6 +49,9 @@ pub struct AppSettings {
     /// Treat dictation as source code ("function get user" -> `getUser()`).
     #[serde(default)]
     pub code_dictation_enabled: bool,
+    /// Type the words while the user is still speaking (local models).
+    #[serde(default)]
+    pub live_typing_enabled: bool,
     /// Microphone to record from. `None` follows the system default.
     #[serde(default)]
     pub input_device_name: Option<String>,
@@ -86,6 +89,7 @@ impl Default for AppSettings {
             grammar_check_enabled: true,
             grammar_check_dialect: "american".to_string(),
             code_dictation_enabled: false,
+            live_typing_enabled: false,
             input_device_name: None,
         }
     }

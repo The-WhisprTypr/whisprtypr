@@ -168,7 +168,11 @@ pub async fn save_temp_audio(
 }
 
 #[tauri::command]
-pub fn cancel_recording(recorder: State<RecorderState>) -> CommandResult<()> {
+pub fn cancel_recording(
+    recorder: State<RecorderState>,
+    live: State<super::LiveDictationState>,
+) -> CommandResult<()> {
+    super::live::cancel_live_dictation(&live);
     let mut recorder_guard = recorder.0.lock().unwrap();
 
     if let Some(ref mut rec) = *recorder_guard {

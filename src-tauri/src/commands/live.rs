@@ -1,0 +1,300 @@
+//! Live dictation: the words are typed at the cursor while the user is still speaking.
+
+use super::text_injection::type_at_cursor;
+use super::transcription::{duration_ms, ensure_model_loaded, lock, DictationResult, Engine};
+use super::utility::hotkey_blocks_typing;
+use crate::{
+    audio::AudioRecorder,
+    live::{format::Typist, Live},
+    post_process::{PostProcessor, ProcessOptions, VocabularyEntry},
+    text_inject::TextInjector,
+    transcription::Transcriber,
+    CommandError, CommandResult, LicenseManagerState, RecorderState, TextInjectorState,
+};
+use log::{error, warn};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// How often to look for new audio.
+const TICK: Duration = Duration::from_millis(50);
+/// Applications get this long to read one paste from the clipboard before the next.
+const PASTE_GAP: Duration = Duration::from_millis(250);
+/// How long to wait for the keys of the hotkey to be let go once recording has ended.
+const KEY_RELEASE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The running live dictation, and the queue that keeps two of them from typing at once.
+#[derive(Default)]
+pub struct LiveDictationState {
+    current: Mutex<Option<Session>>,
+    turn: Arc<tokio::sync::Mutex<()>>,
+}
+
+struct Session {
+    control: Arc<Control>,
+    task: tauri::async_runtime::JoinHandle<CommandResult<DictationResult>>,
+}
+
+#[derive(Default)]
+struct Control {
+    /// The whole recording, once it has ended. Set while the recorder is locked.
+    recording: Mutex<Option<Vec<f32>>>,
+    cancelled: AtomicBool,
+}
+
+/// Start typing what the running recording picks up. Local models only.
+#[tauri::command]
+pub async fn start_live_dictation(
+    app: AppHandle,
+    license_manager: State<'_, LicenseManagerState>,
+    recorder: State<'_, RecorderState>,
+    live: State<'_, LiveDictationState>,
+) -> CommandResult<()> {
+    let engine = Engine::new(&app);
+    crate::ensure_app_access_verified(&engine.db, &license_manager.0).await?;
+
+    let control = Arc::new(Control::default());
+    let turn = live.turn.clone();
+    let task = tauri::async_runtime::spawn({
+        let (control, recorder) = (control.clone(), recorder.0.clone());
+        async move {
+            // An earlier dictation may still be typing its last words.
+            let _turn = turn.lock().await;
+            let result = run(engine, recorder, control).await;
+            if let Err(e) = &result {
+                error!("Live dictation failed: {}", e);
+                // Ends the recording, so that nobody talks on for nothing.
+                let _ = app.emit("live-dictation-failed", ());
+            }
+            result
+        }
+    });
+
+    if let Some(old) = lock(&live.current).replace(Session { control, task }) {
+        old.control.cancelled.store(true, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+/// Stop recording, type the last words and return everything that was said.
+#[tauri::command]
+pub async fn finish_live_dictation(
+    recorder: State<'_, RecorderState>,
+    live: State<'_, LiveDictationState>,
+) -> CommandResult<DictationResult> {
+    let session = lock(&live.current).take();
+    let Some(session) = session else {
+        return Err(CommandError::Recording("No live dictation is running".to_string()));
+    };
+    let control = session.control.clone();
+    let recorder = recorder.0.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut recorder = lock(&recorder);
+        let samples = recorder.as_mut().and_then(|r| r.stop_recording().ok());
+        *lock(&control.recording) = Some(samples.unwrap_or_default());
+    })
+    .await
+    .map_err(|_| CommandError::Recording("Audio input crashed".to_string()))?;
+
+    session
+        .task
+        .await
+        .map_err(|_| CommandError::Transcription("Transcription task panicked".to_string()))?
+}
+
+/// Forget the running live dictation. Words that were typed stay.
+pub(super) fn cancel_live_dictation(live: &LiveDictationState) {
+    if let Some(session) = lock(&live.current).take() {
+        session.control.cancelled.store(true, Ordering::SeqCst);
+    }
+}
+
+async fn run(
+    engine: Engine,
+    recorder: Arc<Mutex<Option<AudioRecorder>>>,
+    control: Arc<Control>,
+) -> CommandResult<DictationResult> {
+    let settings = engine.db.get_settings().map_err(CommandError::Database)?;
+    if settings.selected_model_id.starts_with("cloud:") {
+        return Err(CommandError::Transcription(
+            "Live typing works with local models only.".to_string(),
+        ));
+    }
+    ensure_model_loaded(
+        &engine.app,
+        &engine.transcriber,
+        &engine.downloader,
+        settings.selected_model_id,
+        settings.language,
+    )
+    .await?;
+
+    // Only formatting that works on a few words at a time. Grammar, key commands, code and AI
+    // formatting need whole sentences, and those are at the cursor already.
+    let vocabulary: Vec<VocabularyEntry> = settings
+        .custom_vocabulary
+        .into_iter()
+        .map(|e| VocabularyEntry::new(e.spoken, e.written))
+        .collect();
+    let processor = settings
+        .post_processing_enabled
+        .then(|| PostProcessor::with_vocabulary(&vocabulary));
+    let typist = Typist::new(vocabulary.iter().map(|e| e.spoken.as_str()), move |text: &str| {
+        match &processor {
+            Some(p) => p.process_with(text, ProcessOptions { key_commands: false, code: false }),
+            None => text.to_string(),
+        }
+    });
+
+    tokio::task::spawn_blocking(move || {
+        Dictation {
+            cursor: Cursor {
+                injector: engine.app.state::<TextInjectorState>().0.clone(),
+                app: engine.app,
+                last: None,
+                error: None,
+            },
+            transcriber: engine.transcriber,
+            recorder,
+            control,
+            typist,
+            fed: 0,
+        }
+        .run()
+    })
+    .await
+    .map_err(|_| CommandError::Transcription("Transcription task panicked".to_string()))?
+}
+
+struct Dictation<F: Fn(&str) -> String> {
+    cursor: Cursor,
+    transcriber: Arc<Mutex<Option<Transcriber>>>,
+    recorder: Arc<Mutex<Option<AudioRecorder>>>,
+    control: Arc<Control>,
+    typist: Typist<F>,
+    /// Samples handed to the transcription so far.
+    fed: usize,
+}
+
+impl<F: Fn(&str) -> String> Dictation<F> {
+    fn run(mut self) -> CommandResult<DictationResult> {
+        let mut live = Live::new();
+        let mut ended = false;
+        while !self.control.cancelled.load(Ordering::SeqCst) {
+            if !ended {
+                ended = self.listen(&mut live);
+            }
+            let transcriber = &self.transcriber;
+            let step = live.step(|audio| match lock(transcriber).as_mut() {
+                Some(model) => model.transcribe_live(audio),
+                None => Err("No model loaded".to_string()),
+            });
+            let progressed = match step {
+                Ok(progressed) => progressed,
+                Err(e) if self.typist.typed().is_empty() => {
+                    return Err(CommandError::Transcription(e))
+                }
+                Err(e) => {
+                    // Keep what was typed so far for History.
+                    self.cursor.fail(e);
+                    break;
+                }
+            };
+
+            if ended && !progressed {
+                self.cursor.wait_for_keys();
+                let rest = self.typist.finish(&live.settled());
+                self.cursor.type_text(&rest);
+                break;
+            }
+            // Words that cannot be typed now come out together with the next ones.
+            if self.cursor.is_free() {
+                let text = self.typist.next(&live.settled(), &live.heard());
+                self.cursor.type_text(&text);
+            }
+            if !progressed {
+                std::thread::sleep(TICK);
+            }
+        }
+
+        Ok(DictationResult {
+            text: self.typist.typed().trim().to_string(),
+            duration_ms: duration_ms(self.fed),
+            error: self.cursor.error,
+        })
+    }
+
+    /// Take over new audio. Returns true when there will be no more.
+    fn listen(&mut self, live: &mut Live) -> bool {
+        // Looked at under one lock: ending a recording empties the recorder.
+        let recorder = lock(&self.recorder);
+        let recording = lock(&self.control.recording).take();
+        let ended = recording.is_some();
+        let new = match recording {
+            Some(all) => all.get(self.fed..).unwrap_or_default().to_vec(),
+            None => recorder.as_ref().map(|r| r.samples_since(self.fed)).unwrap_or_default(),
+        };
+        drop(recorder);
+        self.fed += new.len();
+        live.push(&new);
+        if ended {
+            live.end();
+        }
+        ended
+    }
+}
+
+/// The place in another application where the text goes.
+struct Cursor {
+    app: AppHandle,
+    injector: Arc<Mutex<TextInjector>>,
+    last: Option<Instant>,
+    /// What went wrong. The words still go to History.
+    error: Option<String>,
+}
+
+impl Cursor {
+    fn is_free(&self) -> bool {
+        !hotkey_blocks_typing() && self.last.map_or(true, |last| last.elapsed() >= PASTE_GAP)
+    }
+
+    fn wait_for_keys(&self) {
+        let started = Instant::now();
+        while !self.is_free() && started.elapsed() < KEY_RELEASE_TIMEOUT {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn type_text(&mut self, text: &str) {
+        let text: String = text
+            .chars()
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+            .collect();
+        if text.is_empty() || self.error.is_some() {
+            return;
+        }
+        // macOS accepts keyboard events from the main thread only.
+        let (sender, receiver) = mpsc::channel();
+        let (app, injector) = (self.app.clone(), self.injector.clone());
+        let sent = self.app.run_on_main_thread(move || {
+            let _ = sender.send(type_at_cursor(&app, &injector, &text));
+        });
+        let result = match sent {
+            Ok(()) => receiver
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_else(|_| Err("The application does not respond".to_string())),
+            Err(e) => Err(e.to_string()),
+        };
+        if let Err(e) = result {
+            self.fail(e);
+        }
+        self.last = Some(Instant::now());
+    }
+
+    fn fail(&mut self, error: String) {
+        warn!("Live typing stopped: {}", error);
+        self.error = Some(error);
+        let _ = self.app.emit("live-dictation-failed", ());
+    }
+}

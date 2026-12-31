@@ -55,6 +55,14 @@ impl Transcriber {
         }
     }
 
+    /// For a phrase that is still being spoken: same words, sooner where the engine allows it.
+    pub fn transcribe_live(&mut self, audio_samples: &[f32]) -> Result<String, String> {
+        match self {
+            Self::Whisper(transcriber) => transcriber.transcribe_live(audio_samples),
+            _ => self.transcribe(audio_samples),
+        }
+    }
+
     pub fn warm_up(&mut self) -> Result<(), String> {
         let dummy: Vec<f32> = vec![0.0; 16_000];
         match self {

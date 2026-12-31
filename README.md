@@ -17,6 +17,7 @@ Open-source, local-first voice typing for your desktop.
 
 - **Dictate anywhere** — global hotkeys, push-to-talk, toggle recording, and automatic insertion at the active cursor.
 - **Local transcription** — Whisper on macOS and Windows with downloadable models. No audio leaves your device by default.
+- **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
 - **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
 - **AI formatting** — clean up rough dictation with OpenAI, Anthropic, Gemini, or a custom OpenAI-compatible endpoint.
 - **Custom vocabulary** — define domain-specific terms that local models consistently mangle, and have them replaced automatically.

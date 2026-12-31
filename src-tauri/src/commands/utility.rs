@@ -1,5 +1,7 @@
 use crate::{CommandError, CommandResult};
 use log::{debug, warn};
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -39,6 +41,29 @@ pub fn validate_hotkey(hotkey: String) -> CommandResult<()> {
     parse_hotkey(&hotkey).map(|_| ()).map_err(CommandError::Hotkey)
 }
 
+enum KeyState {
+    Held,
+    LetGo(Instant),
+}
+
+/// The last hotkey event of a hotkey with Ctrl, Alt, Shift or Win/Cmd.
+static KEY_STATE: Mutex<Option<KeyState>> = Mutex::new(None);
+
+fn lock_key_state() -> MutexGuard<'static, Option<KeyState>> {
+    KEY_STATE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True while the user still presses Ctrl, Alt or the like for a hotkey. Text typed at that
+/// moment would arrive as shortcuts. The release event comes with the first key let go, so the
+/// others get a moment longer.
+pub(super) fn hotkey_blocks_typing() -> bool {
+    match &*lock_key_state() {
+        Some(KeyState::Held) => true,
+        Some(KeyState::LetGo(at)) => at.elapsed() < Duration::from_millis(200),
+        None => false,
+    }
+}
+
 /// Replace all registered hotkeys.
 ///
 /// Every hotkey that can be registered is, even when another one fails, so a bad translation
@@ -48,6 +73,8 @@ pub fn register_hotkey(
     app: AppHandle,
     registrations: Vec<HotkeyRegistration>,
 ) -> CommandResult<()> {
+    // The release of a hotkey that is not registered any more would never be reported.
+    *lock_key_state() = None;
     if let Err(e) = app.global_shortcut().unregister_all() {
         warn!("Failed to unregister existing shortcuts: {}", e);
     }
@@ -62,10 +89,15 @@ pub fn register_hotkey(
             }
         };
         let label = reg.label.clone();
+        let has_modifiers = !shortcut.mods.is_empty();
 
         let result = app
             .global_shortcut()
             .on_shortcut(shortcut, move |app, _shortcut, event| {
+                if has_modifiers {
+                    let held = event.state() == ShortcutState::Pressed;
+                    lock_key_state().replace(if held { KeyState::Held } else { KeyState::LetGo(Instant::now()) });
+                }
                 let name = match event.state() {
                     ShortcutState::Pressed => "hotkey-pressed",
                     ShortcutState::Released => "hotkey-released",
@@ -99,6 +131,7 @@ pub fn register_hotkey(
 
 #[tauri::command]
 pub fn unregister_hotkeys(app: AppHandle) -> CommandResult<()> {
+    *lock_key_state() = None;
     app.global_shortcut()
         .unregister_all()
         .map_err(|e| CommandError::Hotkey(format!("Failed to unregister hotkeys: {}", e)))?;

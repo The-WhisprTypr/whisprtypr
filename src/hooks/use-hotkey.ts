@@ -4,12 +4,14 @@ import {
   cancelRecording,
   executeShortcut,
   extractVoiceCommands,
+  finishLiveDictation,
   formatTextWithAi,
   hideRecordingOverlay,
   injectText,
   loadModel,
   onHotkeyPressed,
   onHotkeyReleased,
+  onLiveDictationFailed,
   onTrayStartRecording,
   onTrayStopRecording,
   postProcessText,
@@ -18,6 +20,7 @@ import {
   registerHotkey,
   showRecordingOverlay,
   splitDictation,
+  startLiveDictation,
   startRecording,
   unregisterHotkeys,
   type DictationPart,
@@ -34,6 +37,8 @@ type Mode = "dictation" | "translate";
 /** One press of the hotkey, from the microphone opening until it closes. */
 interface Session {
   mode: Mode;
+  /** The backend types the words while they are spoken. */
+  live: boolean;
   startedAt: number;
   /** Resolves to true once the microphone is recording, false when it could not start. */
   started: Promise<boolean>;
@@ -64,10 +69,16 @@ class Dictation {
     const { settings, setErrorMessage } = useAppStore.getState();
 
     setErrorMessage(null);
+    const live =
+      mode === "dictation" &&
+      settings.liveTypingEnabled &&
+      !settings.clipboardMode &&
+      !settings.selectedModelId.startsWith("cloud:");
     const session: Session = {
       mode,
+      live,
       startedAt: Date.now(),
-      started: startRecording().then(
+      started: this.open(live).then(
         () => true,
         (error) => {
           console.error("Failed to start recording:", error);
@@ -88,6 +99,17 @@ class Dictation {
     this.refresh();
     if (settings.playAudioFeedback) playFeedbackSound("start");
     void this.prepareModel(session);
+  }
+
+  private async open(live: boolean) {
+    await startRecording();
+    if (!live) return;
+    try {
+      await startLiveDictation();
+    } catch (error) {
+      await cancelRecording().catch(console.error);
+      throw error;
+    }
   }
 
   /** Load the model while the user speaks, and stop them early if it cannot be used. */
@@ -129,7 +151,7 @@ class Dictation {
     this.queue = this.queue.then(async () => {
       try {
         const spoken = await result;
-        if (spoken) await this.deliver(spoken, session.mode, heldMs);
+        if (spoken) await this.deliver(spoken, session, heldMs);
       } catch (error) {
         console.error("Dictation failed:", error);
         this.fail(error);
@@ -147,6 +169,7 @@ class Dictation {
     const { settings } = useAppStore.getState();
     if (settings.playAudioFeedback) playFeedbackSound("stop");
 
+    if (session.live) return await finishLiveDictation();
     return session.mode === "translate"
       ? await recordAndTranslate(
           settings.translationSourceLanguage,
@@ -156,17 +179,19 @@ class Dictation {
       : await recordAndTranscribe();
   }
 
-  private async deliver(spoken: DictationResult, mode: Mode, heldMs: number) {
+  private async deliver(spoken: DictationResult, { mode, live }: Session, heldMs: number) {
     const { settings, selectedModel, setLastTranscription } = useAppStore.getState();
     if (!spoken.text.trim()) {
+      if (spoken.error) throw new Error(spoken.error);
       if (heldMs < MIN_SPEECH_MS) return;
       if (spoken.duration_ms === 0) throw new Error("No audio recorded");
       this.notify("No speech heard");
       return;
     }
 
-    const parts =
-      mode === "translate"
+    const parts: DictationPart[] = live
+      ? [{ type: "text", text: spoken.text }]
+      : mode === "translate"
         ? await this.processTranslation(spoken.text)
         : await this.processDictation(spoken.text);
     const text = parts
@@ -188,6 +213,11 @@ class Dictation {
         );
       }
     }
+
+    if (spoken.error) {
+      throw new Error(`${dictationError(spoken.error)} Your text is in History.`);
+    }
+    if (live) return;
 
     try {
       for (const part of parts) {
@@ -362,6 +392,7 @@ export function useHotkey() {
       onHotkeyReleased(({ label }) => released(modeOf(label))),
       onTrayStartRecording(() => dictation.start("dictation")),
       onTrayStopRecording(() => dictation.finish()),
+      onLiveDictationFailed(() => dictation.finish()),
     ];
     subscriptions.forEach((s) => s.catch((e) => console.error("Failed to listen:", e)));
 

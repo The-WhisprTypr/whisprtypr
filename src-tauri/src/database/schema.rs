@@ -58,6 +58,7 @@ impl Database {
                 grammar_check_enabled INTEGER NOT NULL DEFAULT 1,
                 grammar_check_dialect TEXT NOT NULL DEFAULT 'american',
                 code_dictation_enabled INTEGER NOT NULL DEFAULT 0,
+                live_typing_enabled INTEGER NOT NULL DEFAULT 0,
                 input_device_name TEXT,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )",
@@ -170,6 +171,10 @@ impl Database {
             [],
         );
         let _ = conn.execute("ALTER TABLE settings ADD COLUMN input_device_name TEXT", []);
+        let _ = conn.execute(
+            "ALTER TABLE settings ADD COLUMN live_typing_enabled INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
 
         // Migration: Update default hotkeys if they are still the old ones
         // This ensures existing users get the new non-conflicting defaults

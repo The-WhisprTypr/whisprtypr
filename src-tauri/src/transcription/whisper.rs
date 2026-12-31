@@ -43,6 +43,21 @@ impl WhisperTranscriber {
     }
 
     pub fn transcribe(&self, audio_samples: &[f32]) -> Result<String, String> {
+        self.run(audio_samples, 0)
+    }
+
+    /// Whisper always works through 30 seconds, however short the speech is. Letting it look only
+    /// at the part that holds audio is several times faster, which live dictation needs.
+    pub fn transcribe_live(&self, audio_samples: &[f32]) -> Result<String, String> {
+        const POSITIONS_PER_SECOND: usize = 50;
+        const MARGIN_SECONDS: usize = 2;
+        let positions = audio_samples.len() * POSITIONS_PER_SECOND / 16_000
+            + MARGIN_SECONDS * POSITIONS_PER_SECOND;
+        // 0 means all of the 1500 positions.
+        self.run(audio_samples, if positions < 1500 { positions as i32 } else { 0 })
+    }
+
+    fn run(&self, audio_samples: &[f32], audio_ctx: i32) -> Result<String, String> {
         if audio_samples.is_empty() {
             return Err("No audio samples to transcribe".to_string());
         }
@@ -69,7 +84,7 @@ impl WhisperTranscriber {
         params.set_no_context(true);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        params.set_audio_ctx(0);
+        params.set_audio_ctx(audio_ctx);
 
         let num_threads = std::thread::available_parallelism()
             .map(|p| p.get() as i32)

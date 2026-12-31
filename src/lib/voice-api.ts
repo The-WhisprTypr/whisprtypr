@@ -132,11 +132,27 @@ export interface DictationResult {
   text: string;
   /** Length of the recording. */
   duration_ms: number;
+  /** Live dictation only: why it stopped before the end. */
+  error?: string | null;
 }
 
 /** Stop the microphone at once, then transcribe what was recorded. */
 export async function recordAndTranscribe(): Promise<DictationResult> {
   return await invoke<DictationResult>("record_and_transcribe");
+}
+
+/** Type what the running recording picks up while the user is still speaking. */
+export async function startLiveDictation(): Promise<void> {
+  return await invoke("start_live_dictation");
+}
+
+/** Stop the microphone and type the last words. The text returned is at the cursor already. */
+export async function finishLiveDictation(): Promise<DictationResult> {
+  return await invoke<DictationResult>("finish_live_dictation");
+}
+
+export async function onLiveDictationFailed(callback: () => void): Promise<UnlistenFn> {
+  return await listen("live-dictation-failed", () => callback());
 }
 
 export async function transcribeUrl(

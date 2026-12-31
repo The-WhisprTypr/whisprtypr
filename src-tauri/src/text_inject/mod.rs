@@ -21,6 +21,8 @@ pub struct TextInjector {
     enigo: Option<Enigo>,
     clipboard: Option<arboard::Clipboard>,
     pending: Option<PendingRestore>,
+    /// Number of pastes so far.
+    pastes: u64,
 }
 
 #[cfg(target_os = "macos")]
@@ -34,6 +36,7 @@ impl TextInjector {
             enigo: None,
             clipboard: None,
             pending: None,
+            pastes: 0,
         };
         // On macOS this is what makes the system ask for Accessibility access.
         if let Err(e) = injector.enigo() {
@@ -76,11 +79,11 @@ impl TextInjector {
             .map_err(|e| format!("Could not copy the text: {}", e))
     }
 
-    /// Paste text at the cursor. Returns true when `restore_clipboard` should be called once the
+    /// Paste text at the cursor. Returns a number to call `restore_clipboard` with once the
     /// target application has had time to read the clipboard.
-    pub fn inject_text(&mut self, text: &str) -> Result<bool, String> {
+    pub fn inject_text(&mut self, text: &str) -> Result<Option<u64>, String> {
         if text.is_empty() {
-            return Ok(false);
+            return Ok(None);
         }
         // Check this before touching the clipboard, so a missing permission changes nothing.
         self.enigo()?;
@@ -96,13 +99,14 @@ impl TextInjector {
                     .or_else(|| clipboard.get_image().ok().map(|i| Clip::Image(i.to_owned_img()))),
             };
 
-            if clipboard.set_text(text).is_ok() {
+            if set_passing_text(clipboard, text).is_ok() {
                 self.pending = previous.map(|previous| PendingRestore {
                     pasted: text.to_string(),
                     previous,
                 });
+                self.pastes += 1;
                 keyboard::paste(self.enigo()?)?;
-                return Ok(self.pending.is_some());
+                return Ok(self.pending.is_some().then_some(self.pastes));
             }
         }
 
@@ -110,11 +114,15 @@ impl TextInjector {
             .text(text)
             .map_err(|e| format!("Failed to inject text: {}", e))?;
 
-        Ok(false)
+        Ok(None)
     }
 
-    /// Give the user their clipboard back, unless something else was copied in the meantime.
-    pub fn restore_clipboard(&mut self) {
+    /// Give the user their clipboard back, unless something else was copied in the meantime or a
+    /// later paste still needs it.
+    pub fn restore_clipboard(&mut self, paste: u64) {
+        if paste != self.pastes {
+            return;
+        }
         let Some(pending) = self.pending.take() else {
             return;
         };
@@ -136,4 +144,21 @@ impl TextInjector {
     pub fn execute_shortcut(&mut self, shortcut: &str) -> Result<(), String> {
         keyboard::shortcut(self.enigo()?, shortcut)
     }
+}
+
+/// Put text on the clipboard for a paste, without leaving it in the clipboard history.
+fn set_passing_text(clipboard: &mut arboard::Clipboard, text: &str) -> Result<(), arboard::Error> {
+    #[cfg(target_os = "linux")]
+    use arboard::SetExtLinux as _;
+    #[cfg(target_os = "macos")]
+    use arboard::SetExtApple as _;
+    #[cfg(windows)]
+    use arboard::SetExtWindows as _;
+
+    let set = clipboard.set();
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let set = set.exclude_from_history();
+    #[cfg(windows)]
+    let set = set.exclude_from_history().exclude_from_cloud();
+    set.text(text)
 }
