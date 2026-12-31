@@ -12,13 +12,15 @@ use std::time::{Duration, Instant};
 use whisprtypr_lib::downloader::ModelDownloader;
 use whisprtypr_lib::live::{format::Typist, Care, Live};
 use whisprtypr_lib::transcription::{Transcriber, TINYASR_MODEL_ID};
+use whisprtypr_lib::utils::is_model_language_supported;
 
 const RATE: f64 = 16_000.0;
 
 fn words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split_whitespace()
-        .map(|w| w.trim_matches(|c: char| c.is_ascii_punctuation() || c == '।').to_string())
+        .flat_map(|w| w.split(['-', '–', '—', '’', '\'']))
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && !('\u{0980}'..='\u{09FF}').contains(&c) || c == '।').to_string())
         .filter(|w| !w.is_empty())
         .collect()
 }
@@ -96,6 +98,97 @@ fn dictate(model: &mut Transcriber, audio: &[f32]) -> (String, usize) {
     }
 }
 
+/// Recordings with a known text: MODEL_CLIPS/<language>/<name>.wav and .txt
+fn clips(language: &str) -> Vec<(Vec<f32>, String)> {
+    let dir = PathBuf::from(std::env::var("MODEL_CLIPS").expect("MODEL_CLIPS")).join(language);
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map(|entries| entries.map(|e| e.unwrap().path()).collect())
+        .unwrap_or_default();
+    files.retain(|f| f.extension().is_some_and(|e| e == "wav"));
+    files.sort();
+    files
+        .iter()
+        .map(|f| {
+            let samples = whisprtypr_lib::utils::read_audio_file(f).unwrap();
+            (samples, std::fs::read_to_string(f.with_extension("txt")).unwrap())
+        })
+        .collect()
+}
+
+async fn load(downloader: &ModelDownloader, id: &str, language: &str) -> Transcriber {
+    if id == TINYASR_MODEL_ID {
+        downloader.download_tinyasr(language, |_| {}).await.unwrap();
+    } else if !downloader.is_model_downloaded(id) {
+        downloader.download_model(id, |_| {}).await.unwrap();
+        assert!(downloader.is_model_downloaded(id), "{id} is not complete");
+    }
+    let path = downloader.get_model_path(id);
+    let mut model = Transcriber::new(id, &path.to_string_lossy(), language).unwrap();
+    model.warm_up().unwrap();
+    model
+}
+
+/// Prints how many words each model gets wrong and how long it takes, in every language it
+/// supports of those in MODEL_LANGUAGES (en,bn,fr).
+#[tokio::test]
+#[ignore = "downloads real models"]
+async fn every_model_transcribes_well() {
+    let models = std::env::var("LIVE_MODELS").expect("LIVE_MODELS");
+    let languages = std::env::var("MODEL_LANGUAGES").unwrap_or_else(|_| "en,bn,fr".to_string());
+    let temp = tempfile::tempdir().unwrap();
+    let dir = std::env::var("LIVE_MODELS_DIR").map_or(temp.path().to_path_buf(), PathBuf::from);
+    let downloader = ModelDownloader::new(dir);
+
+    for id in models.split(',') {
+        for language in languages.split(',') {
+            let clips = clips(language);
+            if clips.is_empty() || !is_model_language_supported(id, language) {
+                continue;
+            }
+            let loading = Instant::now();
+            let mut model = load(&downloader, id, language).await;
+            println!("\n=== {id} {language}, ready after {:.0} s", loading.elapsed().as_secs_f64());
+
+            let (mut wrong, mut total, mut seconds, mut busy) = (0, 0, 0.0, 0.0);
+            for (index, (samples, expected)) in clips.iter().enumerate() {
+                let started = Instant::now();
+                let text = model.transcribe(samples).unwrap();
+                busy += started.elapsed().as_secs_f64();
+                seconds += samples.len() as f64 / RATE;
+                let expected = words(expected);
+                wrong += differences(&words(&text), &expected);
+                total += expected.len();
+                if index < 3 {
+                    println!("  said:  {}\n  heard: {text}", expected.join(" "));
+                }
+            }
+
+            // All clips in one recording: some models stop writing in the middle.
+            let pause = vec![0.0; RATE as usize / 2];
+            let long: Vec<f32> = clips.iter().flat_map(|(s, _)| [&s[..], &pause[..]].concat()).collect();
+            let expected: Vec<String> = clips.iter().flat_map(|(_, t)| words(t)).collect();
+            let long_wrong = differences(&words(&model.transcribe(&long).unwrap()), &expected);
+
+            let live: Vec<f32> = clips.iter().take(3).flat_map(|(s, _)| [&s[..], &pause[..]].concat()).collect();
+            let expected: Vec<String> = clips.iter().take(3).flat_map(|(_, t)| words(t)).collect();
+            let (typed, before_end) = dictate(&mut model, &live);
+            let live_wrong = differences(&words(&typed), &expected);
+            println!("  typed live: {typed}");
+
+            println!(
+                "SCORE {id} {language}: {:.1}% wrong, {:.2} s per second of speech, \
+                 {:.1}% wrong in one {:.0} s recording, live {:.1}% wrong with {before_end} of {} words before the end",
+                100.0 * wrong as f64 / total as f64,
+                busy / seconds,
+                100.0 * long_wrong as f64 / total as f64,
+                long.len() as f64 / RATE,
+                100.0 * live_wrong as f64 / expected.len() as f64,
+                expected.len(),
+            );
+        }
+    }
+}
+
 #[tokio::test]
 #[ignore = "downloads real models"]
 async fn words_arrive_while_speaking() {
@@ -116,16 +209,7 @@ async fn words_arrive_while_speaking() {
     let mut problems = Vec::new();
     for id in models.split(',') {
         println!("\n=== {id}");
-        if !downloader.is_model_downloaded(id) {
-            if id == TINYASR_MODEL_ID {
-                downloader.download_tinyasr(&language, |_| {}).await.unwrap();
-            } else {
-                downloader.download_model(id, |_| {}).await.unwrap();
-            }
-        }
-        let path = downloader.get_model_path(id);
-        let mut model = Transcriber::new(id, &path.to_string_lossy(), &language).unwrap();
-        model.warm_up().unwrap();
+        let mut model = load(&downloader, id, &language).await;
         let reading = Instant::now();
         let whole = model.transcribe(&audio).unwrap();
         println!("  whole recording in {:.2} s: {whole}", reading.elapsed().as_secs_f64());

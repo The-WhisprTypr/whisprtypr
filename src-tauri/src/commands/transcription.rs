@@ -7,7 +7,7 @@ use crate::{
     transcription::{Transcriber, TINYASR_MODEL_ID},
     utils::{
         is_model_language_supported, is_valid_language_code, path_has_extension, read_audio_file,
-        sanitize_url, AUDIO_FILE_EXTENSIONS,
+        sanitize_url, split_at_pauses, AUDIO_FILE_EXTENSIONS,
     },
     CommandError, CommandResult, DbState, DownloaderState, LicenseManagerState, RecorderState,
     TranscriberState, TranscriptionCancelState, TranscriptionRateLimiter,
@@ -200,33 +200,6 @@ impl DictationResult {
 
 pub(super) fn duration_ms(samples: usize) -> u64 {
     samples as u64 * 1000 / 16_000
-}
-
-/// Split long audio at the quietest moment near each chunk end.
-pub fn split_at_pauses(samples: &[f32], chunk: usize, search: usize) -> Vec<&[f32]> {
-    const FRAME: usize = 1_600; // 100 ms
-    let mut chunks = Vec::new();
-    let mut rest = samples;
-    while rest.len() > chunk + search {
-        let from = chunk.saturating_sub(search);
-        let quietest = (from..chunk)
-            .step_by(FRAME)
-            .min_by(|&a, &b| {
-                let energy = |start: usize| -> f32 {
-                    rest[start..(start + FRAME).min(rest.len())]
-                        .iter()
-                        .map(|s| s * s)
-                        .sum()
-                };
-                energy(a).total_cmp(&energy(b))
-            })
-            .unwrap_or(chunk);
-        let (head, tail) = rest.split_at((quietest + FRAME / 2).max(1));
-        chunks.push(head);
-        rest = tail;
-    }
-    chunks.push(rest);
-    chunks
 }
 
 /// Everything needed to turn audio into text.

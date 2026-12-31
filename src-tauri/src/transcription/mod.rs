@@ -1,11 +1,14 @@
+pub mod cohere;
 pub mod models;
 pub mod parakeet;
 pub mod qwen3;
 pub mod tinyasr;
 pub mod whisper;
 
+pub use cohere::CohereTranscriber;
 pub use models::{
-    get_model_filename, get_model_url, get_parakeet_files, get_qwen3_asr_files, ParakeetFile,
+    get_directory_files, get_model_filename, get_model_sha256, get_model_url, get_parakeet_files,
+    get_qwen3_asr_files, get_weight_sizes, ParakeetFile, LOCAL_MODEL_IDS,
 };
 pub use parakeet::configure_ort_acceleration;
 pub use parakeet::ParakeetTranscriber;
@@ -18,11 +21,33 @@ pub use whisper::WhisperTranscriber;
 
 use qwen3::Qwen3AsrTranscriber;
 
+/// Longest stretch for models that write a limited number of words per call, and lose the rest.
+const PIECE_SAMPLES: usize = 16_000 * 30;
+
+/// Transcribe long audio piece by piece, cut at pauses.
+fn in_pieces(
+    audio_samples: &[f32],
+    mut transcribe: impl FnMut(&[f32]) -> Result<String, String>,
+) -> Result<String, String> {
+    if audio_samples.is_empty() {
+        return Err("No audio samples to transcribe".to_string());
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for piece in crate::utils::split_at_pauses(audio_samples, PIECE_SAMPLES, 16_000 * 8) {
+        let text = transcribe(piece)?;
+        if !text.trim().is_empty() {
+            parts.push(text.trim().to_string());
+        }
+    }
+    Ok(parts.join(" "))
+}
+
 pub enum Transcriber {
     Whisper(WhisperTranscriber),
     Parakeet(ParakeetTranscriber),
     Qwen3Asr(Box<Qwen3AsrTranscriber>),
     TinyAsr(Box<TinyAsrTranscriber>),
+    Cohere(Box<CohereTranscriber>),
 }
 
 impl Transcriber {
@@ -33,6 +58,10 @@ impl Transcriber {
             )?)))
         } else if model_id == TINYASR_MODEL_ID {
             Ok(Self::TinyAsr(Box::new(TinyAsrTranscriber::new(
+                model_id, model_path, language,
+            )?)))
+        } else if model_id.starts_with("cohere-") {
+            Ok(Self::Cohere(Box::new(CohereTranscriber::new(
                 model_id, model_path, language,
             )?)))
         } else if model_id.starts_with("parakeet-") {
@@ -52,6 +81,7 @@ impl Transcriber {
             Self::Parakeet(transcriber) => transcriber.transcribe(audio_samples),
             Self::Qwen3Asr(transcriber) => transcriber.transcribe(audio_samples),
             Self::TinyAsr(transcriber) => transcriber.transcribe(audio_samples),
+            Self::Cohere(transcriber) => transcriber.transcribe(audio_samples),
         }
     }
 
@@ -70,6 +100,7 @@ impl Transcriber {
             Self::Parakeet(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
             Self::Qwen3Asr(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
             Self::TinyAsr(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
+            Self::Cohere(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
         }
     }
 
@@ -79,6 +110,7 @@ impl Transcriber {
             Self::Parakeet(transcriber) => transcriber.set_language(language),
             Self::Qwen3Asr(transcriber) => transcriber.set_language(language),
             Self::TinyAsr(transcriber) => transcriber.set_language(language),
+            Self::Cohere(transcriber) => transcriber.set_language(language),
         }
     }
 
@@ -88,6 +120,7 @@ impl Transcriber {
             Self::Parakeet(t) => &t.language,
             Self::Qwen3Asr(t) => &t.language,
             Self::TinyAsr(t) => &t.language,
+            Self::Cohere(t) => &t.language,
         }
     }
 
@@ -97,6 +130,7 @@ impl Transcriber {
             Self::Parakeet(t) => &t.model_id,
             Self::Qwen3Asr(t) => &t.model_id,
             Self::TinyAsr(t) => &t.model_id,
+            Self::Cohere(t) => &t.model_id,
         }
     }
 }

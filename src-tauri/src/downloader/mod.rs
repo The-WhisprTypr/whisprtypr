@@ -139,25 +139,7 @@ impl ModelDownloader {
     }
 
     pub fn get_downloaded_models(&self) -> Vec<String> {
-        let models = [
-            "tiny",
-            "base",
-            "small",
-            "medium",
-            "large",
-            "large-v3",
-            "large-v3-turbo",
-            "tiny.en",
-            "base.en",
-            "small.en",
-            "medium.en",
-            "distil-small.en",
-            "parakeet-v2",
-            "parakeet-v3",
-            "qwen3-asr-0.6b",
-            "tinyasr",
-        ];
-        models
+        crate::transcription::LOCAL_MODEL_IDS
             .iter()
             .filter(|&&id| self.is_model_downloaded(id))
             .map(|&s| s.to_string())

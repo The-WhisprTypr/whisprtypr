@@ -181,6 +181,7 @@ impl<F: Fn(&str) -> String> Dictation<F> {
     fn run(mut self) -> CommandResult<DictationResult> {
         let mut live = Live::new();
         let mut ended = false;
+        let mut untyped = false;
         while !self.control.cancelled.load(Ordering::SeqCst) {
             if !ended {
                 ended = self.listen(&mut live);
@@ -210,7 +211,9 @@ impl<F: Fn(&str) -> String> Dictation<F> {
                 break;
             }
             // Words that cannot be typed now come out together with the next ones.
-            if self.cursor.is_free() {
+            untyped |= progressed;
+            if untyped && self.cursor.is_free() {
+                untyped = false;
                 let text = self.typist.next(&live.settled(), &live.heard());
                 self.cursor.type_text(&text);
             }

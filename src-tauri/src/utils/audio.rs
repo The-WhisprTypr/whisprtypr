@@ -152,3 +152,30 @@ pub fn interleaved_to_mono(samples: &[f32], channels: usize) -> Vec<f32> {
         samples.to_vec()
     }
 }
+
+/// Split long audio at the quietest moment near each chunk end.
+pub fn split_at_pauses(samples: &[f32], chunk: usize, search: usize) -> Vec<&[f32]> {
+    const FRAME: usize = 1_600; // 100 ms
+    let mut chunks = Vec::new();
+    let mut rest = samples;
+    while rest.len() > chunk + search {
+        let from = chunk.saturating_sub(search);
+        let quietest = (from..chunk)
+            .step_by(FRAME)
+            .min_by(|&a, &b| {
+                let energy = |start: usize| -> f32 {
+                    rest[start..(start + FRAME).min(rest.len())]
+                        .iter()
+                        .map(|s| s * s)
+                        .sum()
+                };
+                energy(a).total_cmp(&energy(b))
+            })
+            .unwrap_or(chunk);
+        let (head, tail) = rest.split_at((quietest + FRAME / 2).max(1));
+        chunks.push(head);
+        rest = tail;
+    }
+    chunks.push(rest);
+    chunks
+}

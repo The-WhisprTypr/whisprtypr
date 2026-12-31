@@ -305,6 +305,15 @@ impl Live {
     ) -> Result<Vec<Unit>, String> {
         let first = self.levels.iter().position(|l| self.is_speech(*l)).unwrap_or(0) * FRAME;
         let audio = &self.window[first.saturating_sub(PADDING).min(until)..until.min(self.window.len())];
+        let mut padded = Vec::new();
+        let audio = if audio.len() < MIN_WINDOW {
+            // A single short word. Silence after it is what the models expect.
+            padded.extend_from_slice(audio);
+            padded.resize(MIN_WINDOW, 0.0);
+            &padded[..]
+        } else {
+            audio
+        };
         let started = Instant::now();
         let text = transcribe(audio, Care::Quick)?;
         let took = started.elapsed().as_secs_f64();

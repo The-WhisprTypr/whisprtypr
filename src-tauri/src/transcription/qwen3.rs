@@ -65,10 +65,10 @@ impl Qwen3AsrTranscriber {
     }
 
     pub fn transcribe(&self, audio_samples: &[f32]) -> Result<String, String> {
-        if audio_samples.is_empty() {
-            return Err("No audio samples to transcribe".to_string());
-        }
+        super::in_pieces(audio_samples, |piece| self.transcribe_piece(piece))
+    }
 
+    fn transcribe_piece(&self, audio_samples: &[f32]) -> Result<String, String> {
         let mut options = TranscribeOptions::default();
         if !self.language.is_empty() && self.language != "auto" {
             options = options.with_language(qwen3_language_name(&self.language));

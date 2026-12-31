@@ -332,25 +332,7 @@ pub fn is_model_downloaded(
     downloader: State<DownloaderState>,
     model_id: String,
 ) -> CommandResult<bool> {
-    const VALID_MODEL_IDS: &[&str] = &[
-        "tiny",
-        "base",
-        "small",
-        "medium",
-        "large",
-        "large-v3",
-        "large-v3-turbo",
-        "tiny.en",
-        "base.en",
-        "small.en",
-        "medium.en",
-        "distil-small.en",
-        "parakeet-v2",
-        "parakeet-v3",
-        "qwen3-asr-0.6b",
-        "tinyasr",
-    ];
-    if !VALID_MODEL_IDS.contains(&model_id.as_str()) {
+    if !crate::transcription::LOCAL_MODEL_IDS.contains(&model_id.as_str()) {
         return Err(CommandError::Database(
             rusqlite::Error::InvalidParameterName("Invalid model ID".to_string()),
         ));
@@ -368,25 +350,7 @@ pub fn get_model_path(
     downloader: State<DownloaderState>,
     model_id: String,
 ) -> CommandResult<String> {
-    const VALID_MODEL_IDS: &[&str] = &[
-        "tiny",
-        "base",
-        "small",
-        "medium",
-        "large",
-        "large-v3",
-        "large-v3-turbo",
-        "tiny.en",
-        "base.en",
-        "small.en",
-        "medium.en",
-        "distil-small.en",
-        "parakeet-v2",
-        "parakeet-v3",
-        "qwen3-asr-0.6b",
-        "tinyasr",
-    ];
-    if !VALID_MODEL_IDS.contains(&model_id.as_str()) {
+    if !crate::transcription::LOCAL_MODEL_IDS.contains(&model_id.as_str()) {
         return Err(CommandError::Database(
             rusqlite::Error::InvalidParameterName("Invalid model ID".to_string()),
         ));

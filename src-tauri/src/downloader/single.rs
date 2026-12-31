@@ -1,5 +1,6 @@
 use crate::downloader::{DownloadProgress, ModelDownloader};
 use futures_util::StreamExt;
+use sha2::{Digest, Sha256};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use tokio::fs;
@@ -14,22 +15,11 @@ pub async fn download_model_inner<F>(
 where
     F: Fn(DownloadProgress) + Send + 'static,
 {
-    if crate::transcription::get_parakeet_files(model_id).is_some() {
+    if crate::transcription::get_directory_files(model_id).is_some() {
         return crate::downloader::directory::download_directory_model(
             downloader,
             model_id,
-            "Parakeet",
-            progress_callback,
-            cancel_token,
-        )
-        .await;
-    }
-
-    if crate::transcription::get_qwen3_asr_files(model_id).is_some() {
-        return crate::downloader::directory::download_directory_model(
-            downloader,
             model_id,
-            "Qwen3-ASR",
             progress_callback,
             cancel_token,
         )
@@ -77,6 +67,7 @@ where
         .map_err(|e| format!("Failed to create temp file: {}", e))?;
 
     let mut stream = response.bytes_stream();
+    let mut hasher = Sha256::new();
 
     while let Some(chunk) = stream.next().await {
         if ModelDownloader::is_cancelled(&cancel_token) {
@@ -91,6 +82,7 @@ where
             .await
             .map_err(|e| format!("Failed to write chunk: {}", e))?;
 
+        hasher.update(&chunk);
         downloaded += chunk.len() as u64;
 
         let percentage = if total_size > 0 {
@@ -110,6 +102,14 @@ where
     file.flush()
         .await
         .map_err(|e| format!("Failed to flush file: {}", e))?;
+
+    drop(file);
+
+    let expected = crate::transcription::get_model_sha256(model_id);
+    if expected.is_some_and(|sha256| hex::encode(hasher.finalize()) != sha256) {
+        let _ = fs::remove_file(&temp_path).await;
+        return Err("The downloaded file is damaged. Please try again.".to_string());
+    }
 
     fs::rename(&temp_path, &model_path)
         .await

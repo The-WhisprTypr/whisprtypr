@@ -55,13 +55,19 @@ pub mod text {
         "tr", "hi", "ms", "nl", "sv", "da", "fi", "pl", "cs", "fil", "fa", "el", "hu", "mk", "ro",
     ];
 
+    const COHERE_LANGUAGES: &[&str] = &[
+        "en", "de", "fr", "it", "es", "pt", "el", "nl", "pl", "ar", "vi", "zh", "ja", "ko",
+    ];
+
     pub fn is_model_language_supported(model_id: &str, language: &str) -> bool {
         match model_id {
             "tiny.en" | "base.en" | "small.en" | "medium.en" | "distil-small.en"
             | "parakeet-v2" => language == "en",
             "parakeet-v3" => language == "auto" || PARAKEET_V3_LANGUAGES.contains(&language),
             "tinyasr" => crate::transcription::tinyasr_pack(language).is_some(),
-            "qwen3-asr-0.6b" => language == "auto" || QWEN3_ASR_LANGUAGES.contains(&language),
+            "medium-bn" => language == "bn",
+            "cohere-transcribe" => COHERE_LANGUAGES.contains(&language),
+            "qwen3-asr-0.6b" | "qwen3-asr-1.7b" => language == "auto" || QWEN3_ASR_LANGUAGES.contains(&language),
             _ => language == "auto" || is_valid_language_code(language),
         }
     }
