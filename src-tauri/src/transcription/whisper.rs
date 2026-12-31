@@ -43,7 +43,7 @@ impl WhisperTranscriber {
     }
 
     pub fn transcribe(&self, audio_samples: &[f32]) -> Result<String, String> {
-        self.run(audio_samples, None)
+        super::in_pieces(audio_samples, |piece| self.run(piece, None))
     }
 
     /// Whisper always works through 30 seconds, however short the speech is. Letting it look only

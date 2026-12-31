@@ -179,3 +179,14 @@ pub fn split_at_pauses(samples: &[f32], chunk: usize, search: usize) -> Vec<&[f3
     chunks.push(rest);
     chunks
 }
+
+/// True when no part of the audio is louder than the noise floor of a muted microphone.
+/// Whisper invents words such as "you" or "Thank you" when it is given silence.
+pub fn is_silent(samples: &[f32]) -> bool {
+    const FRAME: usize = 480; // 30 ms
+    const THRESHOLD: f32 = 0.0008; // about -62 dBFS
+    samples.chunks(FRAME).all(|frame| {
+        let energy: f32 = frame.iter().map(|s| s * s).sum();
+        (energy / frame.len() as f32).sqrt() < THRESHOLD
+    })
+}

@@ -6,7 +6,7 @@ use crate::{
     downloader::ModelDownloader,
     transcription::{Transcriber, TINYASR_MODEL_ID},
     utils::{
-        is_model_language_supported, is_valid_language_code, path_has_extension, read_audio_file,
+        is_model_language_supported, is_silent, is_valid_language_code, path_has_extension, read_audio_file,
         sanitize_url, split_at_pauses, AUDIO_FILE_EXTENSIONS,
     },
     CommandError, CommandResult, DbState, DownloaderState, LicenseManagerState, RecorderState,
@@ -307,17 +307,6 @@ async fn transcribe_samples(
     }
 
     Ok(parts.join(" "))
-}
-
-/// True when no part of the audio is louder than the noise floor of a muted microphone.
-/// Whisper invents words such as "you" or "Thank you" when it is given silence.
-fn is_silent(samples: &[f32]) -> bool {
-    const FRAME: usize = 480; // 30 ms
-    const THRESHOLD: f32 = 0.0008; // about -62 dBFS
-    samples.chunks(FRAME).all(|frame| {
-        let energy: f32 = frame.iter().map(|s| s * s).sum();
-        (energy / frame.len() as f32).sqrt() < THRESHOLD
-    })
 }
 
 const CANCELLED: &str = "Transcription cancelled";

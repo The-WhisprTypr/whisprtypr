@@ -64,10 +64,10 @@ impl ParakeetTranscriber {
     }
 
     pub fn transcribe(&mut self, audio_samples: &[f32]) -> Result<String, String> {
-        if audio_samples.is_empty() {
-            return Err("No audio samples to transcribe".to_string());
-        }
+        super::in_pieces(audio_samples, |piece| self.transcribe_piece(piece))
+    }
 
+    fn transcribe_piece(&mut self, audio_samples: &[f32]) -> Result<String, String> {
         let result: TranscriptionResult = self
             .model
             .transcribe_with(

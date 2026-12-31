@@ -21,10 +21,14 @@ pub use whisper::WhisperTranscriber;
 
 use qwen3::Qwen3AsrTranscriber;
 
-/// Longest stretch for models that write a limited number of words per call, and lose the rest.
-const PIECE_SAMPLES: usize = 16_000 * 30;
+/// Pieces of 18 to 24 seconds, the last one up to 29.
+const PIECE_SAMPLES: usize = 16_000 * 24;
+const PIECE_SEARCH: usize = 16_000 * 5;
 
 /// Transcribe long audio piece by piece, cut at pauses.
+///
+/// The models are trained on up to 30 seconds. Given more, Parakeet and Whisper skip whole
+/// sentences, and Qwen3 and Cohere stop after a number of words.
 fn in_pieces(
     audio_samples: &[f32],
     mut transcribe: impl FnMut(&[f32]) -> Result<String, String>,
@@ -33,7 +37,10 @@ fn in_pieces(
         return Err("No audio samples to transcribe".to_string());
     }
     let mut parts: Vec<String> = Vec::new();
-    for piece in crate::utils::split_at_pauses(audio_samples, PIECE_SAMPLES, 16_000 * 8) {
+    for piece in crate::utils::split_at_pauses(audio_samples, PIECE_SAMPLES, PIECE_SEARCH) {
+        if crate::utils::is_silent(piece) {
+            continue;
+        }
         let text = transcribe(piece)?;
         if !text.trim().is_empty() {
             parts.push(text.trim().to_string());

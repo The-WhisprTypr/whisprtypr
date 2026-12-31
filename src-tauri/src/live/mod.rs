@@ -24,6 +24,8 @@ const fn seconds(tenths: usize) -> usize {
 const STEP: usize = seconds(4);
 /// Models hear very short clips badly.
 const MIN_WINDOW: usize = seconds(10);
+/// The first words of a phrase are heard wrong most often, so none are settled before this.
+const MIN_CERTAIN: usize = seconds(18);
 /// Silence after which everything said so far is settled.
 const PAUSE: usize = seconds(5);
 /// Silence after which the sentence is over and the next one starts afresh.
@@ -268,7 +270,11 @@ impl Live {
             return Ok(false);
         }
         let words = self.read(length, &mut transcribe)?;
-        self.settle(words, false);
+        if length < MIN_CERTAIN && self.finished_phrase() {
+            self.guess = words;
+        } else {
+            self.settle(words, false);
+        }
         self.read_until = length;
         Ok(true)
     }
