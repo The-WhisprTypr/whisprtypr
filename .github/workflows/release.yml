@@ -88,7 +88,8 @@ jobs:
             args: "--target x86_64-apple-darwin --bundles dmg,app"
           - platform: "windows-latest"
             args: "--bundles nsis,msi"
-          - platform: "ubuntu-latest"
+          # Programs built on a newer Ubuntu do not start on this one.
+          - platform: "ubuntu-24.04"
             args: "--bundles appimage,deb"
 
     runs-on: ${{ matrix.platform }}
@@ -108,7 +109,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.platform == 'ubuntu-latest' && 'x86_64-unknown-linux-gnu' || '' }}
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.platform == 'ubuntu-24.04' && 'x86_64-unknown-linux-gnu' || '' }}
 
       - name: Setup libclang for bindgen (macOS)
         if: matrix.platform == 'macos-latest'
@@ -188,7 +189,7 @@ jobs:
           $config | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $configPath -Encoding utf8
 
       - name: Setup Linux dependencies
-        if: matrix.platform == 'ubuntu-latest'
+        if: matrix.platform == 'ubuntu-24.04'
         run: |
           sudo apt-get update
           # Tauri 2.x needs webkit2gtk. The package version differs by
@@ -251,6 +252,10 @@ jobs:
           releaseId: ${{ needs.create-release.outputs.release_id }}
           args: ${{ matrix.args }}
           includeUpdaterJson: false
+
+      - name: Check which Linux systems can run it
+        if: matrix.platform == 'ubuntu-24.04'
+        run: scripts/check-glibc.sh src-tauri/target/release/whisprtypr
 
       # A Mac app that does not open must not be published.
       - name: Open the app (macOS)

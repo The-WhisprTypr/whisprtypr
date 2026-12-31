@@ -116,7 +116,7 @@ jobs:
 
   build-linux:
     name: Build (Linux)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
@@ -147,6 +147,7 @@ jobs:
         run: echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm tauri build --bundles appimage,deb --verbose --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - run: scripts/check-glibc.sh src-tauri/target/release/whisprtypr
 
   build-windows:
     name: Build (Windows)

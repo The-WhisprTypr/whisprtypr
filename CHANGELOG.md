@@ -6,6 +6,11 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ## Unreleased
 
+## 1.1.1
+
+### Fixed
+- Version 1.1.0 needed a newer Linux than most people have and did not start on Ubuntu 24.04. It runs there again. Windows and macOS are not affected.
+
 ## 1.1.0
 
 ### Added
