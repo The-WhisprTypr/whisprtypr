@@ -4,6 +4,11 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
+## Unreleased
+
+### Added
+- **TinyASR (Telegram)**: New local model for 75 languages, including Bengali. Runs on any CPU and downloads one ~35 MB pack per group of languages, when that language is first chosen.
+
 ## 1.0.1
 
 ### Fixed

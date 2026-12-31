@@ -86,7 +86,7 @@ Requirements: 64-bit Windows 10 build 19041 or later, or Windows 11.
 | Desktop shell | Tauri v2 (windowing, menus, updater, permissions, packaging) |
 | Frontend | React 19, TypeScript, Tailwind CSS |
 | Backend | Rust (audio recording, transcription orchestration, hotkeys, history, cursor insertion) |
-| Local engines | Whisper on macOS and Windows; Parakeet on Apple Silicon |
+| Local engines | Whisper on macOS and Windows; Parakeet on Apple Silicon; [TinyASR](https://github.com/dkaraush/tinyasr) (CPU, 75 languages) |
 | Cloud engines | Groq, OpenAI, Deepgram, Mistral |
 
 ## Build from Source

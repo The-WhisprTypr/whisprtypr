@@ -150,6 +150,7 @@ pub fn get_qwen3_asr_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
 pub fn get_model_filename(model_id: &str) -> String {
     match model_id {
         "qwen3-asr-0.6b" => "qwen3-asr-0.6b".to_string(),
+        "tinyasr" => "tinyasr".to_string(),
         "parakeet-v3" => "parakeet-tdt-0.6b-v3-int8".to_string(),
         "parakeet-v2" => "parakeet-tdt-0.6b-v2-int8".to_string(),
         "distil-small.en" => "ggml-distil-small.en.bin".to_string(),

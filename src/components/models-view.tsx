@@ -47,6 +47,7 @@ import {
     getModelCategories,
     getModelLanguageLabel,
     getModelLanguageOptions,
+    hasLanguagePacks,
     isLanguageSupportedByModel,
     LANGUAGE_NAMES,
     type ModelBadgeCategory,
@@ -162,28 +163,30 @@ export function ModelsView(_props: ModelsViewProps) {
     }
   };
 
-  const handleDownloadModel = async (model: WhisperModel) => {
-    if (downloadingModelId || deletingModelId) return;
+  const getLanguageFor = (model: WhisperModel) =>
+    isLanguageSupportedByModel(model, settings.language)
+      ? settings.language
+      : getDefaultLanguageForModel(model);
 
+  const installModel = async (
+    model: WhisperModel,
+    language: string
+  ): Promise<"installed" | "canceled" | "failed"> => {
     try {
       setRowError(model.id, null);
       setDownloadingModelId(model.id);
       setCancelingModelId(null);
       setDownloadProgress(0);
 
-      const modelPath = await downloadModel(model.id);
+      const modelPath = await downloadModel(model.id, language);
       markModelDownloaded(model.id, modelPath);
-      if (!selectedModel) {
-        setSelectedModel({ ...model, downloaded: true });
-        updateSettings({ language: getDefaultLanguageForModel(model) });
-      }
-      toastSuccess("Model downloaded", `${model.name} is ready to use`);
+      return "installed";
     } catch (err) {
       const message = getErrorMessage(err);
       console.error("Download failed:", err);
       if (message.toLowerCase().includes("cancelled")) {
         toastSuccess("Download canceled", `${model.name} was not installed`);
-        return;
+        return "canceled";
       }
       setRowError(model.id, message);
       toastError("Download failed", `Failed to download ${model.name} model`);
@@ -191,10 +194,39 @@ export function ModelsView(_props: ModelsViewProps) {
         userAction: `Download model: ${model.id}`,
         context: { modelId: model.id },
       }).catch(console.error);
+      return "failed";
     } finally {
       setDownloadingModelId(null);
       setCancelingModelId(null);
     }
+  };
+
+  const handleDownloadModel = async (model: WhisperModel) => {
+    if (downloadingModelId || deletingModelId) return;
+
+    const language = getLanguageFor(model);
+    if ((await installModel(model, language)) !== "installed") return;
+
+    if (!selectedModel) {
+      setSelectedModel({ ...model, downloaded: true });
+      updateSettings({
+        language: hasLanguagePacks(model)
+          ? language
+          : getDefaultLanguageForModel(model),
+      });
+    }
+    toastSuccess("Model downloaded", `${model.name} is ready to use`);
+  };
+
+  const handleLanguageChange = async (language: string) => {
+    if (
+      selectedModel &&
+      hasLanguagePacks(selectedModel) &&
+      (await installModel(selectedModel, language)) !== "installed"
+    ) {
+      return;
+    }
+    updateSettings({ language });
   };
 
   const handleCancelDownload = async (model: WhisperModel) => {
@@ -252,11 +284,19 @@ export function ModelsView(_props: ModelsViewProps) {
     }
   };
 
-  const handleSelectModel = (model: WhisperModel) => {
+  const handleSelectModel = async (model: WhisperModel) => {
     if (downloadingModelId || deletingModelId) return;
 
     if (model.downloaded) {
       setRowError(model.id, null);
+      // Still select the model if a pack fails to download (e.g. offline), so that a language
+      // that is already installed can be picked.
+      if (
+        hasLanguagePacks(model) &&
+        (await installModel(model, getLanguageFor(model))) === "canceled"
+      ) {
+        return;
+      }
       setSelectedModel(model);
       if (!isLanguageSupportedByModel(model, settings.language)) {
         updateSettings({ language: getDefaultLanguageForModel(model) });
@@ -447,15 +487,13 @@ export function ModelsView(_props: ModelsViewProps) {
                       <Select
                         value={selectedLanguage}
                         onValueChange={(language) => {
-                          try {
-                            updateSettings({ language });
-                          } catch (err) {
+                          handleLanguageChange(language).catch((err) => {
                             const message = getErrorMessage(err);
                             setPageError(message);
                             reportError("configuration", message, "error", {
                               userAction: "Change spoken language",
                             }).catch(console.error);
-                          }
+                          });
                         }}
                         disabled={isBusy}
                       >
@@ -722,9 +760,24 @@ export function ModelsView(_props: ModelsViewProps) {
                                 ? "Canceling download..."
                                 : "Keep Whisprtypr open while this downloads."}
                             </p>
-                            <p className="caption-strong text-primary">
-                              {Math.floor(downloadProgress)}%
-                            </p>
+                            <div className="flex items-center gap-2">
+                              {/* A language pack for an installed model has no button above */}
+                              {model.downloaded && (
+                                <button
+                                  className="caption-strong text-body-muted hover:text-destructive cursor-pointer disabled:cursor-not-allowed"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleCancelDownload(model);
+                                  }}
+                                  disabled={isCanceling}
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                              <p className="caption-strong text-primary">
+                                {Math.floor(downloadProgress)}%
+                              </p>
+                            </div>
                           </div>
                         </div>
                       )}

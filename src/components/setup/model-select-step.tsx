@@ -123,7 +123,7 @@ export function ModelSelectStep({ onNext, onBack }: ModelSelectStepProps) {
     setDownloadError(null);
 
     try {
-      const modelPath = await downloadModel(selectedModel.id);
+      const modelPath = await downloadModel(selectedModel.id, settings.language);
       setDownloadProgress(100);
       setModelStatus("downloaded");
       setDownloadingModelId(null);

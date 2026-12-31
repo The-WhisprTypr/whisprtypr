@@ -9244,6 +9244,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyasr"
+version = "0.1.0"
+
+[[package]]
 name = "tinystr"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10565,7 +10569,7 @@ dependencies = [
 
 [[package]]
 name = "whisprtypr"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aes-gcm",
  "arboard",
@@ -10575,6 +10579,7 @@ dependencies = [
  "dirs 5.0.1",
  "enigo",
  "env_logger 0.11.8",
+ "flate2",
  "futures-util",
  "getrandom 0.2.16",
  "harper-core",
@@ -10610,6 +10615,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "thiserror 2.0.20",
+ "tinyasr",
  "tokio",
  "transcribe-rs",
  "url",

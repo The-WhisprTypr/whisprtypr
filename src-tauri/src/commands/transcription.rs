@@ -1,7 +1,7 @@
 use crate::{
     cloud_transcription,
     commands::download::{download_url_to_temp, extract_youtube_audio},
-    transcription::Transcriber,
+    transcription::{Transcriber, TINYASR_MODEL_ID},
     utils::{
         is_model_language_supported, is_valid_language_code, path_has_extension, read_audio_file,
         sanitize_url, AUDIO_FILE_EXTENSIONS,
@@ -14,6 +14,7 @@ use tauri::{AppHandle, Emitter, State};
 
 #[tauri::command]
 pub async fn load_model(
+    app: AppHandle,
     db: State<'_, DbState>,
     license_manager: State<'_, LicenseManagerState>,
     transcriber: State<'_, TranscriberState>,
@@ -77,6 +78,16 @@ pub async fn load_model(
         let mut transcriber_guard = transcriber.lock().unwrap();
         *transcriber_guard = None;
         drop(transcriber_guard);
+    }
+
+    // The language can change anywhere in the app, so fetch a missing TinyASR pack here too.
+    if model_id == TINYASR_MODEL_ID {
+        downloader
+            .download_tinyasr(&language, move |progress| {
+                let _ = app.emit("download-progress", progress);
+            })
+            .await
+            .map_err(CommandError::Transcription)?;
     }
 
     let mut new_transcriber = Transcriber::new(&model_id, model_path.to_str().unwrap(), &language)

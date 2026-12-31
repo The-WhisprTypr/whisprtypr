@@ -461,6 +461,14 @@ impl Database {
                 "Qwen3-ASR speech recognition model for accurate multilingual transcription.",
                 "[\"zh\", \"en\", \"yue\", \"ar\", \"de\", \"fr\", \"es\", \"pt\", \"id\", \"it\", \"ko\", \"ru\", \"th\", \"vi\", \"ja\", \"tr\", \"hi\", \"ms\", \"nl\", \"sv\", \"da\", \"fi\", \"pl\", \"cs\", \"fil\", \"fa\", \"el\", \"hu\", \"mk\", \"ro\"]",
             ),
+            (
+                "tinyasr",
+                "TinyASR",
+                "35 MB per language",
+                35_i64 * 1024 * 1024,
+                "Telegram's tiny speech model. Very fast on any CPU, with a small download for each language.",
+                "[\"en\", \"ru\", \"uk\", \"es\", \"it\", \"pt\", \"fr\", \"de\", \"bn\", \"hi\", \"mr\", \"ur\", \"ar\", \"zh\", \"yue\", \"ja\", \"ko\", \"vi\", \"id\", \"ms\", \"th\", \"lo\", \"km\", \"my\", \"tr\", \"az\", \"fa\", \"he\", \"ku\", \"ckb\", \"gu\", \"pa\", \"si\", \"or\", \"as\", \"ta\", \"te\", \"kn\", \"ml\", \"pl\", \"cs\", \"sk\", \"nl\", \"sv\", \"no\", \"nn\", \"da\", \"is\", \"af\", \"ro\", \"sq\", \"hu\", \"fi\", \"et\", \"lt\", \"lv\", \"bg\", \"sr\", \"hr\", \"bs\", \"sl\", \"mk\", \"el\", \"be\", \"ka\", \"hy\", \"kk\", \"ky\", \"uz\", \"tk\", \"tg\", \"tt\", \"ba\", \"mn\", \"am\"]",
+            ),
         ];
 
         for (id, name, size, size_bytes, description, languages) in models {

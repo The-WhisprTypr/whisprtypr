@@ -1,5 +1,5 @@
 use crate::{
-    cloud_transcription::build_http_client, CommandError, CommandResult, DbState, DownloaderState,
+    cloud_transcription::build_http_client, transcription::TINYASR_MODEL_ID, CommandError, CommandResult, DbState, DownloaderState,
     LicenseManagerState,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -235,6 +235,7 @@ pub async fn download_model(
     db: State<'_, DbState>,
     license_manager: State<'_, LicenseManagerState>,
     model_id: String,
+    language: Option<String>,
 ) -> CommandResult<String> {
     let db = db.0.clone();
     let license_manager = license_manager.0.clone();
@@ -245,15 +246,18 @@ pub async fn download_model(
     let app_clone = app.clone();
     let model_id_clone = model_id.clone();
 
-    let model_path = downloader
-        .download_model(
-            &model_id,
-            move |progress: crate::downloader::DownloadProgress| {
-                let _ = app_clone.emit("download-progress", progress);
-            },
-        )
-        .await
-        .map_err(CommandError::Download)?;
+    let on_progress = move |progress: crate::downloader::DownloadProgress| {
+        let _ = app_clone.emit("download-progress", progress);
+    };
+
+    // TinyASR has a separate download per language; every other model is a single one.
+    let model_path = match language {
+        Some(language) if model_id == TINYASR_MODEL_ID => {
+            downloader.download_tinyasr(&language, on_progress).await
+        }
+        _ => downloader.download_model(&model_id, on_progress).await,
+    }
+    .map_err(CommandError::Download)?;
 
     let path_str = model_path.to_str().unwrap().to_string();
     db.set_model_downloaded(&model_id_clone, true, Some(&path_str))
@@ -305,6 +309,7 @@ pub fn is_model_downloaded(
         "parakeet-v2",
         "parakeet-v3",
         "qwen3-asr-0.6b",
+        "tinyasr",
     ];
     if !VALID_MODEL_IDS.contains(&model_id.as_str()) {
         return Err(CommandError::Database(
@@ -340,6 +345,7 @@ pub fn get_model_path(
         "parakeet-v2",
         "parakeet-v3",
         "qwen3-asr-0.6b",
+        "tinyasr",
     ];
     if !VALID_MODEL_IDS.contains(&model_id.as_str()) {
         return Err(CommandError::Database(

@@ -60,6 +60,7 @@ pub mod text {
             "tiny.en" | "base.en" | "small.en" | "medium.en" | "distil-small.en"
             | "parakeet-v2" => language == "en",
             "parakeet-v3" => language == "auto" || PARAKEET_V3_LANGUAGES.contains(&language),
+            "tinyasr" => crate::transcription::tinyasr_pack(language).is_some(),
             "qwen3-asr-0.6b" => language == "auto" || QWEN3_ASR_LANGUAGES.contains(&language),
             _ => language == "auto" || is_valid_language_code(language),
         }

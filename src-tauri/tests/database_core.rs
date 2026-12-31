@@ -151,7 +151,7 @@ fn default_models_are_seeded_and_sorted_by_size() {
     let models = db.get_models().unwrap();
 
     assert!(models.len() >= 10);
-    assert_eq!(models.first().unwrap().id, "tiny");
+    assert_eq!(models.first().unwrap().id, "tinyasr");
     assert!(models
         .windows(2)
         .all(|pair| pair[0].size_bytes <= pair[1].size_bytes));

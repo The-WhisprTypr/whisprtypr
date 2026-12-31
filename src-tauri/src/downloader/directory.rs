@@ -162,6 +162,10 @@ pub fn is_model_downloaded(downloader: &ModelDownloader, model_id: &str) -> bool
         return all_downloaded;
     }
 
+    if model_id == crate::transcription::TINYASR_MODEL_ID {
+        return super::tinyasr::is_any_pack_downloaded(&downloader.get_model_path(model_id));
+    }
+
     downloader.get_model_path(model_id).exists()
 }
 

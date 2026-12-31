@@ -161,8 +161,11 @@ export async function transcribeFilesBatch(
 // Model Download API
 // ============================================
 
-export async function downloadModel(modelId: string): Promise<string> {
-  return await invoke<string>("download_model", { modelId });
+export async function downloadModel(
+  modelId: string,
+  language?: string
+): Promise<string> {
+  return await invoke<string>("download_model", { modelId, language });
 }
 
 export async function cancelModelDownload(modelId: string): Promise<boolean> {

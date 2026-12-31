@@ -34,6 +34,7 @@ pub fn add_transcription(
         "parakeet-v2",
         "parakeet-v3",
         "qwen3-asr-0.6b",
+        "tinyasr",
     ];
 
     let is_valid = VALID_MODEL_IDS.contains(&model_id.as_str()) || model_id.starts_with("cloud:");

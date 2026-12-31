@@ -537,6 +537,84 @@ export const QWEN3_ASR_LANGUAGES = [
   "ro",
 ];
 
+export const TINYASR_LANGUAGES = [
+  "en",
+  "ru",
+  "uk",
+  "es",
+  "it",
+  "pt",
+  "fr",
+  "de",
+  "bn",
+  "hi",
+  "mr",
+  "ur",
+  "ar",
+  "zh",
+  "yue",
+  "ja",
+  "ko",
+  "vi",
+  "id",
+  "ms",
+  "th",
+  "lo",
+  "km",
+  "my",
+  "tr",
+  "az",
+  "fa",
+  "he",
+  "ku",
+  "ckb",
+  "gu",
+  "pa",
+  "si",
+  "or",
+  "as",
+  "ta",
+  "te",
+  "kn",
+  "ml",
+  "pl",
+  "cs",
+  "sk",
+  "nl",
+  "sv",
+  "no",
+  "nn",
+  "da",
+  "is",
+  "af",
+  "ro",
+  "sq",
+  "hu",
+  "fi",
+  "et",
+  "lt",
+  "lv",
+  "bg",
+  "sr",
+  "hr",
+  "bs",
+  "sl",
+  "mk",
+  "el",
+  "be",
+  "ka",
+  "hy",
+  "kk",
+  "ky",
+  "uz",
+  "tk",
+  "tg",
+  "tt",
+  "ba",
+  "mn",
+  "am",
+];
+
 export const LANGUAGE_NAMES: Record<string, string> = {
   auto: "Auto detect",
   af: "Afrikaans",
@@ -552,6 +630,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   br: "Breton",
   bs: "Bosnian",
   ca: "Catalan",
+  ckb: "Kurdish (Sorani)",
   cs: "Czech",
   cy: "Welsh",
   da: "Danish",
@@ -586,6 +665,8 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   km: "Khmer",
   kn: "Kannada",
   ko: "Korean",
+  ku: "Kurdish (Kurmanji)",
+  ky: "Kyrgyz",
   la: "Latin",
   lb: "Luxembourgish",
   ln: "Lingala",
@@ -606,6 +687,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   nn: "Nynorsk",
   no: "Norwegian",
   oc: "Occitan",
+  or: "Odia",
   pa: "Punjabi",
   pl: "Polish",
   ps: "Pashto",
@@ -723,6 +805,11 @@ export const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
     defaultLanguage: "zh",
     autoDetect: true,
   },
+  tinyasr: {
+    supportedLanguages: TINYASR_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: false,
+  },
 };
 
 export function getModelCapabilities(
@@ -793,6 +880,11 @@ export function isLanguageSupportedByModel(
   language: string,
 ) {
   return getModelLanguageOptions(model).some((option) => option.code === language);
+}
+
+/** TinyASR downloads a separate pack for each group of languages. */
+export function hasLanguagePacks(model: Pick<WhisperModel, "id">) {
+  return model.id === "tinyasr";
 }
 
 export function getDefaultLanguageForModel(
@@ -1007,6 +1099,20 @@ export const QWEN3_ASR_MODELS: WhisperModel[] = [
   },
 ];
 
+export const TINYASR_MODELS: WhisperModel[] = [
+  {
+    id: "tinyasr",
+    name: "TinyASR",
+    size: "35 MB per language",
+    sizeBytes: 35 * 1024 * 1024,
+    description:
+      "Telegram's tiny speech model. Very fast on any CPU, with a small download for each language.",
+    languages: MODEL_CAPABILITIES["tinyasr"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["tinyasr"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["tinyasr"].autoDetect,
+  },
+];
+
 export const CLOUD_MODELS: WhisperModel[] = [
   {
     id: "cloud:groq:whisper-large-v3",
@@ -1128,6 +1234,7 @@ export const ALL_LOCAL_MODELS = [
   ...WHISPER_MODELS,
   ...PARAKEET_MODELS,
   ...QWEN3_ASR_MODELS,
+  ...TINYASR_MODELS,
 ];
 
 export const ALL_MODELS = [
