@@ -4,9 +4,6 @@ name: Speech Model Test
 # traffic, so it is started by hand.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/live-dictation
 
 permissions:
   contents: read

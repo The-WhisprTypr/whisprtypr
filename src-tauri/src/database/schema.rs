@@ -431,7 +431,7 @@ impl Database {
                 "Whisper Large v3",
                 "2.9 GB",
                 2969_i64 * 1024 * 1024,
-                "Whisper in 99 languages at its most accurate. Slow without a graphics card or Apple Silicon.",
+                "A little more accurate than Turbo, in 99 languages. Made for Macs with Apple Silicon and very slow elsewhere.",
                 "[\"multilingual\"]",
             ),
             (
@@ -439,7 +439,7 @@ impl Database {
                 "Whisper Large v3 Turbo",
                 "1.6 GB",
                 1600_i64 * 1024 * 1024,
-                "Whisper in 99 languages. Choose it for a language the other models do not know.",
+                "For languages the other models do not know. Made for Macs with Apple Silicon; elsewhere, 10 seconds of speech can take almost a minute.",
                 "[\"multilingual\"]",
             ),
             (
@@ -463,7 +463,7 @@ impl Database {
                 "Qwen3-ASR 0.6B",
                 "1.9 GB",
                 1880_i64 * 1024 * 1024,
-                "Accurate in 30 languages, including Chinese, Japanese, Korean, Hindi and Arabic. Needs a fast computer.",
+                "Accurate in 30 languages, including Chinese, Japanese, Korean, Hindi and Arabic. Needs a fast computer with 5 GB of free memory.",
                 "[\"zh\", \"en\", \"yue\", \"ar\", \"de\", \"fr\", \"es\", \"pt\", \"id\", \"it\", \"ko\", \"ru\", \"th\", \"vi\", \"ja\", \"tr\", \"hi\", \"ms\", \"nl\", \"sv\", \"da\", \"fi\", \"pl\", \"cs\", \"fil\", \"fa\", \"el\", \"hu\", \"mk\", \"ro\"]",
             ),
             (
@@ -471,7 +471,7 @@ impl Database {
                 "Qwen3-ASR 1.7B",
                 "4.7 GB",
                 4481_i64 * 1024 * 1024,
-                "The most accurate model here, in 30 languages. Needs a powerful computer with 8 GB of free memory.",
+                "The most accurate model here, in 30 languages. Needs a powerful computer with 10 GB of free memory.",
                 "[\"zh\", \"en\", \"yue\", \"ar\", \"de\", \"fr\", \"es\", \"pt\", \"id\", \"it\", \"ko\", \"ru\", \"th\", \"vi\", \"ja\", \"tr\", \"hi\", \"ms\", \"nl\", \"sv\", \"da\", \"fi\", \"pl\", \"cs\", \"fil\", \"fa\", \"el\", \"hu\", \"mk\", \"ro\"]",
             ),
             (
@@ -479,7 +479,7 @@ impl Database {
                 "Cohere Transcribe",
                 "2.8 GB",
                 2756_i64 * 1024 * 1024,
-                "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3.",
+                "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3. Needs 4 GB of free memory.",
                 "[\"en\", \"de\", \"fr\", \"it\", \"es\", \"pt\", \"el\", \"nl\", \"pl\", \"ar\", \"vi\", \"zh\", \"ja\", \"ko\"]",
             ),
             (

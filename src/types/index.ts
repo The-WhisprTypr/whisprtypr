@@ -972,7 +972,7 @@ export const WHISPER_MODELS: WhisperModel[] = [
     name: "Whisper Large v3",
     size: "2.9 GB",
     sizeBytes: 2.9 * 1024 * 1024 * 1024,
-    description: "Whisper in 99 languages at its most accurate. Slow without a graphics card or Apple Silicon.",
+    description: "A little more accurate than Turbo, in 99 languages. Made for Macs with Apple Silicon and very slow elsewhere.",
     languages: MODEL_CAPABILITIES["large-v3"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["large-v3"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["large-v3"].autoDetect,
@@ -983,7 +983,7 @@ export const WHISPER_MODELS: WhisperModel[] = [
     size: "1.6 GB",
     sizeBytes: 1.6 * 1024 * 1024 * 1024,
     description:
-      "Whisper in 99 languages. Choose it for a language the other models do not know.",
+      "For languages the other models do not know. Made for Macs with Apple Silicon; elsewhere, 10 seconds of speech can take almost a minute.",
     languages: MODEL_CAPABILITIES["large-v3-turbo"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["large-v3-turbo"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["large-v3-turbo"].autoDetect,
@@ -1022,7 +1022,7 @@ export const QWEN3_ASR_MODELS: WhisperModel[] = [
     size: "1.9 GB",
     sizeBytes: 1880 * 1024 * 1024,
     description:
-      "Accurate in 30 languages, including Chinese, Japanese, Korean, Hindi and Arabic. Needs a fast computer.",
+      "Accurate in 30 languages, including Chinese, Japanese, Korean, Hindi and Arabic. Needs a fast computer with 5 GB of free memory.",
     languages: MODEL_CAPABILITIES["qwen3-asr-0.6b"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["qwen3-asr-0.6b"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["qwen3-asr-0.6b"].autoDetect,
@@ -1033,7 +1033,7 @@ export const QWEN3_ASR_MODELS: WhisperModel[] = [
     size: "4.7 GB",
     sizeBytes: 4481 * 1024 * 1024,
     description:
-      "The most accurate model here, in 30 languages. Needs a powerful computer with 8 GB of free memory.",
+      "The most accurate model here, in 30 languages. Needs a powerful computer with 10 GB of free memory.",
     languages: MODEL_CAPABILITIES["qwen3-asr-1.7b"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["qwen3-asr-1.7b"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["qwen3-asr-1.7b"].autoDetect,
@@ -1047,7 +1047,7 @@ export const COHERE_MODELS: WhisperModel[] = [
     size: "2.8 GB",
     sizeBytes: 2756 * 1024 * 1024,
     description:
-      "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3.",
+      "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3. Needs 4 GB of free memory.",
     languages: MODEL_CAPABILITIES["cohere-transcribe"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["cohere-transcribe"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["cohere-transcribe"].autoDetect,
