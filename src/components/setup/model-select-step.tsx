@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import {
   downloadModel,
@@ -132,7 +133,7 @@ export function ModelSelectStep({ onNext, onBack }: ModelSelectStepProps) {
       console.error("Download failed:", error);
       setModelStatus("error");
       setDownloadingModelId(null);
-      setDownloadError(error instanceof Error ? error.message : "Download failed");
+      setDownloadError(errorText(error, "Download failed"));
     }
   };
 

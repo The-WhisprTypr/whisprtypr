@@ -26,7 +26,7 @@ interface AdvancedViewProps {
 }
 
 export function AdvancedView(_props: AdvancedViewProps) {
-  const { settings, updateSettings, resetSettings, setSetupComplete } =
+  const { settings, updateSettings, initializeFromDb, setCurrentSetupStep, setSetupComplete } =
     useAppStore();
   const { success: toastSuccess, error: toastError } = useToast();
 
@@ -47,8 +47,9 @@ export function AdvancedView(_props: AdvancedViewProps) {
     try {
       setIsResettingOnboarding(true);
       setResetError(null);
+      setCurrentSetupStep(0);
       setSetupComplete(false);
-      toastSuccess?.("Setup will run again", "Restart the app to see the setup wizard.");
+      toastSuccess?.("Setup restarted", "Your settings and history are unchanged.");
     } catch (e) {
       setResetError("Could not reset onboarding.");
       toastError?.("Failed to reset onboarding");
@@ -62,9 +63,8 @@ export function AdvancedView(_props: AdvancedViewProps) {
       setIsResettingApp(true);
       setResetError(null);
       await factoryReset();
-      resetSettings();
-      setSetupComplete(false);
-      toastSuccess?.("App reset to initial state", "Restart the app to complete the reset.");
+      await initializeFromDb();
+      toastSuccess?.("App reset", "Your license and downloaded models were kept.");
     } catch (e) {
       setResetError("Could not reset app data.");
       toastError?.("Failed to reset app data");
@@ -296,10 +296,9 @@ export function AdvancedView(_props: AdvancedViewProps) {
                             Reset everything?
                           </p>
                           <p className="body-sm text-body-muted mt-1">
-                            This deletes all transcription history, removes all
-                            downloaded models, clears all settings, and resets
-                            system permissions. Your license stays intact. This
-                            cannot be undone.
+                            This deletes your transcription history, settings,
+                            vocabulary and saved API keys. Your license and
+                            downloaded models are kept. This cannot be undone.
                           </p>
                         </div>
                       </div>

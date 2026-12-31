@@ -71,13 +71,3 @@ pub fn ai_formatting_provider_name(id: &str) -> &'static str {
         _ => "Unknown",
     }
 }
-
-/// Build masked key for display (e.g. "gsk_...cdef").
-pub fn mask_key(key: &str) -> String {
-    if key.len() <= 8 {
-        return "••••••••".to_string();
-    }
-    let prefix = &key[..std::cmp::min(4, key.len())];
-    let suffix = &key[key.len() - std::cmp::min(4, key.len())..];
-    format!("{}••••{}", prefix, suffix)
-}

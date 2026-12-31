@@ -1,5 +1,6 @@
 import { useAppStore } from "@/store";
 import * as Sentry from "@sentry/react";
+import { version } from "../../package.json";
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
@@ -11,7 +12,7 @@ export function initSentry(): void {
 
     Sentry.init({
       dsn: SENTRY_DSN,
-      release: "whisprtypr@1.0.1",
+      release: `whisprtypr@${version}`,
       environment: import.meta.env.MODE,
       beforeSend(event) {
         const currentSettings = useAppStore.getState().settings;

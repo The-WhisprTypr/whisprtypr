@@ -57,6 +57,8 @@ impl Database {
                 ai_formatting_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
                 grammar_check_enabled INTEGER NOT NULL DEFAULT 1,
                 grammar_check_dialect TEXT NOT NULL DEFAULT 'american',
+                code_dictation_enabled INTEGER NOT NULL DEFAULT 0,
+                input_device_name TEXT,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )",
             [],
@@ -161,6 +163,13 @@ impl Database {
             "ALTER TABLE settings ADD COLUMN grammar_check_dialect TEXT NOT NULL DEFAULT 'american'",
             [],
         );
+
+        // Add code dictation and microphone columns if they don't exist (migration for existing DBs)
+        let _ = conn.execute(
+            "ALTER TABLE settings ADD COLUMN code_dictation_enabled INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        let _ = conn.execute("ALTER TABLE settings ADD COLUMN input_device_name TEXT", []);
 
         // Migration: Update default hotkeys if they are still the old ones
         // This ensures existing users get the new non-conflicting defaults
@@ -318,6 +327,26 @@ impl Database {
         Ok(())
     }
 
+    /// Back to a fresh install: settings, setup, history and provider keys.
+    /// Downloaded models and the licence stay.
+    pub fn factory_reset(&self) -> Result<()> {
+        {
+            let mut conn = self.conn.lock().unwrap();
+            let tx = conn.transaction()?;
+            for table in [
+                "settings",
+                "app_state",
+                "transcription_history",
+                "cloud_providers",
+                "ai_formatting_providers",
+            ] {
+                tx.execute(&format!("DELETE FROM {table}"), [])?;
+            }
+            tx.commit()?;
+        }
+        self.init_default_data()
+    }
+
     fn init_default_data(&self) -> Result<()> {
         let conn = self.conn.lock().unwrap();
 
@@ -329,6 +358,30 @@ impl Database {
 
         // Insert default license record if not exists
         conn.execute("INSERT OR IGNORE INTO license (id) VALUES (1)", [])?;
+
+        // Cloud models their provider has switched off or renamed.
+        const RENAMED_CLOUD_MODELS: &[(&str, &str)] = &[
+            (
+                "cloud:groq:distil-whisper-large-v3-en",
+                "cloud:groq:whisper-large-v3-turbo",
+            ),
+            // Switched off by OpenAI on 26 February 2027.
+            ("cloud:openai:whisper-1", "cloud:openai:gpt-transcribe"),
+            (
+                "cloud:mistral:voxtral-mini",
+                "cloud:mistral:voxtral-mini-latest",
+            ),
+        ];
+        for (old, new) in RENAMED_CLOUD_MODELS {
+            for table in ["settings", "app_state"] {
+                conn.execute(
+                    &format!(
+                        "UPDATE {table} SET selected_model_id = ?2 WHERE selected_model_id = ?1"
+                    ),
+                    params![old, new],
+                )?;
+            }
+        }
 
         const REMOVED_MODEL_IDS: &[&str] = &[
             "distil-medium.en",

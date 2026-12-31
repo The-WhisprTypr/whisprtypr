@@ -46,6 +46,12 @@ pub struct AppSettings {
     pub ai_formatting_model: String,
     pub grammar_check_enabled: bool,
     pub grammar_check_dialect: String,
+    /// Treat dictation as source code ("function get user" -> `getUser()`).
+    #[serde(default)]
+    pub code_dictation_enabled: bool,
+    /// Microphone to record from. `None` follows the system default.
+    #[serde(default)]
+    pub input_device_name: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -79,6 +85,8 @@ impl Default for AppSettings {
             ai_formatting_model: "gpt-4o-mini".to_string(),
             grammar_check_enabled: true,
             grammar_check_dialect: "american".to_string(),
+            code_dictation_enabled: false,
+            input_device_name: None,
         }
     }
 }

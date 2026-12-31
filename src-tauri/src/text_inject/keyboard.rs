@@ -1,5 +1,11 @@
 use enigo::{Direction, Enigo, Key, Keyboard};
 
+/// Modifier that moves by whole words.
+#[cfg(target_os = "macos")]
+const WORD_MODIFIER: Key = Key::Alt;
+#[cfg(not(target_os = "macos"))]
+const WORD_MODIFIER: Key = Key::Control;
+
 pub fn paste(enigo: &mut Enigo) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
@@ -128,15 +134,19 @@ pub fn shortcut(enigo: &mut Enigo, shortcut: &str) -> Result<(), String> {
             enigo.key(Key::Delete, Direction::Click).ok();
         }
         "delete_line" => {
-            enigo.key(Key::Home, Direction::Press).ok();
             #[cfg(target_os = "macos")]
             {
+                // Home and End scroll the page on macOS; Cmd+arrows move within the line.
+                enigo.key(Key::Meta, Direction::Press).ok();
+                enigo.key(Key::LeftArrow, Direction::Click).ok();
                 enigo.key(Key::Shift, Direction::Press).ok();
-                enigo.key(Key::End, Direction::Click).ok();
+                enigo.key(Key::RightArrow, Direction::Click).ok();
                 enigo.key(Key::Shift, Direction::Release).ok();
+                enigo.key(Key::Meta, Direction::Release).ok();
             }
             #[cfg(not(target_os = "macos"))]
             {
+                enigo.key(Key::Home, Direction::Click).ok();
                 enigo.key(Key::Shift, Direction::Press).ok();
                 enigo.key(Key::End, Direction::Click).ok();
                 enigo.key(Key::Shift, Direction::Release).ok();
@@ -177,14 +187,14 @@ pub fn shortcut(enigo: &mut Enigo, shortcut: &str) -> Result<(), String> {
             enigo.key(Key::End, Direction::Click).ok();
         }
         "word_left" | "delete_word_left" => {
-            enigo.key(Key::Control, Direction::Press).ok();
+            enigo.key(WORD_MODIFIER, Direction::Press).ok();
             enigo.key(Key::LeftArrow, Direction::Click).ok();
-            enigo.key(Key::Control, Direction::Release).ok();
+            enigo.key(WORD_MODIFIER, Direction::Release).ok();
         }
         "word_right" | "delete_word_right" => {
-            enigo.key(Key::Control, Direction::Press).ok();
+            enigo.key(WORD_MODIFIER, Direction::Press).ok();
             enigo.key(Key::RightArrow, Direction::Click).ok();
-            enigo.key(Key::Control, Direction::Release).ok();
+            enigo.key(WORD_MODIFIER, Direction::Release).ok();
         }
         "select_left" => {
             enigo.key(Key::Shift, Direction::Press).ok();
@@ -207,17 +217,17 @@ pub fn shortcut(enigo: &mut Enigo, shortcut: &str) -> Result<(), String> {
             enigo.key(Key::Shift, Direction::Release).ok();
         }
         "select_word_left" => {
-            enigo.key(Key::Control, Direction::Press).ok();
+            enigo.key(WORD_MODIFIER, Direction::Press).ok();
             enigo.key(Key::Shift, Direction::Press).ok();
             enigo.key(Key::LeftArrow, Direction::Click).ok();
-            enigo.key(Key::Control, Direction::Release).ok();
+            enigo.key(WORD_MODIFIER, Direction::Release).ok();
             enigo.key(Key::Shift, Direction::Release).ok();
         }
         "select_word_right" => {
-            enigo.key(Key::Control, Direction::Press).ok();
+            enigo.key(WORD_MODIFIER, Direction::Press).ok();
             enigo.key(Key::Shift, Direction::Press).ok();
             enigo.key(Key::RightArrow, Direction::Click).ok();
-            enigo.key(Key::Control, Direction::Release).ok();
+            enigo.key(WORD_MODIFIER, Direction::Release).ok();
             enigo.key(Key::Shift, Direction::Release).ok();
         }
         "select_to_start" => {

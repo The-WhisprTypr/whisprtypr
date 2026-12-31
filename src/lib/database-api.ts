@@ -43,6 +43,8 @@ export interface DbAppSettings {
     ai_formatting_model: string;
     grammar_check_enabled: boolean;
     grammar_check_dialect: string;
+    code_dictation_enabled: boolean;
+    input_device_name: string | null;
 }
 
 export interface DbAppState {
@@ -233,6 +235,8 @@ export function dbSettingsToFrontend(db: DbAppSettings): AppSettings {
 
     grammarCheckEnabled: db.grammar_check_enabled ?? true,
     grammarCheckDialect: (db.grammar_check_dialect as GrammarDialect) ?? "american",
+    codeDictationEnabled: db.code_dictation_enabled ?? false,
+    inputDeviceName: db.input_device_name ?? null,
   };
 }
 
@@ -271,6 +275,8 @@ export function frontendSettingsToDb(settings: AppSettings): DbAppSettings {
 
     grammar_check_enabled: settings.grammarCheckEnabled,
     grammar_check_dialect: settings.grammarCheckDialect,
+    code_dictation_enabled: settings.codeDictationEnabled,
+    input_device_name: settings.inputDeviceName,
   };
 }
 

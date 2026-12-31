@@ -29,6 +29,7 @@ use license::{get_device_id, LicenseManager, LicenseStatus, models::OFFLINE_GRAC
 use log::{debug, info, warn};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{
@@ -91,6 +92,10 @@ pub struct TextInjectorState(pub Arc<Mutex<text_inject::TextInjector>>);
 // Rate limiter: 100 requests per minute per action
 pub struct RecordingRateLimiter(pub Arc<RateLimiter>);
 pub struct TranscriptionRateLimiter(pub Arc<RateLimiter>);
+/// Set to stop the running file, URL or batch transcription.
+pub struct TranscriptionCancelState(pub Arc<AtomicBool>);
+/// Dropping the guard shuts Sentry down, so Tauri keeps it until the app exits.
+struct SentryGuard(#[allow(dead_code)] sentry::ClientInitGuard);
 pub struct TextInjectionRateLimiter(pub Arc<RateLimiter>);
 
 // Error type for commands
@@ -112,6 +117,8 @@ pub enum CommandError {
     License(String),
     #[error("Post-processing error: {0}")]
     PostProcessing(String),
+    #[error("Hotkey error: {0}")]
+    Hotkey(String),
     #[error("Grammar error: {0}")]
     Grammar(String),
 }
@@ -329,6 +336,11 @@ pub fn run() {
     info!("Starting {} v{}", APP_NAME, APP_VERSION);
 
     tauri::Builder::default()
+        // Must come first: a second start only brings the running app to the front. Two copies
+        // would fight over the hotkeys and the database.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main_window(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -368,7 +380,7 @@ pub fn run() {
             // Initialize Sentry if diagnostics are enabled
             if let Some(dsn) = SENTRY_DSN {
                 if diagnostics_enabled {
-                    let _guard = sentry::init((
+                    let guard = sentry::init((
                         dsn,
                         sentry::ClientOptions {
                             release: Some(APP_VERSION.into()),
@@ -381,8 +393,7 @@ pub fn run() {
                         },
                     ));
                     info!("Sentry initialized");
-                    // Keep guard alive for the app's lifetime
-                    let _ = _guard;
+                    app.manage(SentryGuard(guard));
                 }
             }
 
@@ -397,15 +408,23 @@ pub fn run() {
             app.manage(DownloaderState(Arc::new(ModelDownloader::new(models_dir))));
 
             // Initialize license manager
-            app.manage(LicenseManagerState(Arc::new(LicenseManager::new())));
+            let license_manager = Arc::new(LicenseManager::new());
+            app.manage(LicenseManagerState(license_manager.clone()));
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    license_manager.refresh_in_background().await;
+                    tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+                }
+            });
 
             // Initialize text injector (reused for better performance)
-            let text_injector =
-                text_inject::TextInjector::new().expect("Failed to initialize text injector");
-            app.manage(TextInjectorState(Arc::new(Mutex::new(text_injector))));
+            app.manage(TextInjectorState(Arc::new(Mutex::new(
+                text_inject::TextInjector::new(),
+            ))));
 
             // Initialize rate limiters (100 requests per 60 seconds)
             app.manage(RecordingRateLimiter(Arc::new(RateLimiter::new(100, 60))));
+            app.manage(TranscriptionCancelState(Arc::new(AtomicBool::new(false))));
             app.manage(TranscriptionRateLimiter(Arc::new(RateLimiter::new(50, 60))));
             app.manage(TextInjectionRateLimiter(Arc::new(RateLimiter::new(100, 60))));
 
@@ -493,6 +512,7 @@ pub fn run() {
             update_app_state,
             set_setup_complete,
             set_current_setup_step,
+            factory_reset,
             // Models
             get_models,
             get_model,
@@ -515,6 +535,7 @@ pub fn run() {
             set_audio_input_device,
             set_audio_capture_config,
             start_recording,
+            test_microphone,
             stop_recording,
             save_temp_audio,
             cancel_recording,
@@ -533,6 +554,7 @@ pub fn run() {
             transcribe_file,
             transcribe_url,
             transcribe_files_batch,
+            cancel_transcription,
             // Download
             download_model,
             cancel_model_download,
@@ -560,6 +582,7 @@ pub fn run() {
             activate_license,
             validate_license,
             deactivate_license,
+            copy_license_key,
             clear_stored_license,
             is_license_valid,
             start_trial,
@@ -571,6 +594,7 @@ pub fn run() {
             get_models_dir,
             // Hotkeys
             register_hotkey,
+            validate_hotkey,
             unregister_hotkeys,
             // App info
             get_app_version,
@@ -598,7 +622,6 @@ fn setup_window_icons(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>
 
     if let Some(window) = app.get_webview_window("main") {
         window.set_icon(icon.clone())?;
-        window.set_skip_taskbar(true)?;
     }
 
     if let Some(window) = app.get_webview_window("recording-overlay") {
@@ -720,42 +743,58 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+/// Gate for everything that needs a licence or trial.
+///
+/// Runs several times per dictation, so it only goes online when nothing stored on this device
+/// answers the question. The cached licence is renewed in the background.
 async fn ensure_app_access_verified(
     db: &Database,
     license_manager: &LicenseManager,
 ) -> CommandResult<()> {
-    let has_db_license = db
-        .get_license()
-        .map(|license| db_license_allows_usage(&license))
-        .unwrap_or(false);
+    let denied = || {
+        Err(CommandError::License(
+            "A valid license or active trial is required.".to_string(),
+        ))
+    };
 
-    let has_trial = has_active_trial(db);
+    if license_manager.is_cached_license_valid() || has_active_trial(db) {
+        return Ok(());
+    }
 
-    match license_manager.validate().await {
-        Ok(_) => Ok(()),
-        Err(error) => {
-            if license_manager.is_authoritative_validate_error(&error) {
-                // Authoritative rejection (revoked/disabled/invalid). The
-                // cache has already been cleared by LicenseManager. Do NOT
-                // fall back to the DB row — a revoked license must not
-                // continue dictating.
-                warn!(
-                    "App access denied: license authoritatively rejected: {}",
-                    error
-                );
-                return Err(CommandError::License(
-                    "A valid license or active trial is required.".to_string(),
-                ));
+    let stored = db.get_license().ok();
+    let result = match license_manager.validate_throttled().await {
+        // The cache file is gone, for example after a failed write. The key and activation are
+        // still in the database, so ask about those.
+        Err(error) if error.contains("No license activated") => {
+            let activation = stored
+                .as_ref()
+                .filter(|l| l.is_activated)
+                .and_then(|l| Some((l.license_key.as_deref()?, l.activation_id.as_deref()?)));
+            match activation {
+                Some((key, id)) => license_manager.validate_activation(key, id).await,
+                None => return denied(),
             }
+        }
+        other => other,
+    };
 
-            // Transient failure (network/5xx): fall back to the DB row and
-            // the trial. This is the offline grace period.
-            if has_db_license || has_trial {
+    match result {
+        Ok(info) if info.status.allows_usage() => Ok(()),
+        Ok(info) => {
+            warn!("App access denied: license is {:?}", info.status);
+            denied()
+        }
+        Err(error) if license_manager.is_authoritative_validate_error(&error) => {
+            // A refused licence must not keep working through the database row.
+            warn!("App access denied: license rejected: {}", error);
+            denied()
+        }
+        Err(_) => {
+            // The licence server could not be reached: the offline grace period applies.
+            if stored.is_some_and(|l| db_license_allows_usage(&l)) {
                 Ok(())
             } else {
-                Err(CommandError::License(
-                    "A valid license or active trial is required.".to_string(),
-                ))
+                denied()
             }
         }
     }

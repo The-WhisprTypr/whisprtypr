@@ -19,8 +19,12 @@ pub const OFFLINE_GRACE_HOURS: i64 = 24; // 24 hours
 /// friendly while still catching revocations within a day.
 pub const ONLINE_VALIDATION_MIN_INTERVAL_HOURS: i64 = 24;
 
+/// Age at which the background task renews the cached validation, so that somebody who uses the
+/// app every day never waits for the licence server when they press the hotkey.
+pub const BACKGROUND_REFRESH_HOURS: i64 = 12;
+
 /// HTTP request timeout
-pub const REQUEST_TIMEOUT_SECS: u64 = 30;
+pub const REQUEST_TIMEOUT_SECS: u64 = 10;
 
 /// Cache version for migrations
 pub const CACHE_VERSION: i32 = 3;
@@ -199,27 +203,6 @@ pub struct PolarLicenseKey {
     pub validations: i32,
     pub last_validated_at: Option<String>,
     pub expires_at: Option<String>,
-}
-
-/// Full license key response with all activations (from GET /license-keys/{id})
-#[derive(Debug, Deserialize, Clone)]
-#[allow(dead_code)]
-pub struct LicenseKeyWithActivations {
-    pub id: String,
-    pub organization_id: String,
-    pub customer_id: String,
-    pub customer: Option<PolarCustomer>,
-    pub benefit_id: String,
-    pub key: String,
-    pub display_key: String,
-    pub status: String,
-    pub limit_activations: Option<i32>,
-    pub usage: i32,
-    pub limit_usage: Option<i32>,
-    pub validations: i32,
-    pub last_validated_at: Option<String>,
-    pub expires_at: Option<String>,
-    pub activations: Vec<PolarActivation>,
 }
 
 /// Response from /activate endpoint

@@ -41,22 +41,30 @@ pub fn encrypt_api_key(api_key: &str) -> Result<String, String> {
     Ok(hex::encode(encrypted))
 }
 
+/// The plain API key, or an empty string when there is none that can be read.
 pub fn decrypt_api_key(stored_key: &str) -> String {
     let trimmed = stored_key.trim();
     if trimmed.is_empty() {
         return String::new();
     }
 
-    if let Ok(bytes) = hex::decode(trimmed) {
-        let device_id = get_device_id();
-        if let Ok(decrypted) = decrypt_data(&bytes, &device_id) {
-            if let Ok(s) = String::from_utf8(decrypted) {
-                return s;
-            }
+    // Only encrypted keys are hex and long enough for salt, nonce and tag.
+    let encrypted = match hex::decode(trimmed) {
+        Ok(bytes) if bytes.len() >= 44 => bytes,
+        _ => return trimmed.to_string(),
+    };
+
+    match decrypt_data(&encrypted, &get_device_id())
+        .ok()
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+    {
+        Some(key) => key,
+        None => {
+            // Never send the encrypted text to a provider as if it were the key.
+            log::warn!("A stored API key could not be decrypted; it has to be entered again");
+            String::new()
         }
     }
-
-    trimmed.to_string()
 }
 
 pub fn mask_key(key: &str) -> String {
@@ -64,21 +72,30 @@ pub fn mask_key(key: &str) -> String {
     if key.is_empty() {
         return String::new();
     }
-    if key.len() <= 8 {
-        return "••••••••".to_string();
+    match crate::security::secret_ends(key) {
+        Some((start, end)) => format!("{}••••{}", start, end),
+        None => "••••••••".to_string(),
     }
-    let prefix = &key[..std::cmp::min(4, key.len())];
-    let suffix = &key[key.len() - std::cmp::min(4, key.len())..];
-    format!("{}••••{}", prefix, suffix)
 }
 
 pub fn parse_cloud_model_id(model_id: &str) -> Option<(&str, &str)> {
-    if let Some(rest) = model_id.strip_prefix("cloud:") {
-        if let Some((provider, model)) = rest.split_once(':') {
-            return Some((provider, model));
-        }
+    let (provider, model) = model_id.strip_prefix("cloud:")?.split_once(':')?;
+    Some((provider, current_transcription_model(provider, model)))
+}
+
+/// Replacement for transcription models that their provider has switched off.
+fn current_transcription_model<'a>(provider: &str, model: &'a str) -> &'a str {
+    match (provider, model) {
+        ("groq", "distil-whisper-large-v3-en") => "whisper-large-v3-turbo",
+        // "voxtral-mini" was never a valid API name.
+        ("mistral", "voxtral-mini") => "voxtral-mini-latest",
+        _ => model,
     }
-    None
+}
+
+/// Seconds to wait for a transcription: a minute plus time to upload the audio on a slow line.
+pub fn upload_timeout_secs(bytes: usize) -> u64 {
+    60 + bytes as u64 / 100_000
 }
 
 pub fn build_http_client(timeout_secs: u64) -> Result<Client, String> {
@@ -121,6 +138,32 @@ mod tests {
         assert_ne!(encrypted, api_key);
         let decrypted = decrypt_api_key(&encrypted);
         assert_eq!(decrypted, api_key);
+    }
+
+    #[test]
+    fn test_unreadable_api_key_is_not_passed_on() {
+        let other_device = hex::encode(encrypt_data(b"sk-secret", "another-device").unwrap());
+        assert_eq!(decrypt_api_key(&other_device), "");
+        // Keys saved before encryption was added are still plain text.
+        assert_eq!(decrypt_api_key("sk-plain"), "sk-plain");
+    }
+
+    #[test]
+    fn test_retired_models_are_replaced() {
+        assert_eq!(
+            parse_cloud_model_id("cloud:groq:distil-whisper-large-v3-en"),
+            Some(("groq", "whisper-large-v3-turbo"))
+        );
+        assert_eq!(
+            parse_cloud_model_id("cloud:deepgram:nova-3"),
+            Some(("deepgram", "nova-3"))
+        );
+        assert_eq!(parse_cloud_model_id("base"), None);
+    }
+
+    #[test]
+    fn test_mask_key_with_non_latin_text() {
+        assert_eq!(mask_key("চাবিচাবিচাবি"), "চাবি••••চাবি");
     }
 
     #[test]

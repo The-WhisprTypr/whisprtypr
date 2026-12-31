@@ -37,7 +37,8 @@ pub fn add_transcription(
         "tinyasr",
     ];
 
-    let is_valid = VALID_MODEL_IDS.contains(&model_id.as_str()) || model_id.starts_with("cloud:");
+    let is_valid = VALID_MODEL_IDS.contains(&model_id.as_str()) || model_id.starts_with("cloud:")
+        || model_id.starts_with("translation:");
 
     if !is_valid {
         return Err(crate::CommandError::Database(

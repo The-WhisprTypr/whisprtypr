@@ -9,10 +9,28 @@ import {
     Upload,
 } from "@/components/icons";
 import { Textarea } from "@/components/ui/textarea";
-import { addTranscription, reportError, transcribeFilesBatch, transcribeUrl } from "@/lib/voice-api";
+import {
+  addTranscription,
+  cancelTranscription,
+  onTranscriptionProgress,
+  postProcessText,
+  reportError,
+  transcribeFilesBatch,
+  transcribeUrl,
+  type TranscriptionProgress,
+} from "@/lib/voice-api";
+import { dictationError, errorText } from "@/lib/errors";
 import { useAppStore } from "@/store";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useCallback, useState } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { useEffect, useRef, useState } from "react";
+
+// Same list as AUDIO_FILE_EXTENSIONS in src-tauri/src/utils/mod.rs.
+const FILE_EXTENSIONS = [
+  "wav", "mp3", "m4a", "mp4", "mov", "ogg", "oga", "opus", "flac", "aac", "webm", "mkv",
+];
+
+const fileName = (path: string) => path.split(/[/\\]/).pop() || path;
 
 interface TranscribeViewProps {
   onClose: () => void;
@@ -24,7 +42,6 @@ export function TranscribeView(_props: TranscribeViewProps) {
   const { settings } = useAppStore();
   const [inputMode, setInputMode] = useState<InputMode>("file");
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
-  const [fileNames, setFileNames] = useState<string[]>([]);
   const [isSelectingFile, setIsSelectingFile] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcription, setTranscription] = useState<string>("");
@@ -34,9 +51,75 @@ export function TranscribeView(_props: TranscribeViewProps) {
   const [urlInput, setUrlInput] = useState("");
   const [enableSpeakerDetection, setEnableSpeakerDetection] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
+  const [fileErrors, setFileErrors] = useState<Record<string, string>>({});
+  const [isCancelling, setIsCancelling] = useState(false);
+  const cancelledRef = useRef(false);
 
-  const getErrorMessage = (err: unknown) =>
-    err instanceof Error ? err.message : String(err || "Something went wrong");
+  useEffect(() => {
+    const subscription = onTranscriptionProgress(setProgress);
+    return () => {
+      subscription.then((unlisten) => unlisten()).catch(() => {});
+    };
+  }, []);
+
+  // The browser's own drop event does not tell where a file is; Tauri's does.
+  useEffect(() => {
+    const subscription = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === "enter" || payload.type === "over") {
+        setIsDragOver(true);
+        return;
+      }
+      setIsDragOver(false);
+      if (payload.type !== "drop" || isTranscribing || payload.paths.length === 0) return;
+
+      const usable = payload.paths.filter((path) =>
+        FILE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? ""),
+      );
+      const skipped = payload.paths.length - usable.length;
+      setInputMode("file");
+      setError(usable.length === 0 ? "None of these files is an audio or video file we can read." : null);
+      setWarning(
+        usable.length > 0 && skipped > 0
+          ? `${skipped} ${skipped === 1 ? "file was" : "files were"} skipped: not audio or video.`
+          : null,
+      );
+      if (usable.length > 0) {
+        setSelectedFiles(usable);
+        setFileErrors({});
+      }
+    });
+    return () => {
+      subscription.then((unlisten) => unlisten()).catch(() => {});
+    };
+  }, [isTranscribing]);
+
+  /** Tidy up a transcript the way dictation does, without voice commands. */
+  const tidy = async (text: string) => {
+    if (!text.trim() || !settings.postProcessingEnabled) return text;
+    // Speaker labels rely on their line breaks and brackets.
+    if (text.startsWith("[Speaker")) return text;
+    return postProcessText(text, settings.language).catch(() => text);
+  };
+
+  const saveToHistory = async (text: string) => {
+    try {
+      // The length of the audio is not known here, and processing time would only skew the stats.
+      await addTranscription(text, settings.selectedModelId || "base", settings.language, 0);
+    } catch (historyErr) {
+      console.error("Failed to save to history:", historyErr);
+      setWarning("Transcription completed, but history could not be saved.");
+      await reportError("database", errorText(historyErr), "warning", {
+        userAction: "Save file transcription to history",
+      }).catch(console.error);
+    }
+  };
+
+  const handleCancel = async () => {
+    cancelledRef.current = true;
+    setIsCancelling(true);
+    await cancelTranscription().catch(console.error);
+  };
 
   const handleSelectFiles = async () => {
     if (isSelectingFile || isTranscribing) return;
@@ -50,26 +133,17 @@ export function TranscribeView(_props: TranscribeViewProps) {
         filters: [
           {
             name: "Audio",
-            extensions: [
-              "wav",
-              "mp3",
-              "m4a",
-              "ogg",
-              "flac",
-              "webm",
-              "mp4",
-              "mov",
-            ],
+            extensions: FILE_EXTENSIONS,
           },
         ],
       });
 
       if (selected && Array.isArray(selected)) {
         setSelectedFiles(selected);
-        setFileNames(selected.map((f) => f.split(/[/\\]/).pop() || f));
+        setFileErrors({});
       }
     } catch (err) {
-      const message = getErrorMessage(err);
+      const message = errorText(err);
       console.error("File selection failed:", err);
       setError(message);
       await reportError("filesystem", message, "error", {
@@ -83,88 +157,87 @@ export function TranscribeView(_props: TranscribeViewProps) {
   const handleTranscribeFiles = async () => {
     if (selectedFiles.length === 0 || isTranscribing) return;
 
+    cancelledRef.current = false;
     setIsTranscribing(true);
+    setProgress(null);
+    setFileErrors({});
     setError(null);
     setWarning(null);
     setTranscription("");
 
-    const startTime = Date.now();
     try {
-      const texts = await transcribeFilesBatch(selectedFiles);
-      const combined = texts.filter((t) => t.trim().length > 0).join("\n\n");
-      setTranscription(combined);
-
-      if (combined) {
-        const durationMs = Date.now() - startTime;
-        try {
-          await addTranscription(
-            combined,
-            settings.selectedModelId || "base",
-            settings.language,
-            durationMs
-          );
-        } catch (historyErr) {
-          const message = getErrorMessage(historyErr);
-          console.error("Failed to save to history:", historyErr);
-          setWarning("Transcription completed, but history could not be saved.");
-          await reportError("database", message, "warning", {
-            userAction: "Save batch transcription to history",
-          }).catch(console.error);
+      const results = await transcribeFilesBatch(selectedFiles);
+      const sections: string[] = [];
+      const errors: Record<string, string> = {};
+      for (const result of results) {
+        if (result.error) {
+          errors[result.path] = cancelledRef.current ? "Cancelled" : dictationError(result.error);
+          continue;
         }
+        const text = await tidy(result.text ?? "");
+        if (!text.trim()) {
+          errors[result.path] = "No speech found";
+          continue;
+        }
+        sections.push(results.length > 1 ? `${result.name}\n${text}` : text);
+        await saveToHistory(text);
+      }
+
+      setFileErrors(errors);
+      setTranscription(sections.join("\n\n"));
+      const failed = Object.keys(errors).length;
+      if (cancelledRef.current) {
+        setWarning(sections.length > 0 ? "Cancelled. Finished files are below." : "Cancelled.");
+      } else if (failed > 0) {
+        const message =
+          results.length === 1
+            ? Object.values(errors)[0]
+            : `${failed} of ${results.length} files could not be transcribed. See the list below.`;
+        if (sections.length > 0) setWarning(message);
+        else setError(message);
       }
     } catch (err) {
-      const message = getErrorMessage(err);
+      const message = errorText(err);
       console.error("Batch transcription failed:", err);
-      setError(message);
+      setError(dictationError(err));
       await reportError("transcription", message, "error", {
         userAction: "Transcribe files batch",
       }).catch(console.error);
     } finally {
       setIsTranscribing(false);
+      setIsCancelling(false);
+      setProgress(null);
     }
   };
 
   const handleTranscribeUrl = async () => {
     if (!urlInput.trim() || isTranscribing) return;
 
+    cancelledRef.current = false;
     setIsTranscribing(true);
     setError(null);
     setWarning(null);
     setTranscription("");
 
-    const startTime = Date.now();
     try {
-      const text = await transcribeUrl(urlInput.trim(), enableSpeakerDetection);
+      const text = await tidy(await transcribeUrl(urlInput.trim(), enableSpeakerDetection));
       setTranscription(text);
-
-      if (text) {
-        const durationMs = Date.now() - startTime;
-        try {
-          await addTranscription(
-            text,
-            settings.selectedModelId || "base",
-            settings.language,
-            durationMs
-          );
-        } catch (historyErr) {
-          const message = getErrorMessage(historyErr);
-          console.error("Failed to save to history:", historyErr);
-          setWarning("Transcription completed, but history could not be saved.");
-          await reportError("database", message, "warning", {
-            userAction: "Save URL transcription to history",
-          }).catch(console.error);
-        }
-      }
+      if (text.trim()) await saveToHistory(text);
+      else setWarning("No speech found.");
     } catch (err) {
-      const message = getErrorMessage(err);
+      if (cancelledRef.current) {
+        setWarning("Cancelled.");
+        return;
+      }
       console.error("URL transcription failed:", err);
-      setError(message);
-      await reportError("transcription", message, "error", {
+      setError(errorText(err));
+      // The address may be private, so it stays out of the report.
+      await reportError("transcription", errorText(err).split(urlInput.trim()).join("[url]"), "error", {
         userAction: "Transcribe URL",
-        context: { url: urlInput.trim() },
       }).catch(console.error);
     } finally {
       setIsTranscribing(false);
+      setIsCancelling(false);
     }
   };
 
@@ -175,7 +248,7 @@ export function TranscribeView(_props: TranscribeViewProps) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      const message = getErrorMessage(err);
+      const message = errorText(err);
       console.error("Copy failed:", err);
       setError(message);
     }
@@ -183,44 +256,12 @@ export function TranscribeView(_props: TranscribeViewProps) {
 
   const handleClear = () => {
     setSelectedFiles([]);
-    setFileNames([]);
+    setFileErrors({});
     setTranscription("");
     setError(null);
     setWarning(null);
     setUrlInput("");
   };
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(true);
-  }, []);
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(false);
-  }, []);
-
-  const handleDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(false);
-
-    if (isTranscribing) return;
-
-    const items = Array.from(e.dataTransfer.files);
-    if (items.length === 0) return;
-
-    const paths = items.map((f) => (f as any).path);
-    const names = items.map((f) => f.name);
-
-    setSelectedFiles(paths);
-    setFileNames(names);
-    setInputMode("file");
-    setError(null);
-    setWarning(null);
-  }, [isTranscribing]);
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-canvas">
@@ -287,11 +328,11 @@ export function TranscribeView(_props: TranscribeViewProps) {
                   </div>
                   <div className="min-w-0">
                     <p className="caption-strong text-on-dark">Supported formats</p>
-                    <p className="caption text-on-dark-soft mt-0.5">8 common audio & video types + URLs</p>
+                    <p className="caption text-on-dark-soft mt-0.5">Common audio & video types + URLs</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {["WAV", "MP3", "M4A", "OGG", "FLAC", "WEBM", "MP4", "MOV"].map((format) => (
+                  {["WAV", "MP3", "M4A", "AAC", "OGG", "OPUS", "FLAC", "WEBM", "MKV", "MP4", "MOV"].map((format) => (
                     <span
                       key={format}
                       className="caption-strong px-2 py-0.5 rounded-md"
@@ -328,9 +369,6 @@ export function TranscribeView(_props: TranscribeViewProps) {
             <section
               className={`card-feature-cream cursor-pointer group transition-all hover:border-ink ${isDragOver ? "border-primary bg-primary/5" : ""}`}
               onClick={handleSelectFiles}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
             >
               <div className="flex flex-col items-center justify-center text-center py-7 sm:py-9 px-5">
                 <div className="icon-plate-orange mb-4 group-hover:scale-105 transition-transform">
@@ -372,9 +410,26 @@ export function TranscribeView(_props: TranscribeViewProps) {
               </div>
 
               <div className="space-y-2 mb-3">
-                {fileNames.map((name, idx) => (
+                {selectedFiles.map((path, idx) => {
+                  const name = fileName(path);
+                  const failure = fileErrors[path];
+                  const current = isTranscribing && progress?.index === idx;
+                  const status = failure
+                    ? failure
+                    : current
+                      ? progress.fraction > 0
+                        ? `Transcribing · ${Math.round(progress.fraction * 100)}%`
+                        : "Transcribing..."
+                      : isTranscribing
+                        ? idx < (progress?.index ?? 0)
+                          ? "Done"
+                          : "Waiting"
+                        : transcription
+                          ? "Done"
+                          : "Ready to transcribe";
+                  return (
                   <div
-                    key={idx}
+                    key={path}
                     className="flex items-center gap-2.5 sm:gap-3 p-3 rounded-md border border-hairline"
                     style={{ background: '#fffefb' }}
                   >
@@ -388,12 +443,14 @@ export function TranscribeView(_props: TranscribeViewProps) {
                       >
                         {name}
                       </p>
-                      <p className="caption text-body-muted mt-0.5">
-                        Loaded · awaiting transcription
+                      <p className={`caption mt-0.5 ${failure ? "text-destructive" : "text-body-muted"}`}>
+                        {status}
                       </p>
                     </div>
+                    {current && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />}
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
@@ -405,6 +462,15 @@ export function TranscribeView(_props: TranscribeViewProps) {
                   {isTranscribing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   {isTranscribing ? "Transcribing..." : `Transcribe ${selectedFiles.length > 1 ? `${selectedFiles.length} files` : "file"}`}
                 </button>
+                {isTranscribing && (
+                  <button
+                    onClick={handleCancel}
+                    disabled={isCancelling}
+                    className="paper-button-outline size-md cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isCancelling ? "Cancelling..." : "Cancel"}
+                  </button>
+                )}
                 <button
                   onClick={handleClear}
                   disabled={isTranscribing}
@@ -451,35 +517,45 @@ export function TranscribeView(_props: TranscribeViewProps) {
                   {isTranscribing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   {isTranscribing ? "Transcribing..." : "Transcribe URL"}
                 </button>
+                {isTranscribing && (
+                  <button
+                    onClick={handleCancel}
+                    disabled={isCancelling}
+                    className="paper-button-outline size-md cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isCancelling ? "Cancelling..." : "Cancel"}
+                  </button>
+                )}
               </div>
 
               <p className="caption text-body-muted">
-                {settings.selectedModelId.startsWith("cloud:deepgram")
-                  ? "YouTube links and direct audio URLs are supported. Deepgram will handle extraction and transcription."
-                  : "YouTube links require yt-dlp for local models. For smoother YouTube transcription, switch to Deepgram in Models settings."}
+                Paste a YouTube link or the address of an audio or video file. The first YouTube link
+                also downloads the yt-dlp helper, which can take a minute.
               </p>
             </section>
           )}
 
           {/* ─── OPTIONS ─── */}
-          <section className="paper-card">
+          {inputMode === "url" && <section className="paper-card">
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={enableSpeakerDetection}
                   onChange={(e) => setEnableSpeakerDetection(e.target.checked)}
-                  disabled={isTranscribing}
+                  disabled={isTranscribing || !settings.selectedModelId.startsWith("cloud:deepgram")}
                   className="h-4 w-4 rounded border-hairline accent-primary"
                 />
                 <Sparkles className="h-4 w-4 text-ink-mid" />
                 <span className="body-sm text-ink">Enable speaker detection</span>
               </label>
               <span className="caption text-body-muted">
-                {enableSpeakerDetection ? "Diarization enabled for supported cloud providers" : "Available with Deepgram and select cloud models"}
+                {settings.selectedModelId.startsWith("cloud:deepgram")
+                  ? "Labels who is speaking. For links only."
+                  : "Only works with Deepgram. Select a Deepgram model first."}
               </span>
             </div>
-          </section>
+          </section>}
 
           {/* ─── TRANSCRIPTION RESULT ─── */}
           {transcription && (

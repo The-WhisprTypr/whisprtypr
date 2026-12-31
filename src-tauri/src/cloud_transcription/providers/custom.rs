@@ -1,4 +1,4 @@
-use crate::cloud_transcription::util::build_http_client;
+use crate::cloud_transcription::util::{build_http_client, upload_timeout_secs};
 use crate::database::Database;
 use reqwest::multipart::{Form, Part};
 
@@ -53,7 +53,7 @@ pub async fn transcribe_with_custom(
 
     let api_key = crate::cloud_transcription::util::decrypt_api_key(&provider_record.api_key);
 
-    let client = build_http_client(60)?;
+    let client = build_http_client(upload_timeout_secs(wav_bytes.len()))?;
 
     let base = provider_record
         .base_url

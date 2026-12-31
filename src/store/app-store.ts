@@ -70,6 +70,10 @@ interface AppStore extends AppState {
   setModelReady: (ready: boolean) => void;
   modelReady: boolean;
 
+  /** True while a new hotkey is being recorded, so the old one does not start a dictation. */
+  hotkeysPaused: boolean;
+  setHotkeysPaused: (paused: boolean) => void;
+
   // Cloud providers
   cloudProviders: CloudProviderInfo[];
   refreshCloudProviders: () => Promise<void>;
@@ -95,6 +99,7 @@ const initialState: AppState & {
   aiFormattingProviders: AiFormattingProviderInfo[];
   isInitialized: boolean;
   modelReady: boolean;
+  hotkeysPaused: boolean;
 } = {
   isInitialized: false,
   isFirstLaunch: true,
@@ -105,6 +110,7 @@ const initialState: AppState & {
   errorMessage: null,
   modelStatus: "not-downloaded",
   modelReady: false,
+  hotkeysPaused: false,
   selectedModel: null,
   downloadProgress: 0,
   settings: DEFAULT_SETTINGS,
@@ -229,6 +235,7 @@ export const useAppStore = create<AppStore>()((set, get) => ({
   },
 
   setModelReady: (ready) => set({ modelReady: ready }),
+  setHotkeysPaused: (paused) => set({ hotkeysPaused: paused }),
 
    // Cloud providers refresh
   refreshCloudProviders: async () => {

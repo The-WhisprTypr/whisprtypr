@@ -1,8 +1,19 @@
-use crate::{CommandError, CommandResult, TextInjectorState, TextInjectionRateLimiter};
-use tauri::State;
+use crate::{
+    CommandError, CommandResult, DbState, TextInjectionRateLimiter, TextInjectorState,
+};
+use std::time::Duration;
+use tauri::{AppHandle, State};
+
+/// How long applications get to read the clipboard after Ctrl/Cmd+V.
+const CLIPBOARD_RESTORE_DELAY: Duration = Duration::from_millis(600);
+
+// Both commands stay synchronous on purpose: Tauri runs those on the main thread, which macOS
+// requires for keyboard events.
 
 #[tauri::command]
 pub fn inject_text(
+    app: AppHandle,
+    db: State<DbState>,
     injector: State<TextInjectorState>,
     rate_limiter: State<TextInjectionRateLimiter>,
     text: String,
@@ -20,10 +31,27 @@ pub fn inject_text(
         return Err(CommandError::TextInjection("No text to inject".to_string()));
     }
 
-    let mut injector_guard = injector.0.lock().unwrap();
-    injector_guard
+    let clipboard_only = db.0.get_settings().is_ok_and(|s| s.clipboard_mode);
+    let shared = injector.0.clone();
+    let mut injector_guard = shared.lock().unwrap();
+    if clipboard_only {
+        return injector_guard
+            .copy_text(&sanitized)
+            .map_err(CommandError::TextInjection);
+    }
+
+    let restore = injector_guard
         .inject_text(&sanitized)
-        .map_err(CommandError::TextInjection)
+        .map_err(CommandError::TextInjection)?;
+    drop(injector_guard);
+
+    if restore {
+        std::thread::spawn(move || {
+            std::thread::sleep(CLIPBOARD_RESTORE_DELAY);
+            let _ = app.run_on_main_thread(move || shared.lock().unwrap().restore_clipboard());
+        });
+    }
+    Ok(())
 }
 
 #[tauri::command]

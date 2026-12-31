@@ -12,7 +12,7 @@ pub use self::text::sanitize_url;
 pub use self::text::validate_url_host;
 
 pub const AUDIO_FILE_EXTENSIONS: &[&str] =
-    &["wav", "mp3", "m4a", "ogg", "flac", "aac", "webm", "mkv"];
+    &["wav", "mp3", "m4a", "mp4", "mov", "ogg", "oga", "opus", "flac", "aac", "webm", "mkv"];
 
 pub const EXPORT_FILE_EXTENSIONS: &[&str] = &["json", "md", "markdown"];
 

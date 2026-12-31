@@ -1,7 +1,7 @@
 use crate::{
     database::LicenseData,
     license::{clear_cache, get_device_id, get_device_label, LicenseInfo},
-    CommandError, CommandResult, DbState, LicenseManagerState,
+    CommandError, CommandResult, DbState, LicenseManagerState, TextInjectorState,
 };
 use tauri::State;
 
@@ -241,6 +241,25 @@ pub async fn deactivate_license(
 
     log::info!("License deactivated successfully");
     Ok(())
+}
+
+/// Copy the full licence key. The interface only ever gets the masked one.
+#[tauri::command]
+pub fn copy_license_key(
+    db: State<DbState>,
+    injector: State<TextInjectorState>,
+) -> CommandResult<()> {
+    let key =
+        db.0.get_license()
+            .map_err(CommandError::Database)?
+            .license_key
+            .ok_or_else(|| CommandError::License("No license to copy".to_string()))?;
+    injector
+        .0
+        .lock()
+        .unwrap()
+        .copy_text(&key)
+        .map_err(CommandError::TextInjection)
 }
 
 #[tauri::command]

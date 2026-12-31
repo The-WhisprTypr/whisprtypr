@@ -1,5 +1,5 @@
 use crate::cloud_transcription::models::{DeepgramWord, DEFAULT_DEEPGRAM_BASE_URL};
-use crate::cloud_transcription::util::build_http_client;
+use crate::cloud_transcription::util::{build_http_client, upload_timeout_secs};
 use crate::database::Database;
 
 #[derive(serde::Deserialize)]
@@ -77,7 +77,7 @@ pub async fn transcribe_with_deepgram(
         ));
     }
 
-    let client = build_http_client(60)?;
+    let client = build_http_client(upload_timeout_secs(wav_bytes.len()))?;
 
     let base = provider_record
         .base_url
@@ -88,7 +88,10 @@ pub async fn transcribe_with_deepgram(
         "{}/listen?model={}&smart_format=true&punctuate=true",
         base, model
     );
-    if !language.is_empty() && language != "auto" {
+    if language.is_empty() || language == "auto" {
+        // Deepgram assumes English unless it is asked to detect the language.
+        url.push_str("&detect_language=true");
+    } else {
         url.push_str(&format!("&language={}", language));
     }
     if enable_speaker_detection {
@@ -164,7 +167,7 @@ pub async fn transcribe_with_deepgram_url(
         ));
     }
 
-    let client = build_http_client(60)?;
+    let client = build_http_client(300)?;
 
     let base = provider_record
         .base_url
@@ -177,7 +180,10 @@ pub async fn transcribe_with_deepgram_url(
         urlencoding::encode(url),
         model
     );
-    if !language.is_empty() && language != "auto" {
+    if language.is_empty() || language == "auto" {
+        // Deepgram assumes English unless it is asked to detect the language.
+        transcribe_url.push_str("&detect_language=true");
+    } else {
         transcribe_url.push_str(&format!("&language={}", language));
     }
     if enable_speaker_detection {

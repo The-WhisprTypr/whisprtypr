@@ -1,6 +1,12 @@
 use lazy_static::lazy_static;
 use regex::Regex;
 
+/// Words before "new line" that make it part of a sentence rather than a command.
+pub const LINE_BREAK_DETERMINERS: &[&str] = &[
+    "a", "an", "the", "this", "that", "our", "your", "my", "his", "her", "their", "its", "another",
+    "each", "every", "any", "some", "whole", "entire", "brand",
+];
+
 lazy_static! {
     pub static ref FUNCTION_PATTERN: Regex = Regex::new(
         r"(?i)\b(function|func|method|def)\s+([a-z]+(?:\s+[a-z]+)*)\b"
@@ -80,40 +86,66 @@ lazy_static! {
     pub static ref COMMAND_LESS_THAN: Regex = Regex::new(r"(?i)\binsert\s+(less\s*than|left\s*angle(\s*bracket)?)\b").unwrap();
     pub static ref COMMAND_GREATER_THAN: Regex = Regex::new(r"(?i)\binsert\s+(greater\s*than|right\s*angle(\s*bracket)?)\b").unwrap();
 
-    pub static ref COMMAND_DELETE_THAT: Regex = Regex::new(r"(?i)\b(delete\s+that|scratch\s+that|remove\s+that|delete\s+last|scratch\s+last)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_UNDO: Regex = Regex::new(r"(?i)\bundo(\s+(that|last|it))?\b[.,!?]?").unwrap();
-    pub static ref COMMAND_REDO: Regex = Regex::new(r"(?i)\bredo(\s+(that|last|it))?\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_ALL: Regex = Regex::new(r"(?i)\bselect\s+all(\s+text)?\b[.,!?]?").unwrap();
-    pub static ref COMMAND_COPY_THAT: Regex = Regex::new(r"(?i)\bcopy(\s+(that|this|selection|it))?\b[.,!?]?").unwrap();
-    pub static ref COMMAND_CUT_THAT: Regex = Regex::new(r"(?i)\bcut(\s+(that|this|selection|it))?\b[.,!?]?").unwrap();
-    pub static ref COMMAND_PASTE_THAT: Regex = Regex::new(r"(?i)\bpaste(\s+(that|here|it))?\b[.,!?]?").unwrap();
+    /// Every spoken key command, anchored to the start of the remaining clause.
+    /// See `PostProcessor::process_key_commands` for when these apply.
+    pub static ref KEY_COMMANDS: Vec<(Regex, &'static str)> = [
+        (r"delete\s+that|scratch\s+that|remove\s+that|delete\s+last|scratch\s+last", "[[DELETE_LAST]]"),
+        (r"undo(?:\s+(?:that|last|it))?", "[[UNDO]]"),
+        (r"redo(?:\s+(?:that|last|it))?", "[[REDO]]"),
+        (r"select\s+all(?:\s+text)?", "[[SELECT_ALL]]"),
+        (r"copy(?:\s+(?:that|this|selection|it))?", "[[COPY]]"),
+        (r"cut(?:\s+(?:that|this|selection|it))?", "[[CUT]]"),
+        (r"paste(?:\s+(?:that|here|it))?", "[[PASTE]]"),
+        (r"backspace|delete\s+character|remove\s+character", "[[BACKSPACE]]"),
+        (r"forward\s+delete|delete\s+forward|delete\s+next\s+character|delete\s+key", "[[DELETE_FORWARD]]"),
+        (r"delete\s+word|remove\s+word|backspace\s+word", "[[DELETE_WORD]]"),
+        (r"delete\s+line|remove\s+line|clear\s+line", "[[DELETE_LINE]]"),
+        (r"press\s+enter|hit\s+enter|enter(?:\s+key)?", "[[ENTER]]"),
+        (r"press\s+tab|hit\s+tab|tab(?:\s+key)?", "[[TAB]]"),
+        (r"press\s+escape|hit\s+escape|escape(?:\s+key)?", "[[ESCAPE]]"),
+        (r"page\s+up|scroll\s+up\s+(?:a\s+)?page", "[[PAGE_UP]]"),
+        (r"page\s+down|scroll\s+down\s+(?:a\s+)?page", "[[PAGE_DOWN]]"),
+        (r"go\s+left|move\s+left|cursor\s+left|left\s+arrow", "[[LEFT]]"),
+        (r"go\s+right|move\s+right|cursor\s+right|right\s+arrow", "[[RIGHT]]"),
+        (r"go\s+up|move\s+up|cursor\s+up|up\s+arrow", "[[UP]]"),
+        (r"go\s+down|move\s+down|cursor\s+down|down\s+arrow", "[[DOWN]]"),
+        (r"select\s+left|extend\s+left|select\s+one\s+left", "[[SELECT_LEFT]]"),
+        (r"select\s+right|extend\s+right|select\s+one\s+right", "[[SELECT_RIGHT]]"),
+        (r"select\s+up|extend\s+up", "[[SELECT_UP]]"),
+        (r"select\s+down|extend\s+down", "[[SELECT_DOWN]]"),
+        (r"(?:select|extend)\s+(?:word\s+left|previous\s+word)", "[[SELECT_WORD_LEFT]]"),
+        (r"(?:select|extend)\s+(?:word\s+right|next\s+word)", "[[SELECT_WORD_RIGHT]]"),
+        (r"word\s+left|move\s+word\s+left|previous\s+word|back\s+word", "[[WORD_LEFT]]"),
+        (r"word\s+right|move\s+word\s+right|next\s+word|forward\s+word", "[[WORD_RIGHT]]"),
+        (r"select\s+to\s+(?:start|beginning)(?:\s+of\s+line)?", "[[SELECT_TO_START]]"),
+        (r"select\s+to\s+end(?:\s+of\s+line)?", "[[SELECT_TO_END]]"),
+        (r"(?:go|move)\s+to\s+(?:start|beginning)(?:\s+of\s+line)?|start\s+of\s+line|beginning\s+of\s+line|home(?:\s+key)?", "[[HOME]]"),
+        (r"(?:go|move)\s+to\s+end(?:\s+of\s+line)?|end\s+of\s+line|end(?:\s+key)?", "[[END]]"),
+    ]
+    .into_iter()
+    .map(|(pattern, token)| (Regex::new(&format!(r"(?i)^(?:{})\b", pattern)).unwrap(), token))
+    .collect();
 
-    pub static ref COMMAND_BACKSPACE: Regex = Regex::new(r"(?i)\b(backspace|delete\s+character|remove\s+character)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_DELETE_FORWARD: Regex = Regex::new(r"(?i)\b(forward\s+delete|delete\s+forward|delete\s+next\s+character|delete\s+key)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_DELETE_WORD: Regex = Regex::new(r"(?i)\b(delete\s+word|remove\s+word|backspace\s+word)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_DELETE_LINE: Regex = Regex::new(r"(?i)\b(delete\s+line|remove\s+line|clear\s+line)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_ENTER: Regex = Regex::new(r"(?i)\b(press\s+enter|hit\s+enter|enter(\s+key)?)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_TAB_KEY: Regex = Regex::new(r"(?i)\b(press\s+tab|hit\s+tab|tab(\s+key)?)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_ESCAPE: Regex = Regex::new(r"(?i)\b(press\s+escape|hit\s+escape|escape(\s+key)?)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_PAGE_UP: Regex = Regex::new(r"(?i)\b(page\s+up|scroll\s+up\s+(a\s+)?page)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_PAGE_DOWN: Regex = Regex::new(r"(?i)\b(page\s+down|scroll\s+down\s+(a\s+)?page)\b[.,!?]?").unwrap();
+    /// Wording that nobody uses except as a command, so it works in the middle of a sentence.
+    pub static ref EXPLICIT_KEY_COMMANDS: Vec<(Regex, &'static str)> = [
+        (r"scratch\s+that", "[[DELETE_LAST]]"),
+        (r"(?:press|hit)\s+enter", "[[ENTER]]"),
+        (r"(?:press|hit)\s+tab", "[[TAB]]"),
+        (r"(?:press|hit)\s+escape", "[[ESCAPE]]"),
+    ]
+    .into_iter()
+    .map(|(pattern, token)| (Regex::new(&format!(r"(?i)\b(?:{})\b", pattern)).unwrap(), token))
+    .collect();
 
-    pub static ref COMMAND_GO_LEFT: Regex = Regex::new(r"(?i)\b(go\s+left|move\s+left|cursor\s+left|left\s+arrow)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_RIGHT: Regex = Regex::new(r"(?i)\b(go\s+right|move\s+right|cursor\s+right|right\s+arrow)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_UP: Regex = Regex::new(r"(?i)\b(go\s+up|move\s+up|cursor\s+up|up\s+arrow)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_DOWN: Regex = Regex::new(r"(?i)\b(go\s+down|move\s+down|cursor\s+down|down\s+arrow)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_START: Regex = Regex::new(r"(?i)\b(go\s+to\s+start|go\s+to\s+beginning|move\s+to\s+start|move\s+to\s+beginning|start\s+of\s+line|beginning\s+of\s+line|home(\s+key)?)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_END: Regex = Regex::new(r"(?i)\b(go\s+to\s+end|move\s+to\s+end|end\s+of\s+line|end(\s+key)?)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_WORD_LEFT: Regex = Regex::new(r"(?i)\b(word\s+left|move\s+word\s+left|previous\s+word|back\s+word)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_GO_WORD_RIGHT: Regex = Regex::new(r"(?i)\b(word\s+right|move\s+word\s+right|next\s+word|forward\s+word)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_LEFT: Regex = Regex::new(r"(?i)\b(select\s+left|extend\s+left|select\s+one\s+left)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_RIGHT: Regex = Regex::new(r"(?i)\b(select\s+right|extend\s+right|select\s+one\s+right)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_UP: Regex = Regex::new(r"(?i)\b(select\s+up|extend\s+up)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_DOWN: Regex = Regex::new(r"(?i)\b(select\s+down|extend\s+down)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_WORD_LEFT: Regex = Regex::new(r"(?i)\b(select\s+(word\s+left|previous\s+word)|extend\s+(word\s+left|previous\s+word))\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_WORD_RIGHT: Regex = Regex::new(r"(?i)\b(select\s+(word\s+right|next\s+word)|extend\s+(word\s+right|next\s+word))\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_TO_START: Regex = Regex::new(r"(?i)\b(select\s+to\s+(start|beginning)|select\s+to\s+start\s+of\s+line|select\s+to\s+beginning\s+of\s+line)\b[.,!?]?").unwrap();
-    pub static ref COMMAND_SELECT_TO_END: Regex = Regex::new(r"(?i)\b(select\s+to\s+end|select\s+to\s+end\s+of\s+line)\b[.,!?]?").unwrap();
+    /// "example dot com" in ordinary dictation.
+    pub static ref SPOKEN_ADDRESS_PATTERN: Regex = Regex::new(
+        r"(?i)\b([a-z0-9][a-z0-9_-]*)\s+dot\s+(com|org|net|io|dev|co|app|ai|edu|gov|bd|js|ts|tsx|jsx|rs|py|css|html|json|yaml|yml|toml|md|txt|pdf|csv|docx|xlsx)\b"
+    ).unwrap();
+
+    /// Abbreviations that are not also English words ("rest", "spa", "ram", "dom", ...).
+    pub static ref PROSE_ABBREV_PATTERN: Regex = Regex::new(
+        r"(?i)\b(http|https|api|url|html|css|json|xml|sql|gui|cli|sdk|jwt|seo|cdn|dns|ssh|ssl|tls|ftp|tcp|udp|cpu|gpu|ssd|hdd|usb|pdf|csv|svg|png|jpg|gif|mp3|mp4|aws|gcp)\b"
+    ).unwrap();
 
     pub static ref COMMAND_ALL_CAPS: Regex = Regex::new(r"(?i)\ball\s*caps\s+(.+?)(?:\s+end\s*caps|\s*$)").unwrap();
     pub static ref COMMAND_NO_CAPS: Regex = Regex::new(r"(?i)\bno\s*caps\s+(.+?)(?:\s+end\s*caps|\s*$)").unwrap();
@@ -155,7 +187,7 @@ lazy_static! {
     ).unwrap();
 
     pub static ref ABBREV_PATTERN: Regex = Regex::new(
-        r"(?i)\b(http|https|api|url|html|css|json|xml|sql|gui|cli|sdk|ide|dom|ajax|rest|crud|orm|mvc|jwt|oauth|ssr|csr|pwa|spa|seo|cdn|dns|ssh|ssl|tls|ftp|tcp|udp|ip|os|cpu|gpu|ram|ssd|hdd|usb|pdf|csv|svg|png|jpg|gif|mp3|mp4|avi|exe|dll|npm|yarn|pnpm|git|svn|aws|gcp|env)\b"
+        r"(?i)\b(http|https|api|url|html|css|json|xml|sql|gui|cli|sdk|ide|dom|ajax|rest|crud|orm|mvc|jwt|oauth|ssr|csr|pwa|spa|seo|cdn|dns|ssh|ssl|tls|ftp|tcp|udp|ip|os|cpu|gpu|ram|ssd|hdd|usb|pdf|csv|svg|png|jpg|gif|mp3|mp4|avi|exe|dll|aws|gcp)\b"
     ).unwrap();
 
     pub static ref FILE_MENTION_PATTERN: Regex = Regex::new(

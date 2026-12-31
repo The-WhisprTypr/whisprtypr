@@ -3,6 +3,7 @@
  * Handles checking for updates and installing them from GitHub releases
  */
 
+import { errorText } from "@/lib/errors";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { logger } from "./logger";
@@ -103,21 +104,11 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
       },
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     logger.error("Failed to check for updates", { error: message });
 
-    // Check if this is a "no release found" error (expected for new installations)
-    const isNoReleaseError =
-      message.includes("fetch") ||
-      message.includes("JSON") ||
-      message.includes("remote") ||
-      message.includes("status code") ||
-      message.includes("404") ||
-      message.includes("Not Found");
-
-    if (isNoReleaseError) {
-      // Return "not-available" instead of error for missing release files
-      // This is expected when no update is published yet
+    // The update server answered, but nothing has been published there yet.
+    if (/valid release json|\b404\b|not found/i.test(message)) {
       logger.info("No update manifest found - treating as up-to-date");
       return {
         status: "not-available",
@@ -125,13 +116,11 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
       };
     }
 
-    // Provide user-friendly error message for real errors
-    let friendlyMessage = message;
-    if (message.includes("network") || message.includes("connect")) {
-      friendlyMessage = "Network error. Please check your internet connection.";
-    }
-
-    return { status: "error", message: friendlyMessage };
+    // Everything else means we do not know, so never claim that the app is up to date.
+    return {
+      status: "error",
+      message: "Could not check for updates. Check your internet connection and try again.",
+    };
   }
 }
 
@@ -194,7 +183,7 @@ export async function downloadAndInstallUpdate(
       },
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorText(error);
     logger.error("Failed to download/install update", { error: message });
     return { status: "error", message };
   }

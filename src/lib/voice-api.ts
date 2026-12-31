@@ -2,9 +2,9 @@
  * Voice API - Recording, Transcription, and Text Injection
  */
 
+import { errorText } from "@/lib/errors";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { captureSentryException } from "@/lib/sentry";
 import type { GrammarError } from "@/types";
 
@@ -43,10 +43,19 @@ export async function getAudioOutputDevices(): Promise<AudioOutputDevice[]> {
   return await invoke<AudioOutputDevice[]>("get_audio_output_devices");
 }
 
-export async function setAudioInputDevice(
-  deviceName: string | null
-): Promise<void> {
-  await invoke("set_audio_input_device", { deviceName });
+/** Listen for three seconds. Resolves to the loudest level heard, 0 to 1. */
+export async function testMicrophone(
+  deviceName: string | null,
+  onLevel: (level: number) => void
+): Promise<number> {
+  const unlisten = await listen<number>("microphone-level", (event) => {
+    onLevel(event.payload);
+  });
+  try {
+    return await invoke<number>("test_microphone", { deviceName });
+  } finally {
+    unlisten();
+  }
 }
 
 export async function setAudioCaptureConfig(
@@ -94,10 +103,14 @@ export async function getLoadedModel(): Promise<LoadedModelInfo | null> {
 // Recording Overlay API
 // ============================================
 
+export type OverlayState = "recording" | "processing" | "error";
+
 export async function showRecordingOverlay(
-  position?: string
+  position?: string,
+  state: OverlayState = "recording",
+  message?: string
 ): Promise<void> {
-  await invoke("show_recording_overlay", { position });
+  await invoke("show_recording_overlay", { position, state, message });
 }
 
 export async function hideRecordingOverlay(): Promise<void> {
@@ -115,33 +128,15 @@ export async function loadModel(
   await invoke("load_model", { modelId, language });
 }
 
-export async function transcribeAudio(audioSamples: number[]): Promise<string> {
-  return await invoke<string>("transcribe_audio", { audioSamples });
+export interface DictationResult {
+  text: string;
+  /** Length of the recording. */
+  duration_ms: number;
 }
 
-export async function recordAndTranscribe(): Promise<string> {
-  return await invoke<string>("record_and_transcribe");
-}
-
-export async function transcribeFile(
-  filePath: string,
-  enablePostProcessing: boolean = true,
-  enableVoiceCommands: boolean = false
-): Promise<string> {
-  let text = await invoke<string>("transcribe_file", { filePath });
-  if (text && enablePostProcessing) {
-    text = await postProcessText(text);
-  } else if (text && enableVoiceCommands) {
-    text = await extractVoiceCommands(text);
-  }
-
-  if (text) {
-    text = enableVoiceCommands
-      ? await processVoiceCommands(text)
-      : stripVoiceCommandTokens(text);
-  }
-
-  return text;
+/** Stop the microphone at once, then transcribe what was recorded. */
+export async function recordAndTranscribe(): Promise<DictationResult> {
+  return await invoke<DictationResult>("record_and_transcribe");
 }
 
 export async function transcribeUrl(
@@ -151,10 +146,39 @@ export async function transcribeUrl(
   return await invoke<string>("transcribe_url", { url, enableSpeakerDetection });
 }
 
+export interface FileTranscription {
+  path: string;
+  name: string;
+  /** Null when the file failed; see `error`. */
+  text: string | null;
+  error: string | null;
+}
+
 export async function transcribeFilesBatch(
   filePaths: string[]
-): Promise<string[]> {
-  return await invoke<string[]>("transcribe_files_batch", { filePaths });
+): Promise<FileTranscription[]> {
+  return await invoke<FileTranscription[]>("transcribe_files_batch", { filePaths });
+}
+
+/** Stop the running file, URL or batch transcription as soon as possible. */
+export async function cancelTranscription(): Promise<void> {
+  await invoke("cancel_transcription");
+}
+
+export interface TranscriptionProgress {
+  index: number;
+  total: number;
+  name: string;
+  /** Finished part of the current file, 0 to 1. */
+  fraction: number;
+}
+
+export async function onTranscriptionProgress(
+  callback: (progress: TranscriptionProgress) => void
+): Promise<UnlistenFn> {
+  return await listen<TranscriptionProgress>("transcription-progress", (event) => {
+    callback(event.payload);
+  });
 }
 
 // ============================================
@@ -218,17 +242,23 @@ export async function onDownloadProgress(
 // Post-Processing API
 // ============================================
 
-export async function postProcessText(text: string): Promise<string> {
-  return await invoke<string>("post_process_text", { text });
+/**
+ * Clean up transcribed text. Pass `language` for anything that is not a live dictation in the
+ * dictation language (files, translations): those never trigger voice commands.
+ */
+export async function postProcessText(
+  text: string,
+  language?: string
+): Promise<string> {
+  return await invoke<string>("post_process_text", { text, language });
 }
 
-/**
- * Apply AI formatting to transcribed text.
- * Requires aiFormattingEnabled in settings — reads provider/style config
- * directly from the backend.
- */
-export async function formatTextWithAi(text: string): Promise<string> {
-  return await invoke<string>("format_text_with_ai", { text });
+/** Rewrite text with the configured AI provider, in the given style. */
+export async function formatTextWithAi(
+  text: string,
+  style: string
+): Promise<string> {
+  return await invoke<string>("format_text_with_ai", { text, style });
 }
 
 export async function extractVoiceCommands(text: string): Promise<string> {
@@ -256,262 +286,69 @@ export async function injectText(text: string): Promise<void> {
 }
 
 // ============================================
-// High-Level Voice-to-Text Function
+// Voice Commands
 // ============================================
 
-export interface VoiceToTextOptions {
-  onRecordingStart?: () => void;
-  onRecordingStop?: () => void;
-  onTranscriptionStart?: () => void;
-  onTranscriptionComplete?: (text: string) => void;
-  onError?: (error: string) => void;
-  injectToActiveWindow?: boolean;
-  enablePostProcessing?: boolean;
-  enableVoiceCommands?: boolean;
-}
-
-/**
- * Complete voice-to-text flow:
- * 1. Stop recording
- * 2. Transcribe audio
- * 3. Post-process text (if enabled)
- * 4. Optionally inject text to active cursor
- */
-export async function completeVoiceToText(
-  options: VoiceToTextOptions = {},
-  _selectedModelId?: string
-): Promise<string | null> {
-  try {
-    options.onRecordingStop?.();
-    options.onTranscriptionStart?.();
-
-    let text = "";
-
-    text = await recordAndTranscribe();
-
-    if (text && options.enablePostProcessing) {
-      text = await postProcessText(text);
-    } else if (text && options.enableVoiceCommands) {
-      text = await extractVoiceCommands(text);
-    }
-
-    if (text) {
-      text = options.enableVoiceCommands
-        ? await processVoiceCommands(text)
-        : stripVoiceCommandTokens(text);
-    }
-
-    options.onTranscriptionComplete?.(text);
-
-    // Inject text if requested
-    if (options.injectToActiveWindow && text) {
-      await injectText(text);
-    }
-
-    return text;
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    options.onError?.(errorMessage);
-    return null;
-  }
-}
-
-/**
- * Start a voice recording session
- */
-export async function startVoiceRecording(
-  onStart?: () => void
-): Promise<boolean> {
-  try {
-    await startRecording();
-    onStart?.();
-    return true;
-  } catch (error) {
-    console.error("Failed to start recording:", error);
-    return false;
-  }
-}
-
-/**
- * Stop recording and get transcription (with optional post-processing)
- */
-export async function stopAndTranscribe(
-  enablePostProcessing: boolean = true
-): Promise<string | null> {
-  try {
-    let text = await recordAndTranscribe();
-    if (enablePostProcessing && text) {
-      text = await postProcessText(text);
-    }
-    return text;
-  } catch (error) {
-    console.error("Failed to transcribe:", error);
-    return null;
-  }
-}
-
-// Voice command control sequences
-const VOICE_COMMANDS: Record<string, () => Promise<void>> = {
-  // Editing commands
-  "[[DELETE_LAST]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "backspace_word" });
-  },
-  "[[UNDO]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "undo" });
-  },
-  "[[REDO]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "redo" });
-  },
-  "[[SELECT_ALL]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_all" });
-  },
-  "[[COPY]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "copy" });
-  },
-  "[[CUT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "cut" });
-  },
-  "[[PASTE]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "paste" });
-  },
-  "[[BACKSPACE]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "backspace" });
-  },
-  "[[DELETE_FORWARD]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "delete" });
-  },
-  "[[DELETE_WORD]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "delete_word" });
-  },
-  "[[DELETE_LINE]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "delete_line" });
-  },
-  "[[ENTER]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "enter" });
-  },
-  "[[TAB]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "tab" });
-  },
-  "[[ESCAPE]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "escape" });
-  },
-  "[[PAGE_UP]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "page_up" });
-  },
-  "[[PAGE_DOWN]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "page_down" });
-  },
-  // Cursor movement commands
-  "[[LEFT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "left" });
-  },
-  "[[RIGHT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "right" });
-  },
-  "[[UP]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "up" });
-  },
-  "[[DOWN]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "down" });
-  },
-  "[[HOME]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "home" });
-  },
-  "[[END]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "end" });
-  },
-  "[[WORD_LEFT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "word_left" });
-  },
-  "[[WORD_RIGHT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "word_right" });
-  },
-  "[[SELECT_LEFT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_left" });
-  },
-  "[[SELECT_RIGHT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_right" });
-  },
-  "[[SELECT_UP]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_up" });
-  },
-  "[[SELECT_DOWN]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_down" });
-  },
-  "[[SELECT_WORD_LEFT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_word_left" });
-  },
-  "[[SELECT_WORD_RIGHT]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_word_right" });
-  },
-  "[[SELECT_TO_START]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_to_start" });
-  },
-  "[[SELECT_TO_END]]": async () => {
-    await invoke("execute_keyboard_shortcut", { shortcut: "select_to_end" });
-  },
+/** Markers the backend puts in the text, and the shortcut each one stands for. */
+const VOICE_COMMANDS: Record<string, string> = {
+  DELETE_LAST: "backspace_word",
+  UNDO: "undo",
+  REDO: "redo",
+  SELECT_ALL: "select_all",
+  COPY: "copy",
+  CUT: "cut",
+  PASTE: "paste",
+  BACKSPACE: "backspace",
+  DELETE_FORWARD: "delete",
+  DELETE_WORD: "delete_word",
+  DELETE_LINE: "delete_line",
+  ENTER: "enter",
+  TAB: "tab",
+  ESCAPE: "escape",
+  PAGE_UP: "page_up",
+  PAGE_DOWN: "page_down",
+  LEFT: "left",
+  RIGHT: "right",
+  UP: "up",
+  DOWN: "down",
+  HOME: "home",
+  END: "end",
+  WORD_LEFT: "word_left",
+  WORD_RIGHT: "word_right",
+  SELECT_LEFT: "select_left",
+  SELECT_RIGHT: "select_right",
+  SELECT_UP: "select_up",
+  SELECT_DOWN: "select_down",
+  SELECT_WORD_LEFT: "select_word_left",
+  SELECT_WORD_RIGHT: "select_word_right",
+  SELECT_TO_START: "select_to_start",
+  SELECT_TO_END: "select_to_end",
 };
 
-export function stripVoiceCommandTokens(text: string): string {
-  let result = text;
-
-  for (const command of Object.keys(VOICE_COMMANDS)) {
-    result = result.split(command).join("");
-  }
-
-  return result.trim();
-}
+export type DictationPart =
+  | { type: "text"; text: string }
+  | { type: "command"; shortcut: string };
 
 /**
- * Process voice commands in text and execute them
- * Returns the text with commands removed, and executes the commands
+ * Split processed text into what has to be typed and which keys have to be pressed, in the order
+ * they were spoken: "Send it. Press enter." types first and presses Enter afterwards.
  */
-export async function processVoiceCommands(text: string): Promise<string> {
-  let result = text;
-
-  for (const [command, action] of Object.entries(VOICE_COMMANDS)) {
-    if (result.includes(command)) {
-      // Execute the command
-      try {
-        await action();
-      } catch (error) {
-        console.error(`Failed to execute voice command ${command}:`, error);
-      }
-      // Remove the command from text
-      result = result.split(command).join("").trim();
+export function splitDictation(text: string): DictationPart[] {
+  const parts: DictationPart[] = [];
+  // Odd entries are the marker names captured by the group.
+  text.split(/\[\[([A-Z_]+)\]\]/).forEach((piece, index) => {
+    if (index % 2 === 1) {
+      const shortcut = VOICE_COMMANDS[piece];
+      if (shortcut) parts.push({ type: "command", shortcut });
+    } else if (piece.trim()) {
+      parts.push({ type: "text", text: piece.trim() });
     }
-  }
-
-  return result;
+  });
+  return parts;
 }
 
-/**
- * Stop recording, transcribe, post-process, and inject text or copy to clipboard
- */
-export async function stopTranscribeAndInject(
-  enablePostProcessing: boolean = true,
-  clipboardMode: boolean = false,
-  selectedModelId?: string,
-  enableVoiceCommands: boolean = false
-): Promise<string | null> {
-  try {
-    let text = await completeVoiceToText({
-      enablePostProcessing,
-      enableVoiceCommands,
-      injectToActiveWindow: !clipboardMode,
-    }, selectedModelId);
-
-    if (text && text.trim()) {
-      if (clipboardMode) {
-        await writeText(text);
-      }
-      // Note: injectText is already handled by completeVoiceToText if injectToActiveWindow is true
-    }
-    return text;
-  } catch (error) {
-    console.error("Failed to transcribe and inject:", error);
-    return null;
-  }
+export async function executeShortcut(shortcut: string): Promise<void> {
+  await invoke("execute_keyboard_shortcut", { shortcut });
 }
 
 // ============================================
@@ -532,28 +369,17 @@ export async function translateText(
   });
 }
 
+/** Stop the microphone at once, then transcribe and translate what was recorded. */
 export async function recordAndTranslate(
   sourceLanguage: string,
   targetLanguage: string,
-  enablePostProcessing: boolean = true,
   apiKey?: string
-): Promise<string | null> {
-  try {
-    const text = await invoke<string>("record_and_translate", {
-      sourceLanguage,
-      targetLanguage,
-      apiKey,
-    });
-
-    if (text && enablePostProcessing) {
-      return await postProcessText(text);
-    }
-
-    return text || null;
-  } catch (error) {
-    console.error("Failed to record and translate:", error);
-    return null;
-  }
+): Promise<DictationResult> {
+  return await invoke<DictationResult>("record_and_translate", {
+    sourceLanguage,
+    targetLanguage,
+    apiKey,
+  });
 }
 
 // ============================================
@@ -567,6 +393,11 @@ export interface HotkeyRegistration {
 
 export async function registerHotkey(registrations: HotkeyRegistration[]): Promise<void> {
   await invoke("register_hotkey", { registrations });
+}
+
+/** Rejects with the reason when the backend cannot use this hotkey. */
+export async function validateHotkey(hotkey: string): Promise<void> {
+  await invoke("validate_hotkey", { hotkey });
 }
 
 export async function unregisterHotkeys(): Promise<void> {
@@ -805,7 +636,7 @@ export async function withErrorReporting<T>(
   try {
     return await operation();
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = errorText(error);
     const stackTrace = error instanceof Error ? error.stack : undefined;
 
     await reportError(category, errorMessage, "error", {

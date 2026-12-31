@@ -1,7 +1,7 @@
-use log::{debug, error, warn};
+use log::{debug, warn};
 use reqwest::Client;
 
-use crate::license::models::{LicenseKeyWithActivations, ValidateRequest, ValidateResponse};
+use crate::license::models::{ValidateRequest, ValidateResponse};
 
 pub async fn perform_validate(
     client: &Client,
@@ -52,7 +52,7 @@ pub async fn perform_validate(
     warn!("License validation rejected by server: {}", status);
     debug!("License validation response body: {}", body);
 
-    if status.is_client_error() {
+    if is_final_rejection(status.as_u16(), &body) {
         Err(format!(
             "License validation was rejected by the license server. HTTP {}",
             status.as_u16()
@@ -65,36 +65,26 @@ pub async fn perform_validate(
     }
 }
 
-pub async fn get_license_key(
-    client: &Client,
-    api_base: &str,
-    license_key_id: &str,
-) -> Result<LicenseKeyWithActivations, String> {
-    let url = format!("{}/{}", api_base, license_key_id);
-    debug!("GET {}", url);
+/// Whether the licence server has really refused this licence.
+///
+/// Rate limits (429) and timeouts (408) say nothing about it, and an HTML error page comes from
+/// a proxy or hotel Wi-Fi login rather than from the licence server.
+fn is_final_rejection(status: u16, body: &str) -> bool {
+    matches!(status, 400 | 401 | 403 | 404 | 410 | 422)
+        && serde_json::from_str::<serde_json::Value>(body).is_ok_and(|v| v.is_object())
+}
 
-    let response = client
-        .get(&url)
-        .header("Content-Type", "application/json")
-        .send()
-        .await
-        .map_err(|e| format!("Network error: {}", e))?;
+#[cfg(test)]
+mod tests {
+    use super::is_final_rejection;
 
-    let status = response.status();
-    let body = response.text().await.unwrap_or_default();
-
-    debug!("Response status: {}", status);
-    debug!("Response body: {}", body);
-
-    if status.is_success() {
-        let data: LicenseKeyWithActivations = serde_json::from_str(&body)
-            .map_err(|e| format!("Failed to parse response: {} - Body: {}", e, body))?;
-        Ok(data)
-    } else if status.as_u16() == 404 {
-        error!("License key not found");
-        Err("License key not found".to_string())
-    } else {
-        error!("Failed to fetch license key: {} - {}", status, body);
-        Err(format!("Failed to fetch license key: HTTP {}", status))
+    #[test]
+    fn only_a_refusal_by_the_licence_server_is_final() {
+        assert!(is_final_rejection(404, r#"{"error":"ResourceNotFound"}"#));
+        assert!(is_final_rejection(422, r#"{"detail":[]}"#));
+        assert!(!is_final_rejection(429, r#"{"error":"RateLimited"}"#));
+        assert!(!is_final_rejection(408, "{}"));
+        assert!(!is_final_rejection(403, "<html>Please sign in to the Wi-Fi</html>"));
+        assert!(!is_final_rejection(500, "{}"));
     }
 }

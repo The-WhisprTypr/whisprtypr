@@ -49,31 +49,36 @@ impl WhisperTranscriber {
 
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
 
-        if !self.language.is_empty() && self.language != "auto" {
+        // whisper.cpp assumes English unless it is told to detect the language.
+        if self.language.is_empty() || self.language == "auto" {
+            params.set_language(Some("auto"));
+        } else {
             params.set_language(Some(&self.language));
         }
 
         params.set_translate(false);
-        params.set_single_segment(true);
         params.set_print_progress(false);
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_print_special(false);
         params.set_token_timestamps(false);
-        params.set_no_timestamps(true);
+        // Whisper hears 30 seconds at a time and uses its timestamps to decide where the next
+        // window starts. Without them, or with a cap on tokens per segment, the rest of a window
+        // is thrown away as soon as the first segment ends.
+        params.set_no_timestamps(false);
         params.set_no_context(true);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
-        params.set_max_tokens(64);
         params.set_audio_ctx(0);
 
         let num_threads = std::thread::available_parallelism()
             .map(|p| p.get() as i32)
             .unwrap_or(4);
         params.set_n_threads(num_threads);
-        params.set_entropy_thold(2.8);
+        // Retry with a higher temperature when a window comes out as a repeating loop.
+        params.set_entropy_thold(2.4);
         params.set_temperature(0.0);
-        params.set_temperature_inc(0.0);
+        params.set_temperature_inc(0.2);
         params.set_length_penalty(1.0);
 
         let mut state = self

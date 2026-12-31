@@ -75,6 +75,13 @@ export async function deactivateLicense(): Promise<void> {
 }
 
 /**
+ * Copy the full license key to the clipboard
+ */
+export async function copyLicenseKey(): Promise<void> {
+  await invoke("copy_license_key");
+}
+
+/**
  * Clear stored license (local only, doesn't deactivate remotely)
  */
 export async function clearStoredLicense(): Promise<void> {

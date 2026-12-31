@@ -50,7 +50,116 @@ fn generate_random_id() -> String {
 pub fn get_device_id() -> String {
     static DEVICE_ID: OnceLock<String> = OnceLock::new();
 
-    DEVICE_ID.get_or_init(compute_device_id).clone()
+    DEVICE_ID.get_or_init(load_or_create_device_id).clone()
+}
+
+/// The device ID, saved the first time it is worked out.
+///
+/// The licence activation, the trial and the stored API keys are all tied to this ID, so it must
+/// never change on the same machine. `compute_device_id` alone does not guarantee that: on
+/// Windows it asks WMIC, which newer versions no longer include, for the serial numbers of every
+/// disk, which change when a USB drive is plugged in.
+fn load_or_create_device_id() -> String {
+    let path = get_cache_dir().map(|dir| dir.join(".device_id"));
+    let machine = machine_fingerprint();
+
+    if let Some(saved) = path.as_deref().and_then(read_saved_id) {
+        if saved.belongs_to(machine.as_deref()) {
+            return saved.device_id;
+        }
+        log::warn!("Saved device ID belongs to another machine; creating a new one");
+    }
+
+    let device_id = compute_device_id();
+    if let Some(path) = path {
+        let saved = SavedDeviceId {
+            device_id: device_id.clone(),
+            machine: machine.unwrap_or_default(),
+        };
+        if let Err(e) = write_saved_id(&path, &saved) {
+            log::warn!("Could not save the device ID: {}", e);
+        }
+    }
+    device_id
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedDeviceId {
+    device_id: String,
+    /// Hash of the operating system's own machine ID; empty when it could not be read.
+    machine: String,
+}
+
+impl SavedDeviceId {
+    /// Copying the app's data folder to another computer must not copy the licence with it.
+    fn belongs_to(&self, machine: Option<&str>) -> bool {
+        self.device_id.starts_with("WVT-")
+            && machine.map_or(true, |m| self.machine.is_empty() || self.machine == m)
+    }
+}
+
+fn read_saved_id(path: &std::path::Path) -> Option<SavedDeviceId> {
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
+}
+
+fn write_saved_id(path: &std::path::Path, saved: &SavedDeviceId) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Rename into place so a crash can never leave half a file behind.
+    let temporary = path.with_extension(format!("tmp{}", std::process::id()));
+    std::fs::write(&temporary, serde_json::to_string(saved)?)?;
+    std::fs::rename(&temporary, path)
+}
+
+/// Hash of an identifier that stays the same until the operating system is reinstalled.
+fn machine_fingerprint() -> Option<String> {
+    let id = machine_id()?;
+    let mut hasher = Sha256::new();
+    hasher.update(b"whisprtypr-machine-v1");
+    hasher.update(id.trim().as_bytes());
+    Some(hex::encode(hasher.finalize()))
+}
+
+#[cfg(target_os = "windows")]
+fn machine_id() -> Option<String> {
+    let output = std::process::Command::new("reg")
+        .args([
+            "query",
+            r"HKLM\SOFTWARE\Microsoft\Cryptography",
+            "/v",
+            "MachineGuid",
+            "/reg:64",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).to_string();
+    text.lines()
+        .find(|l| l.contains("MachineGuid"))?
+        .split_whitespace()
+        .last()
+        .map(str::to_string)
+}
+
+#[cfg(target_os = "macos")]
+fn machine_id() -> Option<String> {
+    let output = std::process::Command::new("ioreg")
+        .args(["-rd1", "-c", "IOPlatformExpertDevice"])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).to_string();
+    text.lines()
+        .find(|l| l.contains("IOPlatformUUID"))
+        .map(str::to_string)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn machine_id() -> Option<String> {
+    ["/etc/machine-id", "/var/lib/dbus/machine-id"]
+        .iter()
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .find(|id| !id.trim().is_empty())
 }
 
 fn compute_device_id() -> String {
@@ -224,4 +333,34 @@ pub(crate) fn encrypt_data(data: &[u8]) -> Result<Vec<u8>, String> {
 pub(crate) fn decrypt_data(data: &[u8]) -> Result<Vec<u8>, String> {
     let device_id = get_device_id();
     security::decrypt_data(data, &device_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_device_id_survives_but_does_not_move_to_another_machine() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("data").join(".device_id");
+        let saved = SavedDeviceId {
+            device_id: "WVT-0123".to_string(),
+            machine: "this-machine".to_string(),
+        };
+        write_saved_id(&path, &saved).unwrap();
+
+        let loaded = read_saved_id(&path).unwrap();
+        assert_eq!(loaded.device_id, "WVT-0123");
+        assert!(loaded.belongs_to(Some("this-machine")));
+        assert!(loaded.belongs_to(None), "a failed lookup must not reset the ID");
+        assert!(!loaded.belongs_to(Some("another-machine")));
+    }
+
+    #[test]
+    fn a_damaged_file_is_ignored() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(".device_id");
+        std::fs::write(&path, "{\"device_id\":").unwrap();
+        assert!(read_saved_id(&path).is_none());
+    }
 }

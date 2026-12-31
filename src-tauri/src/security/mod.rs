@@ -2,11 +2,23 @@ pub mod crypto;
 pub use crypto::decrypt_data;
 pub use crypto::encrypt_data;
 
-pub fn mask_license_key(key: &str) -> String {
-    if key.len() <= 8 {
-        return "****".to_string();
+/// First and last four characters of a secret, or `None` when it is too short to show any.
+pub fn secret_ends(secret: &str) -> Option<(String, String)> {
+    let chars: Vec<char> = secret.chars().collect();
+    if chars.len() <= 8 {
+        return None;
     }
-    format!("{}****{}", &key[..4], &key[key.len() - 4..])
+    Some((
+        chars[..4].iter().collect(),
+        chars[chars.len() - 4..].iter().collect(),
+    ))
+}
+
+pub fn mask_license_key(key: &str) -> String {
+    match secret_ends(key) {
+        Some((start, end)) => format!("{}****{}", start, end),
+        None => "****".to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -60,5 +72,7 @@ mod tests {
         assert_eq!(mask_license_key("12345678"), "****");
         assert_eq!(mask_license_key("1234-5678-9012"), "1234****9012");
         assert_eq!(mask_license_key("POLAR-KEY-ABC-DEF"), "POLA****-DEF");
+        // Pasted with a stray non-Latin character: used to crash the app at every start.
+        assert_eq!(mask_license_key("কী১২৩৪৫৬৭৮৯"), "কী১২****৬৭৮৯");
     }
 }

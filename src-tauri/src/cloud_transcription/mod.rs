@@ -134,7 +134,11 @@ pub fn format_deepgram_speaker_transcript(words: &[DeepgramWord]) -> String {
 
     for word in words {
         let speaker = word.speaker.unwrap_or(0);
-        let w = word.word.trim();
+        let w = word
+            .punctuated_word
+            .as_deref()
+            .unwrap_or(&word.word)
+            .trim();
         if w.is_empty() {
             continue;
         }

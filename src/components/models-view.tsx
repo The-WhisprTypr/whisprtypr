@@ -209,11 +209,7 @@ export function ModelsView(_props: ModelsViewProps) {
 
     if (!selectedModel) {
       setSelectedModel({ ...model, downloaded: true });
-      updateSettings({
-        language: hasLanguagePacks(model)
-          ? language
-          : getDefaultLanguageForModel(model),
-      });
+      updateSettings({ language });
     }
     toastSuccess("Model downloaded", `${model.name} is ready to use`);
   };

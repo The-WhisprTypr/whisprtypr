@@ -35,10 +35,11 @@ pub fn get_transcription_history(
     let search = search.unwrap_or("").trim();
     let pattern = format!("%{}%", escape_like_pattern(search));
     let mut stmt = conn.prepare(
-        "SELECT id, text, model_id, language, duration_ms, created_at
+        "SELECT id, text, model_id, language, duration_ms,
+                strftime('%Y-%m-%dT%H:%M:%SZ', created_at)
              FROM transcription_history
              WHERE (?3 = '' OR text LIKE ?4 ESCAPE '\\')
-             ORDER BY created_at DESC
+             ORDER BY created_at DESC, id DESC
              LIMIT ?1 OFFSET ?2",
     )?;
 

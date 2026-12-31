@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
 {
         "title": "Whisprtypr",
@@ -19,23 +20,25 @@
         "label": "main",
         "width": 1050,
         "height": 680,
-        "minWidth": 1050,
-        "minHeight": 680,
+        "minWidth": 760,
+        "minHeight": 520,
         "resizable": true,
         "center": true,
         "visible": false,
-        "skipTaskbar": true,
+        "skipTaskbar": false,
         "alwaysOnTop": false,
-        "minimizable": false,
-        "maximizable": false
+        "minimizable": true,
+        "maximizable": true
       },
       {
         "title": "",
         "label": "recording-overlay",
         "url": "/overlay.html",
-        "width": 1920,
-        "height": 1080,
+        "width": 340,
+        "height": 68,
         "resizable": false,
+        "shadow": false,
+        "focusable": false,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
@@ -46,7 +49,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' https://huggingface.co https://cdn.huggingface.co https://cdn-lfs.huggingface.co https://github.com https://api.github.com https://sentry.io https://o1.ingest.sentry.io",
+      "csp": "default-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' https://huggingface.co https://cdn.huggingface.co https://cdn-lfs.huggingface.co https://github.com https://api.github.com https://sentry.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
       "dangerousDisableAssetCspModification": false,
       "freezePrototype": true
     }

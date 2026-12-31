@@ -23,6 +23,7 @@ import {
   ChevronUpIcon as HugeChevronUpIcon,
   CircleIcon as HugeCircleIcon,
   ClipboardIcon,
+  SourceCodeIcon,
   Clock01Icon,
   ComputerIcon,
   Copy01Icon,
@@ -139,6 +140,7 @@ export const CircleCheckIcon = createHugeIcon(CheckmarkCircle02Icon, "CircleChec
 export const CircleIcon = createHugeIcon(HugeCircleIcon, "CircleIcon");
 export const Clipboard = createHugeIcon(ClipboardIcon, "Clipboard");
 export const Clock = createHugeIcon(Clock01Icon, "Clock");
+export const Code = createHugeIcon(SourceCodeIcon, "Code");
 export const Copy = createHugeIcon(Copy01Icon, "Copy");
 export const Cpu = createHugeIcon(CpuIcon, "Cpu");
 export const Download = createHugeIcon(Download01Icon, "Download");

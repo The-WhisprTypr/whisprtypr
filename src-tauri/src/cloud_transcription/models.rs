@@ -19,4 +19,7 @@ pub struct CloudProviderInfo {
 pub struct DeepgramWord {
     pub speaker: Option<u32>,
     pub word: String,
+    /// The word with its capitals and punctuation.
+    #[serde(default)]
+    pub punctuated_word: Option<String>,
 }

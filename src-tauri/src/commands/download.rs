@@ -1,15 +1,70 @@
 use crate::{
-    cloud_transcription::build_http_client, transcription::TINYASR_MODEL_ID, CommandError, CommandResult, DbState, DownloaderState,
-    LicenseManagerState,
+    cloud_transcription::build_http_client,
+    transcription::TINYASR_MODEL_ID,
+    utils::{path_has_extension, AUDIO_FILE_EXTENSIONS},
+    CommandError, CommandResult, DbState, DownloaderState, LicenseManagerState,
 };
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
+
+/// Largest file accepted for transcription, local or downloaded.
+pub(crate) const MAX_MEDIA_BYTES: u64 = 500 * 1024 * 1024;
+
+/// How old the downloaded yt-dlp may get. YouTube changes often enough to break older ones.
+const YT_DLP_MAX_AGE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
+const YT_DLP_RELEASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
+
+/// File extension for a download, used as a hint for the decoder. Never contains anything from
+/// the query string, which could hold characters Windows does not allow in file names.
+fn media_extension(url: &str, content_type: Option<&str>) -> &'static str {
+    let path = url::Url::parse(url)
+        .map(|u| u.path().to_string())
+        .unwrap_or_default();
+    let path = std::path::Path::new(&path);
+    if let Some(known) = AUDIO_FILE_EXTENSIONS
+        .iter()
+        .find(|known| path_has_extension(path, &[known]))
+    {
+        return known;
+    }
+
+    let content_type = content_type.unwrap_or_default().to_lowercase();
+    [
+        ("mpeg", "mp3"),
+        ("wav", "wav"),
+        ("ogg", "ogg"),
+        ("opus", "ogg"),
+        ("flac", "flac"),
+        ("webm", "webm"),
+        ("matroska", "mkv"),
+        ("aac", "aac"),
+        ("mp4", "m4a"),
+        ("m4a", "m4a"),
+        ("quicktime", "mov"),
+    ]
+    .iter()
+    .find(|(needle, _)| content_type.contains(needle))
+    .map_or("audio", |(_, extension)| extension)
+}
 
 pub(crate) async fn download_url_to_temp(
     app: &AppHandle,
     url: &str,
 ) -> Result<std::path::PathBuf, String> {
-    let client = build_http_client(120)?;
-    let response = client
+    let temp_dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    download_to_dir(&temp_dir, url, MAX_MEDIA_BYTES).await
+}
+
+/// Stream a download to disk, giving up as soon as it passes `max_bytes`.
+async fn download_to_dir(
+    dir: &std::path::Path,
+    url: &str,
+    max_bytes: u64,
+) -> Result<std::path::PathBuf, String> {
+    use futures_util::StreamExt;
+    use std::io::Write;
+
+    let response = build_http_client(600)?
         .get(url)
         .send()
         .await
@@ -19,116 +74,141 @@ pub(crate) async fn download_url_to_temp(
         return Err(format!("Download failed with status {}", response.status()));
     }
 
-    let temp_dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    if content_type.as_deref().is_some_and(|t| t.contains("text/html")) {
+        return Err(
+            "That address is a web page, not an audio file. Copy the link of the file itself."
+                .to_string(),
+        );
+    }
 
-    let ext = std::path::Path::new(url)
-        .extension()
-        .and_then(|e| e.to_str())
-        .filter(|e| !e.is_empty())
-        .unwrap_or("audio");
+    let too_large = || format!("File too large. Maximum size is {}MB.", max_bytes >> 20);
+    if response.content_length().is_some_and(|n| n > max_bytes) {
+        return Err(too_large());
+    }
 
-    let file_path = temp_dir.join(format!("url_audio_{}.{}", uuid::Uuid::new_v4(), ext));
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|e| format!("Failed to read download bytes: {}", e))?
-        .to_vec();
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let file_path = dir.join(format!(
+        "url_audio_{}.{}",
+        uuid::Uuid::new_v4(),
+        media_extension(url, content_type.as_deref())
+    ));
 
-    std::fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+    let write = async {
+        let mut file = std::fs::File::create(&file_path).map_err(|e| e.to_string())?;
+        let mut stream = response.bytes_stream();
+        let mut received = 0u64;
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| format!("Download was interrupted: {}", e))?;
+            received += chunk.len() as u64;
+            if received > max_bytes {
+                return Err(too_large());
+            }
+            file.write_all(&chunk).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    };
+    let result: Result<(), String> = write.await;
+    if let Err(e) = result {
+        let _ = std::fs::remove_file(&file_path);
+        return Err(e);
+    }
 
     Ok(file_path)
 }
 
-fn yt_dlp_binary_name() -> &'static str {
+/// Name of the yt-dlp build for this platform, both on GitHub and on disk.
+fn yt_dlp_asset() -> &'static str {
     if cfg!(target_os = "windows") {
         "yt-dlp.exe"
+    } else if cfg!(target_os = "macos") {
+        "yt-dlp_macos"
     } else {
         "yt-dlp"
     }
 }
 
+/// Look a file up in the `SHA2-256SUMS` list of a yt-dlp release.
+fn checksum_for<'a>(sums: &'a str, asset: &str) -> Option<&'a str> {
+    sums.lines().find_map(|line| {
+        let mut parts = line.split_whitespace();
+        let (sum, name) = (parts.next()?, parts.next()?);
+        (name.trim_start_matches('*') == asset).then_some(sum)
+    })
+}
+
+async fn download_yt_dlp(binary_path: &std::path::Path) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+
+    let client = build_http_client(300)?;
+    let get = |name: &str| {
+        let request = client.get(format!("{}/{}", YT_DLP_RELEASE, name));
+        async move {
+            request
+                .send()
+                .await
+                .and_then(|r| r.error_for_status())
+                .map_err(|e| format!("Failed to download yt-dlp: {}", e))?
+                .bytes()
+                .await
+                .map_err(|e| format!("Failed to download yt-dlp: {}", e))
+        }
+    };
+
+    let asset = yt_dlp_asset();
+    let sums = get("SHA2-256SUMS").await?;
+    let bytes = get(asset).await?;
+
+    let sums = String::from_utf8_lossy(&sums);
+    let expected = checksum_for(&sums, asset)
+        .ok_or_else(|| "The yt-dlp release has no checksum for this system".to_string())?;
+    if !hex::encode(Sha256::digest(&bytes)).eq_ignore_ascii_case(expected) {
+        return Err("The yt-dlp download is damaged (checksum mismatch). Please try again.".into());
+    }
+
+    let temporary = binary_path.with_extension("download");
+    std::fs::write(&temporary, &bytes).map_err(|e| format!("Failed to save yt-dlp: {}", e))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(&temporary, binary_path).map_err(|e| format!("Failed to save yt-dlp: {}", e))
+}
+
 pub(crate) async fn ensure_yt_dlp(app: &AppHandle) -> Result<std::path::PathBuf, String> {
-    let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let bin_dir = app_data_dir.join("bin");
+    let bin_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("bin");
     std::fs::create_dir_all(&bin_dir).map_err(|e| e.to_string())?;
+    let binary_path = bin_dir.join(yt_dlp_asset());
 
-    let binary_path = bin_dir.join(yt_dlp_binary_name());
-
-    if binary_path.exists() {
+    let age = std::fs::metadata(&binary_path)
+        .and_then(|m| m.modified())
+        .ok()
+        .map(|t| t.elapsed().unwrap_or_default());
+    if age.is_some_and(|age| age < YT_DLP_MAX_AGE) {
         return Ok(binary_path);
     }
 
-    let urls = if cfg!(target_os = "windows") {
-        vec!["https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"]
-    } else if cfg!(target_os = "macos") {
-        vec!["https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos"]
-    } else {
-        vec!["https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"]
-    };
-
-    let client = build_http_client(120)?;
-
-    for url in &urls {
-        let response = client
-            .get(*url)
-            .send()
-            .await
-            .map_err(|e| format!("Failed to download yt-dlp: {}", e))?;
-
-        if response.status().is_success() {
-            let bytes = response
-                .bytes()
-                .await
-                .map_err(|e| format!("Failed to read yt-dlp download: {}", e))?
-                .to_vec();
-
-            std::fs::write(&binary_path, bytes)
-                .map_err(|e| format!("Failed to save yt-dlp: {}", e))?;
-
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let mut perms = std::fs::metadata(&binary_path)
-                    .map_err(|e| e.to_string())?
-                    .permissions();
-                perms.set_mode(0o755);
-                std::fs::set_permissions(&binary_path, perms).map_err(|e| e.to_string())?;
-            }
-
-            return Ok(binary_path);
+    match download_yt_dlp(&binary_path).await {
+        Ok(()) => Ok(binary_path),
+        Err(e) if age.is_some() => {
+            log::warn!("Could not update yt-dlp, using the installed one: {}", e);
+            Ok(binary_path)
         }
+        Err(e) => Err(format!(
+            "{} Make sure your network allows access to GitHub releases.",
+            e
+        )),
     }
-
-    Err(
-        "Failed to download yt-dlp. Make sure your network allows access to GitHub releases."
-            .to_string(),
-    )
-}
-
-pub(crate) fn find_system_ffmpeg() -> Result<Option<std::path::PathBuf>, String> {
-    let candidates = if cfg!(target_os = "windows") {
-        vec![
-            std::path::PathBuf::from("ffmpeg.exe"),
-            std::path::PathBuf::from(r"C:\ffmpeg\bin\ffmpeg.exe"),
-            std::path::PathBuf::from(r"C:\Program Files\ffmpeg\bin\ffmpeg.exe"),
-            std::path::PathBuf::from(r"C:\Program Files (x86)\ffmpeg\bin\ffmpeg.exe"),
-        ]
-    } else {
-        vec![
-            std::path::PathBuf::from("ffmpeg"),
-            std::path::PathBuf::from("/usr/local/bin/ffmpeg"),
-            std::path::PathBuf::from("/usr/bin/ffmpeg"),
-        ]
-    };
-
-    for candidate in candidates {
-        if candidate.exists() {
-            return Ok(Some(candidate));
-        }
-    }
-
-    Ok(None)
 }
 
 pub(crate) async fn extract_youtube_audio(
@@ -138,94 +218,53 @@ pub(crate) async fn extract_youtube_audio(
     let temp_dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
 
-    let uuid_str = uuid::Uuid::new_v4().to_string();
-    let output_template = temp_dir.join(format!("yt_audio_{}.%(ext)s", uuid_str));
-    let output_path_str = output_template
-        .to_str()
-        .ok_or_else(|| "Invalid output path".to_string())?;
-
-    let yt_dlp = ensure_yt_dlp(app).await.map_err(|e| {
-        format!(
-            "{} Make sure your network allows access to GitHub releases.",
-            e
-        )
-    })?;
-
-    let status = std::process::Command::new(yt_dlp)
+    let prefix = format!("yt_audio_{}", uuid::Uuid::new_v4());
+    let mut command = std::process::Command::new(ensure_yt_dlp(app).await?);
+    command
+        // AAC-LC and Opus are the two formats YouTube offers that we can decode ourselves.
         .args([
             "-f",
-            "bestaudio[ext=m4a][format_id!=140][format_id!=139]/bestaudio[ext=mp3]/bestaudio[format_id!=140][format_id!=139]",
-            "--audio-quality",
-            "0",
+            "bestaudio[acodec=mp4a.40.2]/bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio",
+            "--no-playlist",
+            "--no-progress",
+            "--max-filesize",
+            "500M",
             "-o",
-            output_path_str,
-            url,
         ])
-        .status()
+        .arg(temp_dir.join(format!("{}.%(ext)s", prefix)))
+        .arg("--")
+        .arg(url);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(crate::license::models::CREATE_NO_WINDOW);
+    }
+
+    let output = tokio::task::spawn_blocking(move || command.output())
+        .await
+        .map_err(|e| format!("Failed to run yt-dlp: {}", e))?
         .map_err(|e| format!("Failed to run yt-dlp: {}", e))?;
 
-    if !status.success() {
-        return Err("yt-dlp failed to extract audio from the YouTube video.".to_string());
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let reason = stderr
+            .lines()
+            .rev()
+            .find_map(|l| l.strip_prefix("ERROR: "))
+            .unwrap_or("yt-dlp failed");
+        return Err(format!("Could not get the audio of this video: {}", reason));
     }
 
-    let prefix = format!("yt_audio_{}", uuid_str);
-    let mut found: Option<std::path::PathBuf> = None;
-
-    for entry in std::fs::read_dir(&temp_dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-            if name.starts_with(&prefix) {
-                found = Some(path);
-                break;
-            }
-        }
-    }
-
-    let path = found.ok_or_else(|| "yt-dlp did not produce an output file.".to_string())?;
-
-    if let Some(ext) = path
-        .extension()
-        .and_then(|e| e.to_str().map(|s| s.to_lowercase()))
-    {
-        if ext == "webm" || ext == "opus" || ext == "ogg" {
-            return Err(format!(
-                "YouTube delivered an unsupported audio format for this video: {}. \
-                 Try another video, or use a cloud transcription provider that supports this format.",
-                ext
-            ));
-        }
-
-        if ext == "m4a" || ext == "mp4" {
-            if let Ok(Some(ffmpeg)) = find_system_ffmpeg() {
-                let wav_path = temp_dir.join(format!("yt_audio_{}.wav", uuid_str));
-                let status = std::process::Command::new(ffmpeg)
-                    .args([
-                        "-y",
-                        "-i",
-                        path.to_str().unwrap(),
-                        "-ac",
-                        "1",
-                        "-ar",
-                        "16000",
-                        "-c:a",
-                        "pcm_s16le",
-                        wav_path.to_str().unwrap(),
-                    ])
-                    .status()
-                    .map_err(|e| format!("Failed to convert audio with ffmpeg: {}", e))?;
-
-                if status.success() && wav_path.exists() {
-                    let _ = std::fs::remove_file(&path);
-                    return Ok(wav_path);
-                }
-
-                let _ = std::fs::remove_file(&path);
-            }
-        }
-    }
-
-    Ok(path)
+    std::fs::read_dir(&temp_dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|name| name.starts_with(&prefix))
+        })
+        .ok_or_else(|| "The video has no audio, or it is larger than 500MB.".to_string())
 }
 
 #[tauri::command]
@@ -357,4 +396,49 @@ pub fn get_model_path(
         .get_model_path(&model_id)
         .to_string_lossy()
         .to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use httpmock::prelude::*;
+
+    #[test]
+    fn extension_ignores_the_query_string() {
+        assert_eq!(media_extension("https://x.y/a.MP3?token=1:2*3", None), "mp3");
+        assert_eq!(media_extension("https://x.y/download?id=7", Some("audio/ogg")), "ogg");
+        assert_eq!(media_extension("https://x.y/v1.2/file", None), "audio");
+    }
+
+    #[test]
+    fn checksum_lookup_matches_the_whole_name() {
+        let sums = "aaa  yt-dlp\nbbb  yt-dlp.exe\nccc *yt-dlp_macos\n";
+        assert_eq!(checksum_for(sums, "yt-dlp"), Some("aaa"));
+        assert_eq!(checksum_for(sums, "yt-dlp_macos"), Some("ccc"));
+        assert_eq!(checksum_for(sums, "yt-dlp_linux"), None);
+    }
+
+    #[tokio::test]
+    async fn downloads_are_limited_and_web_pages_refused() {
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.path("/a.mp3");
+            then.status(200).body(vec![1u8; 5000]);
+        });
+        server.mock(|when, then| {
+            when.path("/page");
+            then.status(200).header("content-type", "text/html; charset=utf-8").body("<html>");
+        });
+        let dir = tempfile::tempdir().unwrap();
+
+        let path = download_to_dir(dir.path(), &server.url("/a.mp3?x=1"), 5000).await.unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), 5000);
+        assert_eq!(path.extension().unwrap(), "mp3");
+        std::fs::remove_file(path).unwrap();
+
+        assert!(download_to_dir(dir.path(), &server.url("/a.mp3"), 4999).await.is_err());
+        let error = download_to_dir(dir.path(), &server.url("/page"), 5000).await.unwrap_err();
+        assert!(error.contains("web page"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "nothing left behind");
+    }
 }

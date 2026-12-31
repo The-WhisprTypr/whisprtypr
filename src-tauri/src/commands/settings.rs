@@ -38,3 +38,9 @@ pub fn set_setup_complete(db: State<DbState>, complete: bool) -> CommandResult<(
 pub fn set_current_setup_step(db: State<DbState>, step: i32) -> CommandResult<()> {
     db.0.set_current_setup_step(step).map_err(Into::into)
 }
+
+/// Reset the app to a fresh install. Downloaded models and the licence are kept.
+#[tauri::command]
+pub fn factory_reset(db: State<DbState>) -> CommandResult<()> {
+    db.0.factory_reset().map_err(Into::into)
+}

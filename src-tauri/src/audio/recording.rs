@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use crate::audio::devices;
 use crate::audio::processing;
+use crate::audio::resample::Resampler;
 use crate::audio::AudioCaptureSource;
 use crate::audio::RecorderCommand;
 
@@ -164,6 +165,7 @@ fn build_stream_for_config(
         SampleFormat::F32 => {
             let is_recording = is_recording.clone();
             let samples = samples.clone();
+            let mut resampler = Resampler::new(sample_rate, target_sample_rate);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[f32], _: &_| {
@@ -171,8 +173,7 @@ fn build_stream_for_config(
                         processing::process_audio_data(
                             data,
                             channels,
-                            sample_rate,
-                            target_sample_rate,
+                            &mut resampler,
                             &samples,
                             &is_recording,
                         );
@@ -185,6 +186,7 @@ fn build_stream_for_config(
         SampleFormat::I16 => {
             let is_recording = is_recording.clone();
             let samples = samples.clone();
+            let mut resampler = Resampler::new(sample_rate, target_sample_rate);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[i16], _: &_| {
@@ -194,8 +196,7 @@ fn build_stream_for_config(
                         processing::process_audio_data(
                             &float_data,
                             channels,
-                            sample_rate,
-                            target_sample_rate,
+                            &mut resampler,
                             &samples,
                             &is_recording,
                         );
@@ -208,6 +209,7 @@ fn build_stream_for_config(
         SampleFormat::U16 => {
             let is_recording = is_recording.clone();
             let samples = samples.clone();
+            let mut resampler = Resampler::new(sample_rate, target_sample_rate);
             device.build_input_stream(
                 &config.into(),
                 move |data: &[u16], _: &_| {
@@ -217,8 +219,7 @@ fn build_stream_for_config(
                         processing::process_audio_data(
                             &float_data,
                             channels,
-                            sample_rate,
-                            target_sample_rate,
+                            &mut resampler,
                             &samples,
                             &is_recording,
                         );

@@ -1,4 +1,5 @@
-use harper_core::linting::{Lint, LintGroup, Linter, Suggestion};
+use harper_core::language_detection::is_doc_likely_english;
+use harper_core::linting::{Lint, LintGroup, LintKind, Linter, Suggestion};
 use harper_core::parsers::PlainEnglish;
 use harper_core::spell::FstDictionary;
 use harper_core::{Dialect, Document};
@@ -155,6 +156,57 @@ pub fn check_grammar(text: &str, dialect: GrammarDialect) -> Vec<GrammarError> {
 /// remain valid. Overlapping lints are de-duplicated — only the highest-priority
 /// (lowest number) suggestion per overlap region is applied.
 pub fn fix_grammar(text: &str, dialect: GrammarDialect) -> String {
+    fix_matching(text, dialect, |_, _| true)
+}
+
+/// Correct dictated text without changing what was said.
+///
+/// Only runs on English, and only applies fixes for mechanical slips (repeated words, agreement,
+/// punctuation, capitals). Spelling and style suggestions are left out: the recogniser does not
+/// make typos, so a "misspelling" there is nearly always a name or a term Harper doesn't know.
+/// `keep` lists text that must stay exactly as written, such as the custom vocabulary.
+pub fn fix_dictation(
+    text: &str,
+    language: &str,
+    dialect: GrammarDialect,
+    keep: &[&str],
+) -> String {
+    let is_english = match language {
+        "auto" | "" => {
+            let dictionary = FstDictionary::curated();
+            is_doc_likely_english(&Document::new_curated(text, &PlainEnglish), &dictionary)
+        }
+        other => other == "en" || other.starts_with("en-"),
+    };
+    if !is_english {
+        return text.to_string();
+    }
+
+    fix_matching(text, dialect, |lint, span| {
+        let mechanical = matches!(
+            lint.lint_kind,
+            LintKind::Agreement
+                | LintKind::BoundaryError
+                | LintKind::Capitalization
+                | LintKind::Grammar
+                | LintKind::Punctuation
+                | LintKind::Repetition
+        );
+        let plain_words = span
+            .chars()
+            .all(|c| c.is_alphabetic() || c.is_whitespace() || ".,!?;:'’-".contains(c));
+        let kept = keep
+            .iter()
+            .any(|k| !k.is_empty() && (span.contains(k) || k.contains(span)));
+        mechanical && plain_words && !kept
+    })
+}
+
+fn fix_matching(
+    text: &str,
+    dialect: GrammarDialect,
+    should_apply: impl Fn(&Lint, &str) -> bool,
+) -> String {
     if text.is_empty() {
         return String::new();
     }
@@ -172,6 +224,13 @@ pub fn fix_grammar(text: &str, dialect: GrammarDialect) -> String {
     let mut applicable: Vec<&Lint> = lints
         .iter()
         .filter(|l| !l.suggestions.is_empty())
+        .filter(|l| {
+            let span: String = chars
+                .get(l.span.start..l.span.end)
+                .map(|s| s.iter().collect())
+                .unwrap_or_default();
+            should_apply(l, &span)
+        })
         .collect();
     applicable.sort_by(|a, b| {
         a.span
@@ -265,5 +324,48 @@ mod tests {
             Ok(GrammarDialect::American)
         );
         assert!(GrammarDialect::from_str("klingon").is_err());
+    }
+
+    fn dictation(text: &str, language: &str) -> String {
+        fix_dictation(text, language, GrammarDialect::American, &[])
+    }
+
+    #[test]
+    fn other_languages_are_left_alone() {
+        for (text, language) in [
+            ("আমি আজ বাজারে গিয়েছিলাম।", "bn"),
+            ("Ich habe heute keine Zeit für das Meeting.", "de"),
+            ("Mañana tengo una reunión con el equipo.", "es"),
+            ("Mañana tengo una reunión con el equipo de ventas.", "auto"),
+            ("ami aj bajare gechilam", "bn"),
+        ] {
+            assert_eq!(dictation(text, language), text);
+        }
+    }
+
+    #[test]
+    fn names_and_terms_are_left_alone() {
+        for text in [
+            "Shejan Mahamud lives in Dhaka.",
+            "I pushed the Whisprtypr build to Supabase and Vercel.",
+            "Ask Rahim and Karim about the Padma Bridge.",
+            "We use Tauri with Zustand and Vite.",
+        ] {
+            assert_eq!(dictation(text, "en"), text);
+        }
+    }
+
+    #[test]
+    fn real_slips_are_still_fixed() {
+        assert_eq!(dictation("I went to the the shop.", "en"), "I went to the shop.");
+    }
+
+    #[test]
+    fn vocabulary_is_never_touched() {
+        let text = "Open the the app.";
+        assert_eq!(
+            fix_dictation(text, "en", GrammarDialect::American, &["the the"]),
+            text
+        );
     }
 }

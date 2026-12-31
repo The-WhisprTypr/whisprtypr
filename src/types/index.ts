@@ -262,6 +262,12 @@ export interface AppSettings {
   grammarCheckEnabled: boolean;
   grammarCheckDialect: GrammarDialect;
 
+  /** Treat dictation as source code: "function get user" becomes getUser(). */
+  codeDictationEnabled: boolean;
+
+  /** Microphone to record from; null follows the system default. */
+  inputDeviceName: string | null;
+
   // Advanced
   autoStartOnBoot: boolean;
   minimizeToTray: boolean;
@@ -355,11 +361,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   aiFormattingEnabled: false,
   aiFormattingProviderId: "openai",
   aiFormattingStyle: "clean",
-  aiFormattingModel: "gpt-4o-mini",
+  aiFormattingModel: "",
 
   // Grammar checking (local, offline via Harper)
   grammarCheckEnabled: true,
   grammarCheckDialect: "american" as const,
+  codeDictationEnabled: false,
+  inputDeviceName: null,
 
   autoStartOnBoot: false,
   minimizeToTray: true,
@@ -1144,26 +1152,12 @@ export const CLOUD_MODELS: WhisperModel[] = [
     latencyEstimate: "~250ms",
   },
   {
-    id: "cloud:groq:distil-whisper-large-v3-en",
-    name: "Groq Distil-Whisper English",
+    id: "cloud:openai:gpt-transcribe",
+    name: "OpenAI GPT Transcribe",
     size: "Cloud API",
     sizeBytes: 0,
     description:
-      "Ultra-fast English dictation with near-zero latency and high conversational accuracy.",
-    languages: ["en"],
-    defaultLanguage: "en",
-    autoDetect: false,
-    isCloud: true,
-    provider: "groq",
-    latencyEstimate: "~180ms",
-  },
-  {
-    id: "cloud:openai:whisper-1",
-    name: "OpenAI Whisper-1",
-    size: "Cloud API",
-    sizeBytes: 0,
-    description:
-      "Official OpenAI Whisper model. Industry gold standard across 90+ spoken languages.",
+      "OpenAI's current transcription model, the successor of whisper-1.",
     languages: WHISPER_MULTILINGUAL_LANGUAGES,
     defaultLanguage: "en",
     autoDetect: true,
@@ -1201,7 +1195,7 @@ export const CLOUD_MODELS: WhisperModel[] = [
     latencyEstimate: "~450ms",
   },
   {
-    id: "cloud:mistral:voxtral-mini",
+    id: "cloud:mistral:voxtral-mini-latest",
     name: "Mistral Voxtral",
     size: "Cloud API",
     sizeBytes: 0,

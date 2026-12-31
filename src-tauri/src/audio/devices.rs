@@ -15,7 +15,10 @@ pub fn select_input_device(host: &cpal::Host, name: Option<&str>) -> Result<cpal
             return Ok(device);
         }
 
-        return Err(format!("Input device not found: {}", name));
+        log::warn!(
+            "Microphone '{}' is not connected; using the system default",
+            name
+        );
     }
 
     let default_name = host
