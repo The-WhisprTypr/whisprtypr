@@ -51,7 +51,7 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 | Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
 | Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
-| YouTube and web links | The file is downloaded from the address you paste. YouTube links also download the yt-dlp helper from GitHub. |
+| Transcribing from a web address | The file is downloaded from the address you enter, sometimes with a helper tool from GitHub. |
 | AI formatting | Transcript is sent to your configured AI provider for rewriting. |
 | Licence | Your key and the name of your computer are sent to Creem when you activate it and now and then after. Without the internet it works for 30 days. |
 | Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
