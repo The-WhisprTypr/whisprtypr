@@ -69,7 +69,7 @@ pub struct License {
 
 impl License {
     pub fn plan(&self) -> Plan {
-        if self.product == super::creem::TEAM {
+        if super::creem::is_team(&self.product) {
             Plan::Team
         } else {
             Plan::Pro

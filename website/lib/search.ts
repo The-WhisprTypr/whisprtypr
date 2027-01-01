@@ -1,3 +1,4 @@
+import creem from "./creem.json";
 /**
  * What Google and Bing show for every page: the blue line, then the grey text under it.
  * Keep the title under 60 characters and the text under 155, or search engines cut them off.
@@ -58,7 +59,7 @@ export const search: Record<string, [title: string, text: string]> = {
   "/changelog": ["Whisprtypr changelog: every version and what changed", "New speech models, live typing, fixes and speed-ups. Every release of the open-source voice typing app, newest first."],
   "/about": ["About Whisprtypr: open-source voice typing by Johuniq", "Who makes Whisprtypr, why it runs on your own computer, how it is paid for, and what we will not do with your voice."],
   "/contact": ["Contact Whisprtypr: help, bugs and ideas", "Write to a person, report a bug on GitHub, or suggest a feature. What to include so that we can fix your problem the first time."],
-  "/affiliate": ["Whisprtypr affiliate programme: earn 30% of every sale", "Recommend an offline voice typing app and earn 30% of each $39 or $99 sale. How it works, how you are paid, and how to join."],
+  "/affiliate": [`Whisprtypr affiliate programme: earn ${creem.affiliate.percent}% of every sale`, `Recommend an offline voice typing app and earn ${creem.affiliate.percent}% of each $39 or $99 sale. How it works, how you are paid, and how to join.`],
   "/brand": ["Whisprtypr brand kit: logos, colours and texts", "Download the Whisprtypr logo as SVG or PNG, copy the colours, and use ready-made descriptions in your article, review or video."],
 
   "/privacy-policy": ["Privacy policy: your voice stays on your computer", "What the Whisprtypr app and website collect, what they never collect, which services are involved, and how to have your data removed."],
