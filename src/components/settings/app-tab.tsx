@@ -1,5 +1,5 @@
 import { Confirm } from "@/components/confirm";
-import { Btn, Hero, Notice, Progress, Row, Section, Toggle } from "@/components/page";
+import { Btn, Notice, Progress, Row, Section, Toggle } from "@/components/page";
 import { useToast } from "@/hooks/use-toast";
 import { factoryReset } from "@/lib/data-management";
 import { errorText } from "@/lib/errors";
@@ -101,48 +101,42 @@ function Updates() {
   };
 
   const text = {
-    idle: "Check whether there is a newer one.",
+    idle: version && `You have version ${version}`,
     checking: "Looking for a new version",
-    "not-available": "This is the newest version.",
+    "not-available": `Version ${version} is the newest`,
     available: status.status === "available" ? `Version ${status.info.version} is out` : "",
     downloading: "Downloading. Keep the app open.",
     ready: "Installed. It is used after a restart.",
-    error: "The version you have keeps working.",
+    error: version && `You have version ${version}`,
   }[status.status];
 
   return (
-    <>
-      <Hero
-        pill={{ idle: "Installed", "not-available": "Up to date", checking: "Looking", available: "New version", downloading: "Downloading", ready: "Restart to finish", error: "Could not check" }[status.status]}
-        dot={status.status === "available" || status.status === "ready" || status.status === "error" ? "wait" : status.status === "checking" || status.status === "downloading" ? "on" : "good"}
+    <Section title="Updates">
+      <Row
         title={`Whisprtypr ${version}`}
         text={text}
-        side={
-          <>
-            <Btn kind="quiet" onClick={() => openUrl("https://www.whisprtypr.app/changelog")}>What's new</Btn>
-            {status.status === "available" ? (
-              <Btn kind="main" onClick={install}>Install</Btn>
-            ) : status.status === "ready" ? (
-              <Btn kind="main" onClick={() => run(async () => { await relaunchApp(); return status; })}>Restart</Btn>
-            ) : (
-              status.status !== "downloading" && (
-                <Btn busy={status.status === "checking"} onClick={() => { setStatus({ status: "checking" }); void run(checkForUpdates); }}>Check now</Btn>
-              )
-            )}
-      </>
+        below={
+          status.status === "downloading" ? (
+            <Progress percent={status.progress.total ? (status.progress.downloaded / status.progress.total) * 100 : 5} />
+          ) : (
+            status.status === "error" && <Notice kind="error">{status.message}</Notice>
+          )
         }
       >
-        {status.status === "downloading" ? (
-          <Progress percent={status.progress.total ? (status.progress.downloaded / status.progress.total) * 100 : 5} />
+        <Btn kind="quiet" onClick={() => openUrl("https://www.whisprtypr.app/changelog")}>What's new</Btn>
+        {status.status === "available" ? (
+          <Btn kind="main" onClick={install}>Install</Btn>
+        ) : status.status === "ready" ? (
+          <Btn kind="main" onClick={() => run(async () => { await relaunchApp(); return status; })}>Restart</Btn>
         ) : (
-          status.status === "error" && <Notice kind="error">{status.message}</Notice>
+          status.status !== "downloading" && (
+            <Btn busy={status.status === "checking"} onClick={() => { setStatus({ status: "checking" }); void run(checkForUpdates); }}>Check now</Btn>
+          )
         )}
-      </Hero>
-      <Section title="Updates">
+      </Row>
       <Row title="Look for updates every day" text="You are asked before anything is installed">
         <Toggle checked={settings.autoCheckForUpdates} onChange={(autoCheckForUpdates) => updateSettings({ autoCheckForUpdates })} />
       </Row>
-      </Section>
-    </>
+    </Section>
   );
 }

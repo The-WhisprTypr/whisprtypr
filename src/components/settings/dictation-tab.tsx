@@ -28,21 +28,15 @@ export function DictationTab() {
 
   return (
     <>
-      <HotkeyRow
-        key={settings.hotkeyMode}
-        of={hold ? "pushToTalkKey" : "toggleKey"}
-        title="Key"
-        hero={{
-          before: hold ? "Hold" : "Press",
-          after: "and talk",
-          children: (
-            <div className="flex flex-wrap items-center gap-2">
-              <Pick label="How the key works" className="h-9" value={settings.hotkeyMode} onChange={(hotkeyMode) => updateSettings({ hotkeyMode })} options={[["push-to-talk", "Hold the key"], ["toggle", "Press the key"]]} />
-              <MicrophonePicker className="h-9 w-56 text-[13px]" />
-            </div>
-          ),
-        }}
-      />
+      <Section title="Start and stop">
+        <Row title="How the key works" text={hold ? "Talk while you hold the key" : "Press once to start, again to stop"}>
+          <Pick value={settings.hotkeyMode} onChange={(hotkeyMode) => updateSettings({ hotkeyMode })} options={[["push-to-talk", "Hold the key"], ["toggle", "Press the key"]]} />
+        </Row>
+        <HotkeyRow key={settings.hotkeyMode} of={hold ? "pushToTalkKey" : "toggleKey"} title="Key" />
+        <Row title="Microphone">
+          <MicrophonePicker className="h-8 w-56 text-[13px]" />
+        </Row>
+      </Section>
 
       <Section title="How your words arrive">
         <Choice<Arrival>

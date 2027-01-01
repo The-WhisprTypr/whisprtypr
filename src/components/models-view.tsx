@@ -1,7 +1,7 @@
 import { CloudModelsTab } from "@/components/cloud-models-tab";
 import { Confirm } from "@/components/confirm";
 import { Trash2 } from "@/components/icons";
-import { Btn, Empty, Hero, IconBtn, Notice, Page, Pick, Progress, Row, Section, Tabs, Tag } from "@/components/page";
+import { Btn, Empty, IconBtn, Notice, Page, Pick, Progress, Row, Section, Tabs, Tag } from "@/components/page";
 import { useToast } from "@/hooks/use-toast";
 import {
     cancelModelDownload,
@@ -272,64 +272,43 @@ export function ModelsView() {
   };
 
   const isBusy = Boolean(downloadingModelId || deletingModelId);
-  // A download in progress shows in the list, so the panel is for what is ready.
-  const current = selectedModel && (selectedModel.isCloud || selectedModel.downloaded) && downloadingModelId !== selectedModel.id ? selectedModel : null;
   // What can be used now comes first.
   const sorted = [...localModels].sort((a, b) => Number(b.downloaded) - Number(a.downloaded));
 
   return (
-    <Page title="Models">
+    <Page
+      title="Models"
+      text="A speech model turns your voice into words."
+      tabs={<Tabs label="Kind of model" value={activeTab} onChange={setActiveTab} options={[["local", "On this computer"], ["cloud", "In the cloud"]]} />}
+    >
       {pageError && <Notice kind="error">{pageError}</Notice>}
 
       {!isInitialized ? null : availableModels.length === 0 ? (
         <Section>
           <Empty title="The list could not be loaded" text="Your models are still there." action={<Btn kind="main" onClick={handleRetryLoad} busy={isRetrying}>Try again</Btn>} />
         </Section>
+      ) : activeTab === "cloud" ? (
+        <CloudModelsTab cloudModels={cloudModels} selectedModel={selectedModel} onSelectModel={handleSelectModel} isBusy={isBusy} />
       ) : (
         <>
-          {current ? (
-            <Hero
-              pill={current.isCloud ? "In use, in the cloud" : "In use, on this computer"}
-              dot="good"
-              title={current.name}
-              text={current.description}
-              side={!current.isCloud && (
-                <Confirm title={`Delete ${current.name}?`} text={`This frees ${current.size}. You can download it again at any time.`} yes="Delete" onYes={() => handleDeleteModel(current)}>
-                  <IconBtn label={`Delete ${current.name}`} danger disabled={isBusy}><Trash2 className="h-4 w-4" /></IconBtn>
-                </Confirm>
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                {languageOptions.length > 0 && (
-                  <span className="flex items-center gap-2.5 text-[14px] font-medium text-ink">
-                    You speak
-                    <Pick
-                      label="You speak"
-                      className="h-9"
-                      value={selectedLanguage}
-                      onChange={(language) => {
-                        handleLanguageChange(language).catch((err) => setPageError(getErrorMessage(err)));
-                      }}
-                      options={languageOptions.map((l) => [l.code, l.name] as const)}
-                      disabled={isBusy}
-                    />
-                  </span>
-                )}
-                <span className="text-[13px] text-body-muted">{[strengths(current), !current.isCloud && current.size].filter(Boolean).join(", ")}</span>
-              </div>
-              {rowErrors[current.id] && <div className="mt-4"><Notice kind="error">{rowErrors[current.id]}</Notice></div>}
-            </Hero>
-          ) : (
-            <Hero title="Choose a speech model" text="It turns your voice into words. You download it once, and then it works offline." />
+          {selectedModel && languageOptions.length > 0 && (
+            <Section>
+              <Row title="You speak" text={`Languages that ${selectedModel.name} knows`}>
+                <Pick
+                  value={selectedLanguage}
+                  onChange={(language) => {
+                    handleLanguageChange(language).catch((err) => setPageError(getErrorMessage(err)));
+                  }}
+                  options={languageOptions.map((l) => [l.code, l.name] as const)}
+                  disabled={isBusy}
+                />
+              </Row>
+            </Section>
           )}
 
-          <Tabs label="Kind of model" value={activeTab} onChange={setActiveTab} options={[["local", "On this computer"], ["cloud", "In the cloud"]]} />
-
-          {activeTab === "cloud" ? (
-            <CloudModelsTab cloudModels={cloudModels} selectedModel={selectedModel} onSelectModel={handleSelectModel} isBusy={isBusy} />
-          ) : (
-          <Section title={current ? "Other models" : undefined} text={current ? "They work without the internet, and your voice stays here." : undefined}>
-            {sorted.filter((model) => model.id !== current?.id).map((model) => {
+          <Section title="Models" text="They work without the internet, and your voice stays here.">
+            {sorted.map((model) => {
+              const inUse = selectedModel?.id === model.id;
               const isDownloading = downloadingModelId === model.id;
               const free = model.id === "tinyasr";
               return (
@@ -338,7 +317,7 @@ export function ModelsView() {
                   title={
                     <>
                       {model.name}
-                      {model.recommended && <Tag>Recommended</Tag>}
+                      {inUse ? <Tag accent>In use</Tag> : model.recommended && <Tag>Recommended</Tag>}
                       {!pro && <Tag>{free ? "Free" : "Pro"}</Tag>}
                     </>
                   }
@@ -362,7 +341,7 @@ export function ModelsView() {
                 >
                   {model.downloaded ? (
                     <>
-                      <Btn onClick={() => handleSelectModel(model)} disabled={isBusy}>Use</Btn>
+                      {!inUse && <Btn onClick={() => handleSelectModel(model)} disabled={isBusy}>Use</Btn>}
                       <Confirm title={`Delete ${model.name}?`} text={`This frees ${model.size}. You can download it again at any time.`} yes="Delete" onYes={() => handleDeleteModel(model)}>
                         <IconBtn label={`Delete ${model.name}`} danger disabled={isBusy}><Trash2 className="h-4 w-4" /></IconBtn>
                       </Confirm>
@@ -382,7 +361,6 @@ export function ModelsView() {
               );
             })}
           </Section>
-          )}
         </>
       )}
     </Page>

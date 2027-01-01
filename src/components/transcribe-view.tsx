@@ -1,4 +1,5 @@
-import { Btn, Hero, Notice, Page, Progress, Row, Section, Toggle, Wave } from "@/components/page";
+import { Upload } from "@/components/icons";
+import { Btn, Notice, Page, Progress, Row, Section, Toggle } from "@/components/page";
 import { cn } from "@/lib/utils";
 import {
   addTranscription,
@@ -228,63 +229,54 @@ export function TranscribeView({ onNavigate }: { onNavigate: (page: string) => v
   };
 
   return (
-    <Page title="Files">
+    <Page title="Files" text="Turn recordings, videos and voice notes into text.">
       {!pro && <Notice action={<Btn kind="main" onClick={() => onNavigate("license")}>See Pro</Btn>}>Files are part of Pro. Your dictation stays free.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {warning && <Notice>{warning}</Notice>}
 
       {selectedFiles.length === 0 ? (
-        <div className={cn("rounded-2xl transition-shadow", isDragOver && "ring-2 ring-primary ring-offset-2 ring-offset-canvas")}>
-          <Hero title={isDragOver ? "Let go to add" : "Drop a recording here"} text="Audio, video or a voice note, up to 500 MB each. Several at once is fine.">
-            <div className="space-y-6">
-              <Wave state={isDragOver ? "on" : "off"} />
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <Btn kind="main" className="h-10 px-5 text-[14px]" onClick={handleSelectFiles} disabled={isSelectingFile || !pro}>Choose files</Btn>
-                <span className="text-[13px] leading-[18px] text-body-muted">MP3, WAV, M4A, AAC, OGG, Opus, FLAC, MP4, MOV, WebM, MKV</span>
-              </div>
-            </div>
-          </Hero>
-        </div>
-      ) : (
-        <>
-          <Hero
-            pill={isTranscribing ? (progress && progress.fraction > 0 ? `Writing, ${Math.round(progress.fraction * 100)}%` : "Writing") : transcription ? "Done" : "Ready"}
-            dot={isTranscribing ? "on" : "good"}
-            title={many ? `${selectedFiles.length} files` : <span className="min-w-0 break-all line-clamp-2">{fileName(selectedFiles[0])}</span>}
-            text={transcription ? "The text is below, and in History." : "It is written out on this computer, or by the service you chose under Models."}
-          >
-            <div className="space-y-6">
-              <Wave state={isTranscribing ? "on" : "off"} />
-              <div className="flex flex-wrap items-center gap-2">
-                {isTranscribing ? (
-                  <Btn className="h-10 px-5 text-[14px]" onClick={handleCancel} busy={isCancelling}>Cancel</Btn>
-                ) : (
-                  <>
-                    {!transcription && <Btn kind="main" className="h-10 px-5 text-[14px]" onClick={handleTranscribeFiles}>Write it out</Btn>}
-                    <Btn className="h-10 px-5 text-[14px]" onClick={handleClear}>{transcription ? "Another file" : "Remove"}</Btn>
-                  </>
-                )}
-              </div>
-            </div>
-          </Hero>
-          {(many || withSpeakers || Object.keys(fileErrors).length > 0) && (
-            <Section>
-              {(many || Object.keys(fileErrors).length > 0) && selectedFiles.map((path, index) => (
-                <Row
-                  key={path}
-                  title={<span className="truncate" title={path}>{fileName(path)}</span>}
-                  text={<span className={fileErrors[path] ? "text-destructive" : undefined}>{statusOf(path, index)}</span>}
-                  below={isTranscribing && progress?.index === index && <Progress percent={progress.fraction * 100} />}
-                />
-              ))}
-              {withSpeakers && !transcription && (
-                <Row title="Label the speakers" text="Shows who says what">
-                  <Toggle checked={enableSpeakerDetection} onChange={setEnableSpeakerDetection} disabled={isTranscribing} />
-                </Row>
-              )}
-            </Section>
+        <button
+          onClick={handleSelectFiles}
+          disabled={isSelectingFile || !pro}
+          className={cn(
+            "w-full rounded-xl border-2 border-dashed px-6 py-14 text-center cursor-pointer transition-colors outline-none focus-visible:border-primary disabled:opacity-50 disabled:cursor-not-allowed",
+            isDragOver ? "border-primary bg-primary/5" : "border-hairline bg-white hover:border-body-muted/50",
           )}
-        </>
+        >
+          <Upload className="h-6 w-6 mx-auto text-primary" />
+          <span className="block text-[15px] font-semibold text-ink mt-3">{isDragOver ? "Let go to add" : "Drop files here, or click to choose"}</span>
+          <span className="block text-[13px] text-body-muted mt-1">MP3, WAV, M4A, AAC, OGG, Opus, FLAC, MP4, MOV, WebM or MKV, up to 500 MB each</span>
+        </button>
+      ) : (
+        <Section
+          title={many ? `${selectedFiles.length} files` : "Your file"}
+          action={
+            <div className="flex gap-2">
+              {isTranscribing ? (
+                <Btn onClick={handleCancel} busy={isCancelling}>Cancel</Btn>
+              ) : (
+                <>
+                  <Btn onClick={handleClear}>{transcription ? "Start over" : "Remove"}</Btn>
+                  {!transcription && <Btn kind="main" onClick={handleTranscribeFiles}>Write it out</Btn>}
+                </>
+              )}
+            </div>
+          }
+        >
+          {selectedFiles.map((path, index) => (
+            <Row
+              key={path}
+              title={<span className="truncate" title={path}>{fileName(path)}</span>}
+              text={<span className={fileErrors[path] ? "text-destructive" : undefined}>{statusOf(path, index)}</span>}
+              below={isTranscribing && progress?.index === index && <Progress percent={progress.fraction * 100} />}
+            />
+          ))}
+          {withSpeakers && !transcription && (
+            <Row title="Label the speakers" text="Shows who says what">
+              <Toggle checked={enableSpeakerDetection} onChange={setEnableSpeakerDetection} disabled={isTranscribing} />
+            </Row>
+          )}
+        </Section>
       )}
 
       {transcription && (
