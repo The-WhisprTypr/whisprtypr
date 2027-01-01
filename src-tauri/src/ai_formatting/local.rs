@@ -269,6 +269,16 @@ fn words(text: &str) -> Vec<String> {
 
 const SMALL_WORDS: &[&str] = &["that", "they", "they're", "there", "their", "with", "this", "it's", "have", "will", "were", "then", "from", "than"];
 
+/// Words people say without meaning them.
+const EMPTY_WORDS: &[&str] = &["like", "know", "well", "okay", "just", "really", "basically", "actually", "literally", "kind", "sort", "also"];
+
+/// With one of these the speaker may be taking something back, so words are allowed to go.
+const SECOND_THOUGHTS: &[&str] = &[
+    "no", "wait", "sorry", "mean", "rather", "actually", "scratch", "instead", "correction", "nope", // English
+    "nein", "moment", "quatsch", "besser", "sondern", "nee", "wacht", // German, Dutch
+    "non", "pardon", "attends", "plutôt", "perdón", "espera", "mejor", "scusa", "aspetta", "anzi", "não", "desculpa", "nie", "нет", "точнее",
+];
+
 /// Whether `edited` still says what was said: small models sometimes answer a question, carry out
 /// an instruction or leave half of the text out.
 pub fn is_faithful(said: &str, edited: &str) -> bool {
@@ -276,8 +286,8 @@ pub fn is_faithful(said: &str, edited: &str) -> bool {
     if edited.is_empty() {
         return false;
     }
-    let known = |word: &String| {
-        said.iter().any(|s| {
+    let is_in = |word: &String, text: &[String]| {
+        text.iter().any(|s| {
             s == word
                 // "ship" and "shipped", "its" and "it's"
                 || (word.chars().count() > 3 && s.chars().zip(word.chars()).take_while(|(a, b)| a == b).count() * 3 >= word.chars().count() * 2)
@@ -287,8 +297,12 @@ pub fn is_faithful(said: &str, edited: &str) -> bool {
     // Small words come and go with grammar, and "four" may be written as 4. Anything else the
     // speaker did not say, such as "Paris" after a question, was made up.
     let harmless = |w: &String| w.chars().count() <= 3 || w.chars().all(|c| c.is_numeric()) || SMALL_WORDS.contains(&w.as_str());
-    let new = edited.iter().filter(|w| !known(w) && !harmless(w)).count();
-    new <= edited.len() / 16 && edited.len() * 5 >= said.len() * 2 && edited.len() <= said.len() + 2 + said.len() / 6
+    let new = edited.iter().filter(|w| !is_in(w, &said) && !harmless(w)).count();
+    let lost = said.iter().filter(|w| !is_in(w, &edited) && !harmless(w) && !EMPTY_WORDS.contains(&w.as_str())).count();
+    // "four" that became 4 is not lost.
+    let numbers = edited.iter().filter(|w| w.chars().all(|c| c.is_numeric()) && !said.contains(w)).count();
+    let took_back = said.iter().any(|w| SECOND_THOUGHTS.contains(&w.as_str()));
+    (took_back || lost <= numbers + said.len() / 16) && new <= edited.len() / 16 && edited.len() * 5 >= said.len() * 2 && edited.len() <= said.len() + 2 + said.len() / 6
 }
 
 /// Keeps the model in memory between dictations.
@@ -322,6 +336,11 @@ mod tests {
             "um so i think we should uh meet on tuesday no wait wednesday at three",
             "I think we should meet on Wednesday at three."
         ));
+        let hook = "we need to fix the hook in the react component before the release";
+        assert!(!is_faithful(hook, "We need to fix the hook before the release."));
+        assert!(is_faithful(hook, "We need to fix the hook in the React component before the release."));
+        assert!(is_faithful("i was like you know really tired", "I was tired."));
+        assert!(is_faithful("the meeting is at seven", "The meeting is at 7."));
         assert!(is_faithful("its done we ship tomorrow", "It's done. We ship tomorrow."));
     }
 
