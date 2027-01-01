@@ -9,6 +9,7 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 ### Changed
 - **A new layout.** Seven pages instead of eleven, with one look everywhere. Settings are sorted into Dictation, Text, Translation, App, License and Help, and every setting says what it does in one sentence. Your settings stay as they are.
 - **How your words arrive** is now one choice: when you stop, shown first, typed while you speak, or only copied.
+- **A new Home.** Your key, large and clear, a wave that moves while you talk, your words on each day of the week, and the last things you said.
 - **A shorter set-up.** Four steps. You choose your language and the app suggests a model for it.
 - Transcribe is now Files, Vocabulary is Words & snippets, AI Formatting is AI clean-up.
 

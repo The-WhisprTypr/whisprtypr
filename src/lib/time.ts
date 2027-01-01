@@ -1,5 +1,5 @@
 /** SQLite stores UTC without saying so. */
-const parse = (date: string) => new Date(/Z|[+-]\d\d:\d\d$/.test(date) ? date : `${date.replace(" ", "T")}Z`);
+export const parse = (date: string) => new Date(/Z|[+-]\d\d:\d\d$/.test(date) ? date : `${date.replace(" ", "T")}Z`);
 
 export function ago(date: string): string {
   const then = parse(date);

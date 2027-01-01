@@ -414,3 +414,8 @@ body,
     animation-delay: 300ms;
   }
 }
+
+/* Home: the wave moves while the microphone is on. */
+@keyframes home-wave { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+.home-wave { animation: home-wave 900ms ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .home-wave { animation: none; } }
