@@ -6,7 +6,7 @@ order: 9.3
 ---
 ## The built-in AI
 
-1. Open **AI Formatting** in the app.
+1. Open **AI clean-up** in the app.
 2. Under **Built-in AI**, choose **Download**. It is 618 MB, once.
 3. Dictate. The app takes out fillers and false starts and fixes slips before it types.
 
@@ -14,11 +14,11 @@ It runs on your computer and works without the internet. It tidies what you said
 
 ## Your Codex plan
 
-If you use Codex from OpenAI on this computer, choose **Connect Codex**. You have to be signed in: run `codex login` in a terminal once. Your text goes to OpenAI and counts towards your plan.
+If you use Codex from OpenAI on this computer, choose **Connect** next to **Your Codex plan**. You have to be signed in: run `codex login` in a terminal once. Your text goes to OpenAI and counts towards your plan.
 
 ## Your own key
 
-For full rewrites, such as an email from a few spoken notes, connect OpenAI, Gemini, Anthropic, DeepSeek or your own server under **Connect API Keys**.
+For full rewrites, such as an email from a few spoken notes, connect OpenAI, Gemini, Anthropic, DeepSeek or your own server under **Another service, with your own key**.
 
 ## A style for each app
 

@@ -601,7 +601,7 @@ async fn ensure_app_access_verified(
     match license_manager.ensure(db).await {
         Ok(_) => Ok(()),
         Err(LicenseError::NotActivated) => Err(CommandError::Plan(
-            "This is part of Pro. You can get it under License.".to_string(),
+            "This is part of Pro. You can get it under Settings, License.".to_string(),
         )),
         // Somebody who paid should read why it does not work, not that they should buy it.
         Err(LicenseError::NoAnswer) => Err(CommandError::Plan(

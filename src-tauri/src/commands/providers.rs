@@ -318,7 +318,7 @@ pub async fn format_text_with_ai(
     }
     let record = chosen.or_else(|| records.iter().find(usable)).ok_or_else(|| {
         crate::CommandError::Transcription(
-            "AI formatting is not set up yet. Get the built-in AI or add a key under AI Formatting.".to_string(),
+            "AI clean-up is not set up yet. Get the built-in AI or add a key under AI clean-up.".to_string(),
         )
     })?;
 

@@ -29,7 +29,7 @@ export function DictationTab() {
   return (
     <>
       <Section title="Start and stop">
-        <Row title="How" text={hold ? "Talk while you hold the key" : "Press once to start, again to stop"}>
+        <Row title="How the key works" text={hold ? "Talk while you hold the key" : "Press once to start, again to stop"}>
           <Pick value={settings.hotkeyMode} onChange={(hotkeyMode) => updateSettings({ hotkeyMode })} options={[["push-to-talk", "Hold the key"], ["toggle", "Press the key"]]} />
         </Row>
         <HotkeyRow key={settings.hotkeyMode} of={hold ? "pushToTalkKey" : "toggleKey"} title="Key" />

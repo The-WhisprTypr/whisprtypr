@@ -15,7 +15,7 @@ A small pill on the screen shows that the microphone is on.
 
 ## Rather press than hold?
 
-Open **Settings**, find **Recording mode**, and choose **Toggle**. Now one press starts and one press stops. You can choose another key on the same page.
+Open **Settings**, **Dictation**, and choose **Press the key**. Now one press starts and one press stops. You can choose another key on the same page.
 
 ## Five things that help
 

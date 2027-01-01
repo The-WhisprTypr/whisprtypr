@@ -20,7 +20,7 @@ Open-source, local-first voice typing for your desktop.
 - **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
 - **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
 - **AI clean-up without a key** — a built-in model tidies your text on your own computer, or use the Codex plan you already have.
-- **AI formatting with your key** — OpenAI, Anthropic, Gemini, DeepSeek, or a custom OpenAI-compatible endpoint.
+- **AI clean-up with your key** — OpenAI, Anthropic, Gemini, DeepSeek, or a custom OpenAI-compatible endpoint.
 - **Adapts to the app** — a style of its own for chat, AI assistants, code editors and email.
 - **Snippets** — say "insert signature" and the whole signature is typed.
 - **Spoken punctuation** — in English, German, French, Spanish, Italian, Portuguese, Dutch, Polish and Russian. Off by default.
@@ -42,7 +42,7 @@ Dictation with TinyASR is free, in 75 languages, without a time or word limit. P
 
 1. Download and install Whisprtypr for your platform.
 2. Launch the app and choose a transcription model (local or cloud).
-3. Set your recording hotkey in **Settings → Hotkey**.
+3. Set your recording hotkey in **Settings → Dictation**.
 4. Place your cursor in any text field.
 5. Press the shortcut, speak, and release.
 6. Whisprtypr inserts the transcript at your cursor and stores it in local history.
@@ -57,7 +57,7 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
 | Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
 | Built-in AI clean-up | Nothing leaves your computer. The model is downloaded once. |
-| AI formatting with Codex or your key | Transcript is sent to that provider for rewriting. |
+| AI clean-up with Codex or your key | Transcript is sent to that provider for rewriting. |
 | Licence | Your key and the name of your computer are sent to Creem when you activate it and now and then after. Without the internet it works for 30 days. |
 | Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
 

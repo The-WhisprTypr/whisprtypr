@@ -6,7 +6,7 @@ order: 9.2
 ---
 The app sets punctuation by itself. To decide for yourself:
 
-1. Open **Settings** and find **Text processing**.
+1. Open **Settings** and go to **Text**.
 2. Turn on **Spoken punctuation**.
 3. Say the mark in the language you are dictating in.
 

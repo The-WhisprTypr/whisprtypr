@@ -14,7 +14,7 @@ Whisprtypr is made by Johuniq, United States. We are responsible for the persona
 
 ## What the app keeps on your computer
 
-Your settings, your vocabulary and snippets, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History and Advanced. Keys for other services, and your licence, are stored encrypted.
+Your settings, your vocabulary and snippets, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History, and everything else under Settings, App. Keys for other services, and your licence, are stored encrypted.
 
 ## What the app sends, and when
 
@@ -31,7 +31,7 @@ Your settings, your vocabulary and snippets, the models you download, and a hist
 
 With "Adapt to the app" on, the app looks at the name of the program you are writing in and, in a browser, at the title of the window. It uses them to choose a writing style, and neither keeps nor sends them.
 
-Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Advanced.
+Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Settings, App.
 
 ## When you buy
 

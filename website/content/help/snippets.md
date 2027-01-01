@@ -4,10 +4,10 @@ about: Say two words and a whole text is typed.
 group: Using it
 order: 9.1
 ---
-1. Open **Vocabulary** in the app and go to **Snippets**.
+1. Open **Words & snippets** in the app and go to **Snippets**.
 2. In the first box, write what you will say, for example `insert signature`.
 3. In the second box, write the text. It can have several lines.
-4. Choose **Add snippet**. From now on, say the phrase while you dictate.
+4. Choose **Add**. From now on, say the phrase while you dictate.
 
 ## Good to know
 

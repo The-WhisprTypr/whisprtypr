@@ -36,7 +36,7 @@ const list: Question[] = [
   { q: "What is the catch with Free?", a: "There isn\u2019t one. It runs on your computer, so it costs us nothing when you use it. We hope you like it enough to want the rest, or to tell a friend." },
   { q: `What happens after the first ${TRIAL} days?`, a: "The Pro parts switch off and you are on Free. Nothing is charged, because we never asked for a card. Your settings, words and history stay." },
   { q: "Is Pro really one payment?", a: "Yes. There is no subscription, and updates are included. If you connect a cloud model or an AI with your own key, that company may charge you for it." },
-  { q: "Can I move to a new computer?", a: "Yes. Open License in the old app, deactivate it, and enter the same key on the new one." },
+  { q: "Can I move to a new computer?", a: "Yes. On the old one, open Settings, License, press Deactivate, and enter the same key on the new one." },
   { q: "Does Pro need the internet?", a: `Now and then, for a moment, to check that the key is still good. Without internet it keeps working for ${GRACE}. After that you are on Free until you connect.` },
   { q: "I bought a licence before 2027. Does it still work?", a: "Yes, but you need a new key. Write to hello@whisprtypr.app from the address you bought with and we send you one, free. Until then the app keeps Pro for up to 30 days after you update." },
   { q: "How do refunds work?", a: <>Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> within {REFUND} days of buying, from the address you used. The <A href="/refund-policy">refund policy</A> is short.</> },

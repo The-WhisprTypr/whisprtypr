@@ -7,18 +7,18 @@ order: 12
 ## Enter it
 
 1. Buy Pro or Team on the [pricing page](/pricing). The key is shown after you pay and comes by email.
-2. Open **License** in the app.
-3. Paste the key and press **Activate license**.
+2. In the app, open **Settings**, **License**.
+3. Paste the key and press **Activate**.
 
 Pro works on three of your computers. Team works on fifteen, for up to five people.
 
 ## Move it to another computer
 
-Open **License** on the old computer and press **Deactivate license**. Then enter the key on the new one. If the old computer is gone, write to {{email}} and we free it for you.
+On the old computer, open **Settings**, **License**, and press **Deactivate**. Then enter the key on the new one. If the old computer is gone, write to {{email}} and we free it for you.
 
 ## It says the key is in use
 
-Every computer takes one place, and installing Windows, macOS or Linux again counts as a new one. Free a place under **License** on a computer you no longer use. If you can't reach it any more, write to {{email}}.
+Every computer takes one place, and installing Windows, macOS or Linux again counts as a new one. Free a place under **Settings**, **License** on a computer you no longer use. If you can't reach it any more, write to {{email}}.
 
 ## I lost it
 

@@ -277,7 +277,7 @@ class Dictation {
         } catch (error) {
           aiWorks = false;
           console.error("AI formatting failed:", error);
-          toast.warning("AI formatting did not work", {
+          toast.warning("AI clean-up did not work", {
             description: `${dictationError(error)} Your words were typed as spoken.`,
             duration: 8000,
           });

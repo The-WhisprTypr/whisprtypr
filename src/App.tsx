@@ -176,7 +176,7 @@ function AppContent() {
       <div className="h-full w-full flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Checking license...</p>
+          <p className="text-sm text-muted-foreground">Opening</p>
         </div>
       </div>
     );

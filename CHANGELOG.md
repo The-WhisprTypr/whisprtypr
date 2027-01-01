@@ -6,14 +6,20 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 
 ## 1.3.0
 
+### Changed
+- **A new layout.** Seven pages instead of eleven, with one look everywhere. Settings are sorted into Dictation, Text, Translation, App, License and Help, and every setting says what it does in one sentence. Your settings stay as they are.
+- **How your words arrive** is now one choice: when you stop, shown first, typed while you speak, or only copied.
+- **A shorter set-up.** Four steps. You choose your language and the app suggests a model for it.
+- Transcribe is now Files, Vocabulary is Words & snippets, AI Formatting is AI clean-up.
+
 ### Added
-- **Built-in AI clean-up, without a key.** Download it once under AI Formatting. It takes out false starts and fixes slips on your own computer, offline. If its answer says something you didn't, your own words are typed. Part of Pro.
-- **Clean-up with your Codex plan.** If you use Codex on this computer, AI Formatting can use it. Part of Pro.
-- **Adapts to the app.** With AI formatting on, chat, AI assistants, code editors and email each get their own style, and you can add apps of your own. Three new styles: Chat Message, AI Prompt and Technical. Part of Pro.
-- **Snippets.** Save a text under Vocabulary, say its phrase ("insert signature"), and the whole text is typed.
-- **Spoken punctuation in nine languages**: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish and Russian. Off at first, under Settings.
+- **Built-in AI clean-up, without a key.** Download it once under AI clean-up. It takes out false starts and fixes slips on your own computer, offline. If its answer says something you didn't, your own words are typed. Part of Pro.
+- **Clean-up with your Codex plan.** If you use Codex on this computer, the app can use it. Part of Pro.
+- **Adapts to the app.** With AI clean-up on, chat, AI assistants, code editors and email each get their own style, and you can add apps of your own. Three new styles: Chat Message, AI Prompt and Technical. Part of Pro.
+- **Snippets.** Save a text under Words & snippets, say its phrase ("insert signature"), and the whole text is typed.
+- **Spoken punctuation in nine languages**: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish and Russian. Off at first, under Settings, Text.
 - **Preview while speaking.** The recording pill shows your words before they are typed. Local models only, off at first. Part of Pro.
-- "Um", "uh" and words said twice by accident are left out. You can switch this off under Settings.
+- "Um", "uh" and words said twice by accident are left out. You can switch this off under Settings, Text.
 - Speaker labels for files, with a Deepgram model.
 
 ### Removed

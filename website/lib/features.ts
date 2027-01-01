@@ -27,7 +27,7 @@ export const features: Feature[] = [
     slug: "live-typing", plan: "Pro", menu: "Live typing", short: "Words land while you speak", icon: "message",
     title: "Words land while you speak",
     lead: "You don\u2019t wait for the end of the sentence. Each word appears at your cursor as you say it, with every model that runs on your computer.",
-    how: ["Turn on \u201cType while speaking\u201d in Settings, under Output.", "Set Recording mode to Toggle, so you press the key once to start and once to stop.", "Talk. Words that are certain are typed at once. Nothing already typed is changed afterwards."],
+    how: ["Open Settings, Dictation, and choose \u201cType while I speak\u201d.", "Press the key once to start, and once more to stop.", "Talk. Words that are certain are typed at once. Nothing already typed is changed afterwards."],
     table: {
       title: "How fast the words come", text: "It depends on the speech model you choose and on your computer.",
       head: ["Speech model", "On an ordinary computer"],
@@ -54,7 +54,7 @@ export const features: Feature[] = [
     slug: "file-transcription", plan: "Pro", menu: "Recordings to text", short: "Audio, video and voice notes", icon: "file",
     title: "Turn recordings into text",
     lead: "Transcription from any audio or video file: an interview, a lecture, a video or a WhatsApp voice note. The file stays on your computer.",
-    how: ["Open Transcribe and drop your files on the window. Several at once is fine.", "Wait while the app writes out the words.", "Copy the text or save it. You can keep it in your history too."],
+    how: ["Open Files and drop your files on the window. Several at once is fine.", "Wait while the app writes out the words.", "Copy the text or save it. You can keep it in your history too."],
     table: {
       title: "What it reads", text: "Files from phones, recorders, chat apps and cameras.",
       head: ["Kind", "Formats"],
@@ -68,7 +68,7 @@ export const features: Feature[] = [
     slug: "code-dictation", plan: "Pro", menu: "Code dictation", short: "Casing, symbols and file names", icon: "code",
     title: "Talk to your code editor",
     lead: "Say casing, symbols and file names the way you\u2019d say them to a colleague. They come out as code. Made for prompts, commits and comments.",
-    how: ["Turn on \u201cCode dictation\u201d in Settings.", "Put the cursor in your editor, your terminal or a chat with a coding assistant.", "Talk as usual. Names like API, JSON and SQL get their capitals by themselves."],
+    how: ["Turn on \u201cCode dictation\u201d in Settings, Text.", "Put the cursor in your editor, your terminal or a chat with a coding assistant.", "Talk as usual. Names like API, JSON and SQL get their capitals by themselves."],
     table: {
       title: "Say it, see it", text: "Real output from the app, not a mock-up.",
       head: ["You say", "It types"],
@@ -81,7 +81,7 @@ export const features: Feature[] = [
     slug: "voice-commands", plan: "Pro", menu: "Voice commands", short: "Press keys without your hands", icon: "mic",
     title: "Say it, and the key is pressed",
     lead: "Undo, select, copy, move the cursor, press Enter. Say the command on its own and your hands never touch the keyboard.",
-    how: ["Turn on \u201cVoice commands\u201d in Settings.", "Say the command alone, between two sentences. \u201cI am going home\u201d is a sentence. \u201cHome\u201d is a key.", "Chain them if you like. They run in the order you said them, after the text before them is typed."],
+    how: ["Turn on \u201cVoice commands\u201d in Settings, Text.", "Say the command alone, between two sentences. \u201cI am going home\u201d is a sentence. \u201cHome\u201d is a key.", "Chain them if you like. They run in the order you said them, after the text before them is typed."],
     table: {
       title: "Everything you can say", text: "There is more than one way to say most of these.",
       head: ["Say", "What happens"],
@@ -94,7 +94,7 @@ export const features: Feature[] = [
     slug: "clean-up", plan: "Free and Pro", menu: "Clean-up and names", short: "Tidy text, no AI key needed", icon: "check",
     title: "Text you can send as it is",
     lead: "No more \u201cum\u201d and \u201cI I think\u201d. The app leaves them out, spells your names right, and a built-in AI can tidy the rest without a key and without the internet.",
-    how: ["Talk the way you talk. Fillers and words said twice are left out, in nine languages.", "Add a name under Vocabulary: what you say, and how it should be written.", "With Pro, open AI Formatting and download the built-in AI. It takes out false starts and fixes slips, on your own computer."],
+    how: ["Talk the way you talk. Fillers and words said twice are left out, in nine languages.", "Add a name under Words & snippets: what you say, and how it should be written.", "With Pro, open AI clean-up and download the built-in AI. It takes out false starts and fixes slips, on your own computer."],
     table: {
       title: "Each layer, and where it runs", text: "Only the last two send anything, and only if you turn them on.",
       head: ["Layer", "Where it runs"],
@@ -107,7 +107,7 @@ export const features: Feature[] = [
     slug: "app-styles", plan: "Pro", menu: "Adapts to the app", short: "Casual in chat, clear in a prompt", icon: "message",
     title: "It knows where you are writing",
     lead: "A Slack message, a prompt for ChatGPT and a commit message don\u2019t read the same. The app sees which window you are in and picks the style for it.",
-    how: ["Turn on AI Formatting. \u201cAdapt to the app\u201d is on from the start.", "Talk in any window. Chat stays casual, a prompt keeps every detail, technical terms are spelled right.", "Change the style for any of them, or add an app of your own, such as Notion."],
+    how: ["Turn on AI clean-up. \u201cAdapt to the app\u201d is on from the start.", "Talk in any window. Chat stays casual, a prompt keeps every detail, technical terms are spelled right.", "Change the style for any of them, or add an app of your own, such as Notion."],
     table: {
       title: "What it picks at first", text: "You can change every one of these.",
       head: ["Where you write", "Style"],
@@ -120,7 +120,7 @@ export const features: Feature[] = [
     slug: "snippets", plan: "Free", menu: "Snippets", short: "Say two words, get a whole text", icon: "note",
     title: "Say \u201cinsert signature\u201d",
     lead: "Save the texts you write again and again: a signature, an address, an answer. Say their name and the whole thing is typed.",
-    how: ["Open Vocabulary and find Snippets.", "Write the phrase you will say and the text it stands for. Several lines are fine.", "Say it anywhere in a sentence. It comes out exactly as you saved it, and no AI touches it."],
+    how: ["Open Words & snippets and go to Snippets.", "Write the phrase you will say and the text it stands for. Several lines are fine.", "Say it anywhere in a sentence. It comes out exactly as you saved it, and no AI touches it."],
     table: {
       title: "A few to start with", text: "The phrase is yours to choose, in any language.",
       head: ["You say", "It types"],
@@ -133,7 +133,7 @@ export const features: Feature[] = [
     slug: "spoken-punctuation", plan: "Free", menu: "Spoken punctuation", short: "Nine languages, from comma to Komma", icon: "mic",
     title: "Say \u201ccomma\u201d. Or \u201cKomma\u201d.",
     lead: "The app sets punctuation by itself. When you want to decide, say the mark out loud, in the language you are speaking.",
-    how: ["Turn on \u201cSpoken punctuation\u201d in Settings.", "Say the mark where it belongs: \u201cvirgule\u201d, \u201csigno de interrogaci\u00f3n\u201d, \u201cneue Zeile\u201d.", "It follows the rules of the language: French gets its space before a question mark, German its own quotes."],
+    how: ["Turn on \u201cSpoken punctuation\u201d in Settings, Text.", "Say the mark where it belongs: \u201cvirgule\u201d, \u201csigno de interrogaci\u00f3n\u201d, \u201cneue Zeile\u201d.", "It follows the rules of the language: French gets its space before a question mark, German its own quotes."],
     table: {
       title: "How to say it", text: "Colons, semicolons, brackets, quotes and new paragraphs work as well.",
       head: ["Language", "Comma, full stop, question mark, new line"],
@@ -147,7 +147,7 @@ export const features: Feature[] = [
 export const smaller: [string, string][] = [
   ["Hold or toggle", "Hold the key while you talk, or press once to start and once to stop. The key is Alt+Shift+S until you change it."],
   ["History", "Everything you dictated, on your computer. Search it, copy it, or save it as a file."],
-  ["Clipboard mode", "Copies the text and leaves the pasting to you."],
+  ["Copy only", "Copies the text and leaves the pasting to you."],
   ["Recording pill", "A small pill shows that the microphone is on. With Pro it can show your words as you speak, before they are typed."],
   ["Choose your microphone", "The built-in one, a headset, or whatever is plugged in."],
   ["Starts with your computer", "It waits quietly next to the clock until you press the key."],

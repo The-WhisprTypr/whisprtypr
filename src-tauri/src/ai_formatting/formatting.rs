@@ -176,7 +176,7 @@ pub async fn format_text_with_ai(
 
     let key = api_key.trim();
     if key.is_empty() && provider != "custom" {
-        return Err("No API key configured for AI formatting provider".to_string());
+        return Err("There is no key for this service yet. Add one under AI clean-up.".to_string());
     }
 
     let effective_model = current_model(provider, model);

@@ -46,7 +46,9 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
       ? "Listening"
       : recordingStatus === "processing"
         ? "Writing"
-        : modelReady || selectedModel?.isCloud
+        : notFree
+          ? "Needs another model"
+          : modelReady || selectedModel?.isCloud
           ? "Ready"
           : "Getting ready";
 
