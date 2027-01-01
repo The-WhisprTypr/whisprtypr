@@ -4,6 +4,12 @@ name: Speech Model Test
 # traffic, so it is started by hand.
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: What to test
+        type: choice
+        options: [speech, editor]
+        default: speech
 
 permissions:
   contents: read
@@ -15,7 +21,42 @@ env:
   CARGO_PROFILE_RELEASE_OPT_LEVEL: 3
 
 jobs:
+  # The built-in AI that tidies text: small language models, scored on dictated sentences.
+  editor:
+    if: inputs.test == 'editor'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: qwen3-0.6b, repo: onnx-community/Qwen3-0.6B-ONNX, file: onnx/model_int8.onnx }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev pkg-config libasound2-dev libgtk-3-dev libayatana-appindicator3-dev libclang-dev clang cmake libxdo-dev
+          echo "LIBCLANG_PATH=$(find /usr/lib -name 'libclang.so*' -printf '%h\n' | head -1)" >> "$GITHUB_ENV"
+          echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
+      - name: Download
+        run: |
+          mkdir model && cd model
+          base="https://huggingface.co/${{ matrix.repo }}/resolve/main"
+          curl -sfL "$base/config.json" -o config.json
+          curl -sfL "$base/tokenizer.json" -o tokenizer.json
+          curl -sfL "$base/${{ matrix.file }}" -o model.onnx
+          curl -sf "https://huggingface.co/api/models/${{ matrix.repo }}" | jq -r .sha
+          ls -l && sha256sum *
+      - name: Test
+        working-directory: src-tauri
+        env:
+          EDITOR_DIR: ${{ github.workspace }}/model
+        run: cargo test --release --test local_editor -- --ignored --nocapture
+
   build:
+    if: inputs.test != 'editor'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

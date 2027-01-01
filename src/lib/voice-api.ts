@@ -146,6 +146,11 @@ export async function startLiveDictation(): Promise<void> {
   return await invoke("start_live_dictation");
 }
 
+/** Show what the running recording picks up in the recording pill. Nothing is typed. */
+export async function startLivePreview(): Promise<void> {
+  return await invoke("start_live_preview");
+}
+
 /** Stop the microphone and type the last words. The text returned is at the cursor already. */
 export async function finishLiveDictation(): Promise<DictationResult> {
   return await invoke<DictationResult>("finish_live_dictation");
@@ -153,13 +158,6 @@ export async function finishLiveDictation(): Promise<DictationResult> {
 
 export async function onLiveDictationFailed(callback: () => void): Promise<UnlistenFn> {
   return await listen("live-dictation-failed", () => callback());
-}
-
-export async function transcribeUrl(
-  url: string,
-  enableSpeakerDetection: boolean = false
-): Promise<string> {
-  return await invoke<string>("transcribe_url", { url, enableSpeakerDetection });
 }
 
 export interface FileTranscription {
@@ -171,12 +169,16 @@ export interface FileTranscription {
 }
 
 export async function transcribeFilesBatch(
-  filePaths: string[]
+  filePaths: string[],
+  enableSpeakerDetection = false
 ): Promise<FileTranscription[]> {
-  return await invoke<FileTranscription[]>("transcribe_files_batch", { filePaths });
+  return await invoke<FileTranscription[]>("transcribe_files_batch", {
+    filePaths,
+    enableSpeakerDetection,
+  });
 }
 
-/** Stop the running file, URL or batch transcription as soon as possible. */
+/** Stop the running file or batch transcription as soon as possible. */
 export async function cancelTranscription(): Promise<void> {
   await invoke("cancel_transcription");
 }
@@ -361,6 +363,46 @@ export function splitDictation(text: string): DictationPart[] {
     }
   });
   return parts;
+}
+
+export type SnippetPart = { type: "text" | "snippet"; text: string };
+
+/** Cut a dictation where the user asked for one of their saved texts. */
+export async function splitSnippets(text: string): Promise<SnippetPart[]> {
+  return await invoke<SnippetPart[]>("split_snippets", { text });
+}
+
+/** The AI style for the application the user is writing in, or null for the usual one. */
+export async function styleForActiveApp(): Promise<string | null> {
+  return await invoke<string | null>("style_for_active_app");
+}
+
+/**
+ * Formatting treats every piece as a whole text: it starts with a capital and ends with a full
+ * stop. Undo that for a piece in the middle of a sentence, next to a saved text.
+ */
+export function fitPiece(spoken: string, formatted: string, first: boolean, last: boolean): string {
+  let text = formatted;
+  const start = spoken.charAt(0);
+  if (!first && start !== start.toUpperCase() && text.charAt(0) === start.toUpperCase()) {
+    text = start + text.slice(1);
+  }
+  if (!last && !/[.!?…]\s*$/.test(spoken)) text = text.replace(/\.\s*$/, "");
+  return text;
+}
+
+/** Put pieces that are typed one after another together, so that they arrive in one go. */
+export function joinParts(parts: DictationPart[]): DictationPart[] {
+  const joined: DictationPart[] = [];
+  for (const part of parts) {
+    const last = joined[joined.length - 1];
+    if (part.type === "text" && last?.type === "text") {
+      last.text += (/\s$/.test(last.text) || /^\s/.test(part.text) ? "" : " ") + part.text;
+    } else {
+      joined.push({ ...part });
+    }
+  }
+  return joined;
 }
 
 export async function executeShortcut(shortcut: string): Promise<void> {

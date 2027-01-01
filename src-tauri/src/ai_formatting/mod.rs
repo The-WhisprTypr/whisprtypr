@@ -6,7 +6,7 @@ pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
 pub const DEFAULT_DEEPSEEK_BASE_URL: &str = "https://api.deepseek.com/v1";
 
 pub const AI_FORMATTING_PROVIDER_IDS: &[&str] =
-    &["gemini", "anthropic", "openai", "deepseek", "custom"];
+    &[local::PROVIDER_ID, codex::PROVIDER_ID, "gemini", "anthropic", "openai", "deepseek", "custom"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AiFormattingProviderInfo {
@@ -18,6 +18,8 @@ pub struct AiFormattingProviderInfo {
     pub custom_model: Option<String>,
 }
 
+pub mod codex;
+pub mod local;
 pub mod types;
 pub use types::*;
 

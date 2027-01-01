@@ -8,7 +8,7 @@ order: 10
 2. **Does the pill appear when you press the key?** If it doesn't, another app may use the same key. Choose a different one in Settings.
 3. **Is it the right microphone?** Settings shows which one is used. Pick yours from the list.
 4. **On a Mac, is Accessibility on?** System Settings, Privacy & Security, Accessibility. Then quit Whisprtypr and open it again.
-5. **Is Clipboard mode on?** Then the text is copied, not typed. Paste it, or turn the mode off in Settings.
+5. **Is it set to copy?** In Settings, Dictation, look at **How your words arrive**. With **Copy it, I paste it myself** nothing is typed. Choose **When I stop**.
 
 ## Look in History
 

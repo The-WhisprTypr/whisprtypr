@@ -1,5 +1,6 @@
 #![recursion_limit = "512"]
 
+pub mod active_app;
 pub mod ai_formatting;
 pub mod audio;
 pub mod cloud_transcription;
@@ -92,7 +93,7 @@ pub struct TextInjectorState(pub Arc<Mutex<text_inject::TextInjector>>);
 // Rate limiter: 100 requests per minute per action
 pub struct RecordingRateLimiter(pub Arc<RateLimiter>);
 pub struct TranscriptionRateLimiter(pub Arc<RateLimiter>);
-/// Set to stop the running file, URL or batch transcription.
+/// Set to stop the running file or batch transcription.
 pub struct TranscriptionCancelState(pub Arc<AtomicBool>);
 /// Dropping the guard shuts Sentry down, so Tauri keeps it until the app exits.
 struct SentryGuard(#[allow(dead_code)] sentry::ClientInitGuard);
@@ -238,6 +239,7 @@ pub fn run() {
             // Initialize rate limiters (100 requests per 60 seconds)
             app.manage(RecordingRateLimiter(Arc::new(RateLimiter::new(100, 60))));
             app.manage(commands::LiveDictationState::default());
+            app.manage(ai_formatting::local::LocalEditorState::default());
             app.manage(TranscriptionCancelState(Arc::new(AtomicBool::new(false))));
             app.manage(TranscriptionRateLimiter(Arc::new(RateLimiter::new(50, 60))));
             app.manage(TextInjectionRateLimiter(Arc::new(RateLimiter::new(100, 60))));
@@ -364,11 +366,11 @@ pub fn run() {
             transcribe_audio,
             record_and_transcribe,
             start_live_dictation,
+            start_live_preview,
             finish_live_dictation,
             record_and_translate,
             translate_text,
             transcribe_file,
-            transcribe_url,
             transcribe_files_batch,
             cancel_transcription,
             // Download
@@ -384,6 +386,8 @@ pub fn run() {
             // Post-processing
             post_process_text,
             extract_voice_commands,
+            split_snippets,
+            style_for_active_app,
             // Grammar checking
             check_grammar,
             fix_grammar,
@@ -597,7 +601,7 @@ async fn ensure_app_access_verified(
     match license_manager.ensure(db).await {
         Ok(_) => Ok(()),
         Err(LicenseError::NotActivated) => Err(CommandError::Plan(
-            "This is part of Pro. You can get it under License.".to_string(),
+            "This is part of Pro. You can get it under Settings, License.".to_string(),
         )),
         // Somebody who paid should read why it does not work, not that they should buy it.
         Err(LicenseError::NoAnswer) => Err(CommandError::Plan(

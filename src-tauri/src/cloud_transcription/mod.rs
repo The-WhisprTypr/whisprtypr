@@ -96,37 +96,6 @@ pub async fn transcribe_with_cloud(
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct CloudTranscriptionUrlOptions {
-    pub provider: String,
-    pub model: String,
-    pub url: String,
-    pub language: String,
-    pub enable_speaker_detection: bool,
-}
-
-pub async fn transcribe_with_cloud_url(
-    db: &Database,
-    options: CloudTranscriptionUrlOptions,
-) -> Result<String, String> {
-    match options.provider.to_lowercase().as_str() {
-        "deepgram" => {
-            providers::deepgram::transcribe_with_deepgram_url(
-                db,
-                &options.model,
-                &options.url,
-                &options.language,
-                options.enable_speaker_detection,
-            )
-            .await
-        }
-        _ => Err(format!(
-            "Provider '{}' does not support direct URL transcription yet.",
-            options.provider
-        )),
-    }
-}
-
 pub fn format_deepgram_speaker_transcript(words: &[DeepgramWord]) -> String {
     let mut segments: Vec<(u32, String)> = Vec::new();
     let mut current_speaker: Option<u32> = None;

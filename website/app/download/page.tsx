@@ -14,8 +14,8 @@ export default function Download() {
       <Split title="From download to first sentence" text="It takes about five minutes, most of it waiting for a model.">
         <ol className="steps">
           <li><b>Install it.</b> Your computer will warn you, because the app isn&rsquo;t signed with a paid certificate yet. The guides for <A href="/help/install-on-windows">Windows</A>, <A href="/help/install-on-mac">Mac</A> and <A href="/help/install-on-linux">Linux</A> show what to press.</li>
-          <li><b>Press &ldquo;Start 7-day free trial&rdquo;.</b> That is all of Pro, without a card. When it ends you are on the free plan.</li>
-          <li><b>Pick your language and a model.</b> Each is marked Free or Pro. The free one is a good start for every language.</li>
+          <li><b>Press &ldquo;Start the trial&rdquo;.</b> That is all of Pro, without a card. When it ends you are on the free plan.</li>
+          <li><b>Pick your language and a model.</b> The app suggests a model for it. The download is needed only once.</li>
           <li><b>Click where you want to type, hold Alt+Shift+S and talk.</b> Let go, and the words are there.</li>
         </ol>
       </Split>

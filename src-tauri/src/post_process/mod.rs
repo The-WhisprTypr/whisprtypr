@@ -2,7 +2,11 @@ use regex::Regex;
 use std::collections::HashMap;
 
 pub mod casing;
+pub mod fillers;
+pub mod language;
 pub mod patterns;
+pub mod punctuation;
+pub mod snippets;
 
 pub use casing::*;
 pub use patterns::*;
@@ -36,6 +40,10 @@ pub struct PostProcessor {
     keywords: HashMap<String, String>,
     file_extensions: Vec<&'static str>,
     vocabulary: Vec<(Regex, String)>,
+    /// Dictation language, when punctuation is said out loud.
+    spoken_punctuation: Option<String>,
+    /// Dictation language, when "um" and the like are taken out.
+    fillers: Option<String>,
 }
 
 impl PostProcessor {
@@ -63,6 +71,8 @@ impl PostProcessor {
                 "jl", "lua", "pl", "pm",
             ],
             vocabulary: Vec::new(),
+            spoken_punctuation: None,
+            fillers: None,
         }
     }
 
@@ -70,6 +80,18 @@ impl PostProcessor {
         let mut pp = Self::new();
         pp.set_vocabulary(entries);
         pp
+    }
+
+    /// Write a comma for "comma", in the given language or "auto".
+    pub fn spoken_punctuation(mut self, language: Option<&str>) -> Self {
+        self.spoken_punctuation = language.map(str::to_string);
+        self
+    }
+
+    /// Take out fillers and stumbles, in the given language or "auto".
+    pub fn without_fillers(mut self, language: Option<&str>) -> Self {
+        self.fillers = language.map(str::to_string);
+        self
     }
 
     pub fn set_vocabulary(&mut self, entries: &[VocabularyEntry]) {
@@ -115,7 +137,14 @@ impl PostProcessor {
     }
 
     pub fn process_with(&self, text: &str, options: ProcessOptions) -> String {
-        let mut result = self.process_text_commands(text);
+        let mut text = text.to_string();
+        if let Some(language) = &self.fillers {
+            text = fillers::remove(&text, language);
+        }
+        let mut result = self.process_text_commands(&text);
+        if let Some(language) = &self.spoken_punctuation {
+            result = punctuation::apply(&result, language);
+        }
         if options.code {
             result = COMMAND_CAP
                 .replace_all(&result, |caps: &regex::Captures| capitalize(&caps[1]))

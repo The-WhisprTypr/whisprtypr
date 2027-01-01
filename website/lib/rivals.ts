@@ -12,7 +12,7 @@ export const rivals: Rival[] = [
     price: "$15 a month, or $144 a year", plan: "Pro", free: "2,000 words a week on a computer", systems: "Windows, Mac, Linux, iPhone, Android", offline: "No, it works in the cloud", code: "Closed", languages: "100+",
     short: "A polished cloud service with phone apps. You pay every month and your voice goes to a server.",
     lead: "Both turn talking into typing in any app. The big difference is where it happens: Wispr Flow works on its servers, Whisprtypr on your computer.",
-    theirs: ["You want the same tool on your phone. We have no phone app.", "You want an AI to rewrite everything you say, with nothing to set up.", "Your company needs team controls and single sign-on."],
+    theirs: ["You want the same tool on your phone. We have no phone app.", "You want an AI in the cloud to rewrite everything you say. Our built-in one tidies, it doesn\u2019t rewrite.", "Your company needs team controls and single sign-on."],
     ours: ["You often have bad internet, or your voice shouldn\u2019t leave the room.", "You would rather pay $39 once, or nothing, than $144 every year. And you don\u2019t want to count words.", "You want to read the code, or change it."],
   },
   {
@@ -52,7 +52,7 @@ export const rivals: Rival[] = [
     price: "$39 once for one computer, $69 for two, $99 for four", plan: "Lifetime", free: "7-day trial", systems: "Windows, Mac", offline: "Yes", code: "On GitHub", languages: "99",
     short: "The most similar app: offline, and paid once. No Linux version that we could find.",
     lead: "The names are close, and so are the ideas: dictation that runs on your computer and is paid once. We are not the same company. These are the differences.",
-    theirs: ["You want spoken punctuation in several European languages, or a licence for four people who each have one computer."],
+    theirs: ["You want a licence for four people who each have one computer."],
     ours: ["You use Linux.", "You want a free plan that never ends.", "You have more than one computer. Our $39 covers three, theirs one."],
   },
 ];

@@ -1,3 +1,5 @@
+use crate::active_app::AppStyles;
+use crate::post_process::snippets::Snippet;
 use serde::{Deserialize, Serialize};
 
 /// A single user-defined custom vocabulary entry.
@@ -55,6 +57,25 @@ pub struct AppSettings {
     /// Microphone to record from. `None` follows the system default.
     #[serde(default)]
     pub input_device_name: Option<String>,
+    /// Saved texts and the phrases that call them up.
+    #[serde(default)]
+    pub snippets: Vec<Snippet>,
+    /// AI formatting style by application.
+    #[serde(default)]
+    pub app_styles: AppStyles,
+    /// Write a comma for a spoken "comma", in the dictation language.
+    #[serde(default)]
+    pub spoken_punctuation_enabled: bool,
+    /// Leave out "um" and words said twice by accident.
+    #[serde(default = "yes")]
+    pub remove_fillers_enabled: bool,
+    /// Show the words in the recording pill before they are typed (local models).
+    #[serde(default)]
+    pub live_preview_enabled: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Default for AppSettings {
@@ -91,6 +112,11 @@ impl Default for AppSettings {
             code_dictation_enabled: false,
             live_typing_enabled: false,
             input_device_name: None,
+            snippets: Vec::new(),
+            app_styles: AppStyles::default(),
+            spoken_punctuation_enabled: false,
+            remove_fillers_enabled: true,
+            live_preview_enabled: false,
         }
     }
 }

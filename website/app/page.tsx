@@ -43,7 +43,7 @@ export default function Home() {
             <article data-rise=""><Art of="languages" /><h3><A href="/features/languages">75 languages, for free</A></h3><p>From Spanish and Hindi to Arabic and Japanese, each in its own script.</p></article>
             <article data-rise="" data-play=""><Art of="code-dictation" /><h3><A href="/features/code-dictation">Speaks code</A></h3><p>Say casing, symbols and file names. They come out as code.</p></article>
             <article data-rise=""><Art of="voice-commands" /><h3><A href="/features/voice-commands">Presses keys for you</A></h3><p>Say a command on its own and your hands stay off the keyboard.</p></article>
-            <article data-rise="" data-play=""><Art of="clean-up" /><h3><A href="/features/clean-up">Learns your names</A></h3><p>Teach it a word once and it comes out spelled right.</p></article>
+            <article data-rise="" data-play=""><Art of="clean-up" /><h3><A href="/features/clean-up">Tidies up after you</A></h3><p>No &ldquo;um&rdquo;, names spelled right, and a built-in AI that needs no key.</p></article>
             <article className="wide" data-rise="" data-play=""><Art of="file-transcription" /><h3><A href="/features/file-transcription">Turns recordings into text</A></h3><p>Drop in an audio or video file, or a WhatsApp or Telegram voice note.</p></article>
           </div>
           <p className="onward"><A href="/features">Everything it does</A></p>

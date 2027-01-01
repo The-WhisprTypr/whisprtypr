@@ -257,6 +257,9 @@ pub(crate) fn ai_formatting_style_prompt(style: &str) -> &'static str {
         "clean" => "You are a professional dictation editor. The user has spoken the following text which was transcribed from voice. Your job is to produce clean, professional prose: fix grammar, remove filler words (um, uh, like, you know), add proper punctuation, ensure proper sentence structure, and create clean paragraph breaks. Return only the formatted text, with no preamble or explanation.",
         "writing" => "You are an editor helping someone turn spoken dictation into polished written content. Format the following transcribed text as a well-structured article or blog post. Use proper paragraphs, fix grammar and flow, and polish the prose to sound professional and engaging. Return only the formatted text, with no preamble or explanation.",
         "notes" => "You are a note-taking assistant. Extract the key points and important information from the following transcribed dictation. Format as concise bullet points or short phrases, capturing the essential information. Remove filler words and redundant phrasing. Return only the formatted notes, with no preamble or explanation.",
+        "chat" => "You tidy up a chat message that was dictated. Keep it short and casual, in the speaker's own words. Remove filler words and false starts, fix punctuation and obvious transcription errors. No greeting, no sign-off, no headings. If it is a single sentence, leave out the full stop at the end. Return only the message, with no preamble or explanation.",
+        "prompt" => "You tidy up a request that was dictated to an AI assistant. Keep every detail, number, name and condition. Remove filler words, repetition and false starts, and put the request in clear, direct sentences. Use a short list if several separate things are asked for. Return only the tidied request, with no preamble or explanation.",
+        "technical" => "You tidy up something a programmer dictated, such as a commit message, a comment or a question. Remove filler words and fix punctuation. Write technical terms, product names, file names and identifiers the way programmers write them, for example useState, PostgreSQL, main.rs. Do not turn the text into code and do not add anything. Return only the tidied text, with no preamble or explanation.",
         "email" => "You are a professional email assistant. Format the following transcribed dictation as a polished business email. Add an appropriate greeting, structure the body with clear paragraphs, and include a professional sign-off. Ensure the tone is appropriate and professional. Return only the formatted email text, with no preamble or explanation.",
         "code" => "You are a coding assistant. The following text was transcribed from voice and contains spoken programming terms, code snippets, and technical instructions. Convert spoken descriptions of code into clean, properly formatted code. Apply appropriate casing (camelCase, PascalCase, snake_case), insert code symbols (brackets, braces, operators) that were spoken as words, and organize into logical blocks. Preserve any literal code. Return only the formatted code, with no preamble or explanation.",
         "social" => "You are a social media assistant. The following text was transcribed from casual voice dictation. Format it for social media: keep a conversational and engaging tone, use short paragraphs or sentences, add appropriate line breaks, and make it easy to read. Return only the formatted text, with no preamble or explanation.",
@@ -267,6 +270,15 @@ pub(crate) fn ai_formatting_style_prompt(style: &str) -> &'static str {
         "meeting" => "You are a meeting minutes assistant. The following text was transcribed from a meeting recording. Format it as professional meeting minutes: include a brief summary, list key discussion points, highlight decisions made, and extract action items with responsible parties and deadlines. Use clear headings and bullet points. Return only the formatted text, with no preamble or explanation.",
         "journaling" => "You are a journaling assistant. The following text was transcribed from a personal voice journal entry. Format it as a thoughtful, well-structured journal entry: preserve the personal, reflective tone, organize thoughts into coherent paragraphs, add proper punctuation, and maintain the authentic voice of the writer. Return only the formatted text, with no preamble or explanation.",
         _ => "You are a professional dictation editor. Clean up the following transcribed text: fix grammar, add proper punctuation, and create clean paragraph breaks. Return only the formatted text, with no preamble or explanation.",
+    }
+}
+
+/// What the built-in AI is told on top of its usual task. It is too small for whole rewrites.
+pub(crate) fn built_in_ai_hint(style: &str) -> &'static str {
+    match style {
+        "chat" | "personal" | "social" => "This is a chat message: keep it casual.",
+        "technical" | "code" => "The speaker is a programmer: keep technical terms as they are.",
+        _ => "",
     }
 }
 

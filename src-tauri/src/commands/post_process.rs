@@ -1,6 +1,6 @@
 use crate::{
     database::VocabularyEntry,
-    post_process::{PostProcessor, ProcessOptions, VocabularyEntry as PostProcessVocabularyEntry},
+    post_process::{snippets, PostProcessor, ProcessOptions, VocabularyEntry as PostProcessVocabularyEntry},
     CommandError, CommandResult, DbState, LicenseManagerState,
 };
 use tauri::State;
@@ -27,8 +27,12 @@ pub fn post_process_text(
         .into_iter()
         .map(|e: VocabularyEntry| PostProcessVocabularyEntry::new(e.spoken, e.written))
         .collect();
-    let processor = PostProcessor::with_vocabulary(&entries);
     let live = language.is_none();
+    let spoken = language.as_deref().unwrap_or(&settings.language);
+    // A recording of somebody else is written down as it was said.
+    let processor = PostProcessor::with_vocabulary(&entries)
+        .spoken_punctuation((live && settings.spoken_punctuation_enabled).then_some(spoken))
+        .without_fillers((live && settings.remove_fillers_enabled).then_some(spoken));
     // Voice commands and code dictation are part of Pro. Without it the words are typed as said.
     let extras = live
         && (settings.voice_commands_enabled || settings.code_dictation_enabled)
@@ -52,6 +56,26 @@ pub fn post_process_text(
     };
 
     Ok(final_text)
+}
+
+/// Cut a dictation where the user asked for one of their saved texts.
+#[tauri::command]
+pub fn split_snippets(db: State<DbState>, text: String) -> CommandResult<Vec<snippets::Part>> {
+    let sanitized =
+        crate::utils::sanitize_text(&text, 100_000).map_err(crate::CommandError::PostProcessing)?;
+    let settings = db.0.get_settings().map_err(CommandError::Database)?;
+    Ok(snippets::split(&sanitized, &settings.snippets))
+}
+
+/// The AI formatting style for the application the user is writing in, or null for the usual one.
+// Not async: macOS answers on the main thread only.
+#[tauri::command]
+pub fn style_for_active_app(db: State<DbState>) -> CommandResult<Option<String>> {
+    let settings = db.0.get_settings().map_err(CommandError::Database)?;
+    if !settings.app_styles.enabled {
+        return Ok(None);
+    }
+    Ok(crate::active_app::focused().and_then(|app| settings.app_styles.style_for(&app).map(str::to_string)))
 }
 
 #[tauri::command]

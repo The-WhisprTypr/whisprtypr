@@ -64,7 +64,6 @@ details the refactoring plan.
 - Created `src/utils.rs` with extracted functions:
   - `sanitize_text`, `canonicalize_existing_file_path`, `validate_export_path`
   - `is_valid_language_code`, `is_model_language_supported`
-  - `is_youtube_url`, `sanitize_url`
   - `read_audio_file`, `interleaved_to_mono`, `resample_audio`, `append_audio_samples_with_limit`
 - Re-exported via `pub use utils::*;` in `lib.rs`
 - All 6 duplicate function definitions removed from `lib.rs`
@@ -88,7 +87,7 @@ Created `src/commands/` module (13 submodules, ~96KB):
 | `models.rs` | get_models, get_model, set_model_downloaded, set_selected_model | 84 |
 | `recording.rs` | get_audio_input_devices, get_audio_output_devices, set_audio_input_device, set_audio_capture_config, start_recording, stop_recording, save_temp_audio, cancel_recording, is_recording, show_recording_overlay, hide_recording_overlay | ~200 |
 | `transcription.rs` | load_model, unload_model, get_loaded_model, transcribe_audio, record_and_transcribe, record_and_translate, translate_text, transcribe_file | ~250 |
-| `download.rs` | download_url_to_temp, yt_dlp_binary_name, ensure_yt_dlp, find_system_ffmpeg, extract_youtube_audio, transcribe_url, transcribe_files_batch, download_model, cancel_model_download, delete_model, is_model_downloaded, get_downloaded_models, get_model_path | 354 |
+| `download.rs` | transcribe_files_batch, download_model, cancel_model_download, delete_model, is_model_downloaded, get_downloaded_models, get_model_path | 354 |
 | `post_process.rs` | post_process_text, extract_voice_commands, build_processor | ~80 |
 | `text_injection.rs` | inject_text, execute_keyboard_shortcut | 69 |
 | `history.rs` | add_transcription, get_transcription_history, get_transcription_history_count, clear_transcription_history, delete_transcription | ~80 |

@@ -1,13 +1,12 @@
 use crate::{
     audio::AudioRecorder,
     cloud_transcription,
-    commands::download::{download_url_to_temp, extract_youtube_audio, MAX_MEDIA_BYTES},
     database::Database,
     downloader::ModelDownloader,
     transcription::{Transcriber, TINYASR_MODEL_ID},
     utils::{
         is_model_language_supported, is_silent, is_valid_language_code, path_has_extension, read_audio_file,
-        sanitize_url, split_at_pauses, AUDIO_FILE_EXTENSIONS,
+        split_at_pauses, AUDIO_FILE_EXTENSIONS,
     },
     CommandError, CommandResult, DbState, DownloaderState, LicenseManagerState, RecorderState,
     TranscriberState, TranscriptionCancelState, TranscriptionRateLimiter,
@@ -161,6 +160,8 @@ pub async fn get_loaded_model(
 const CHUNK_SAMPLES: usize = 16_000 * 60 * 5;
 /// How far back from the end of a chunk to look for a pause to cut at.
 const CUT_SEARCH_SAMPLES: usize = 16_000 * 20;
+/// Largest file accepted for transcription.
+const MAX_MEDIA_BYTES: u64 = 500 * 1024 * 1024;
 /// Anything shorter is an accidental tap of the hotkey, not speech.
 const MIN_DICTATION_SAMPLES: usize = 16_000 / 4;
 
@@ -355,6 +356,7 @@ pub async fn record_and_transcribe(
     recorder: State<'_, RecorderState>,
 ) -> CommandResult<DictationResult> {
     let engine = Engine::new(&app);
+    super::live::stop_live_preview(&app.state::<super::LiveDictationState>());
     let recorder = recorder.0.clone();
 
     // Release the microphone before anything that can fail or take time.
@@ -440,6 +442,7 @@ pub async fn record_and_translate(
     api_key: Option<String>,
 ) -> CommandResult<DictationResult> {
     let engine = Engine::new(&app);
+    super::live::stop_live_preview(&app.state::<super::LiveDictationState>());
     let recorder = recorder.0.clone();
 
     let samples = blocking(move || take_recording(&recorder)).await?;
@@ -496,7 +499,7 @@ pub async fn record_and_translate(
     Ok(DictationResult::new(text, duration_ms))
 }
 
-/// Stop the running file, URL or batch transcription at the next chunk.
+/// Stop the running file or batch transcription at the next chunk.
 #[tauri::command]
 pub fn cancel_transcription(cancel: State<TranscriptionCancelState>) {
     cancel.0.store(true, Ordering::SeqCst);
@@ -591,100 +594,13 @@ pub async fn transcribe_file(
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn transcribe_url(
-    app: AppHandle,
-    db: State<'_, DbState>,
-    license_manager: State<'_, LicenseManagerState>,
-    rate_limiter: State<'_, TranscriptionRateLimiter>,
-    cancel: State<'_, TranscriptionCancelState>,
-    url: String,
-    enable_speaker_detection: bool,
-) -> CommandResult<String> {
-    let db = db.0.clone();
-    let license_manager = license_manager.0.clone();
-    let engine = Engine::new(&app);
-    let rate_limiter = rate_limiter.0.clone();
-    let cancel = cancel.0.clone();
-    cancel.store(false, Ordering::SeqCst);
-
-    crate::ensure_app_access_verified(&db, &license_manager).await?;
-
-    if !rate_limiter.check("transcribe_url") {
-        return Err(CommandError::Transcription(
-            "Rate limit exceeded. Please wait before transcribing another URL.".to_string(),
-        ));
-    }
-
-    let safe_url = sanitize_url(&url).map_err(CommandError::Transcription)?;
-    crate::utils::validate_url_host(&safe_url)
-        .await
-        .map_err(CommandError::Transcription)?;
-    let settings = db.get_settings().map_err(CommandError::Database)?;
-
-    if let Some((provider, model)) =
-        cloud_transcription::parse_cloud_model_id(&settings.selected_model_id)
-    {
-        // Deepgram can fetch a media file itself, but not a YouTube page.
-        if provider.eq_ignore_ascii_case("deepgram") && !crate::utils::is_youtube_url(&safe_url) {
-            let text = cloud_transcription::transcribe_with_cloud_url(
-                &db,
-                cloud_transcription::CloudTranscriptionUrlOptions {
-                    provider: provider.to_string(),
-                    model: model.to_string(),
-                    url: safe_url.clone(),
-                    language: settings.language.clone(),
-                    enable_speaker_detection,
-                },
-            )
-            .await
-            .map_err(CommandError::Transcription)?;
-
-            return Ok(text);
-        }
-    }
-
-    let temp_path = if crate::utils::is_youtube_url(&safe_url) {
-        extract_youtube_audio(&app, &safe_url)
-            .await
-            .map_err(CommandError::Transcription)?
-    } else {
-        download_url_to_temp(&app, &safe_url)
-            .await
-            .map_err(CommandError::Transcription)?
-    };
-
-    let samples = blocking(move || {
-        let samples = read_audio_file(&temp_path);
-        let _ = std::fs::remove_file(&temp_path);
-        samples.map_err(|e| {
-            CommandError::Transcription(format!(
-                "Could not read the audio at that address: {}. Links must point straight to an audio \
-                 or video file, or to a YouTube video.",
-                e
-            ))
-        })
-    })
-    .await?;
-
-    transcribe_samples(
-        &engine,
-        samples,
-        None,
-        enable_speaker_detection,
-        Some(&cancel),
-        |_| {},
-    )
-    .await
-}
-
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
 pub async fn transcribe_files_batch(
     app: AppHandle,
     license_manager: State<'_, LicenseManagerState>,
     rate_limiter: State<'_, TranscriptionRateLimiter>,
     cancel: State<'_, TranscriptionCancelState>,
     file_paths: Vec<String>,
+    enable_speaker_detection: bool,
 ) -> CommandResult<Vec<FileTranscription>> {
     let engine = Engine::new(&app);
     let cancel = cancel.0.clone();
@@ -733,7 +649,7 @@ pub async fn transcribe_files_batch(
                         &engine,
                         samples,
                         None,
-                        false,
+                        enable_speaker_detection,
                         Some(&cancel),
                         report,
                     )

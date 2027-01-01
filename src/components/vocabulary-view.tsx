@@ -1,220 +1,119 @@
-import { BookText, Trash2, Wand2 } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+import { Trash2 } from "@/components/icons";
+import { Btn, Empty, field, IconBtn, Notice, Page, Section, Tabs } from "@/components/page";
 import { useAppStore } from "@/store";
-import { useState } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
-interface VocabularyViewProps {
-  onClose: () => void;
+const words = (phrase: string) => phrase.toLowerCase().split(/[^\p{L}\p{N}\p{M}']+/u).filter(Boolean);
+const same = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
+
+export function VocabularyView() {
+  const [tab, setTab] = useState<"words" | "snippets">("words");
+  return (
+    <Page
+      title="Words & snippets"
+      text="Teach Whisprtypr how you write."
+      tabs={<Tabs label="Kind" value={tab} onChange={setTab} options={[["words", "Words"], ["snippets", "Snippets"]]} />}
+    >
+      {tab === "words" ? <Words /> : <Snippets />}
+    </Page>
+  );
 }
 
-export function VocabularyView(_props: VocabularyViewProps) {
+function Words() {
   const { settings, updateSettings } = useAppStore();
+  const entries = settings.customVocabulary;
   const [spoken, setSpoken] = useState("");
   const [written, setWritten] = useState("");
-  const { error: toastError, success: toastSuccess } = useToast();
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const entries = settings.customVocabulary ?? [];
-
-  const handleAdd = () => {
-    const trimmedSpoken = spoken.trim();
-    const trimmedWritten = written.trim();
-
-    if (!trimmedSpoken || !trimmedWritten) {
-      toastError(
-        "Both fields required",
-        "Enter the phrase you say and the text it should become."
-      );
-      return;
-    }
-
-    if (
-      entries.some(
-        (e) => e.spoken.toLowerCase() === trimmedSpoken.toLowerCase()
-      )
-    ) {
-      toastError(
-        "Duplicate entry",
-        `"${trimmedSpoken}" is already in your vocabulary.`
-      );
-      return;
-    }
-
-    updateSettings({
-      customVocabulary: [...entries, { spoken: trimmedSpoken, written: trimmedWritten }],
-    });
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    if (!spoken.trim() || !written.trim()) return setProblem("Fill in both fields.");
+    if (entries.some((e) => same(e.spoken, spoken))) return setProblem(`"${spoken.trim()}" is already in the list.`);
+    updateSettings({ customVocabulary: [{ spoken: spoken.trim(), written: written.trim() }, ...entries] });
     setSpoken("");
     setWritten("");
-    toastSuccess?.("Vocabulary updated", `Added "${trimmedWritten}".`);
-  };
-
-  const handleRemove = (index: number) => {
-    updateSettings({
-      customVocabulary: entries.filter((_, i) => i !== index),
-    });
-  };
-
-  const handleClear = () => {
-    if (entries.length === 0) return;
-    updateSettings({ customVocabulary: [] });
-    toastSuccess?.("Vocabulary cleared", "All custom terms removed.");
+    setProblem(null);
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-canvas">
-      {/* ─── HEADER ─── */}
-      <div className="shrink-0 border-b border-hairline">
-        <div className="@container max-w-[1280px] mx-auto w-full px-4 sm:px-6 xl:px-10 py-3 sm:py-4">
-          <p className="eyebrow-uppercase text-ink-mid">Vocabulary</p>
-          <h1
-            className="display-sm text-ink mt-1"
-          >
-            Custom <span className="text-primary">vocabulary</span>.
-          </h1>
-        </div>
-      </div>
+    <>
+      <Section title="Add a word" text="For names and terms that come out wrong." plain>
+        <form onSubmit={add} className="flex items-end gap-3">
+          <label className="flex-1 text-[13px] text-ink">When it hears<input value={spoken} onChange={(e) => setSpoken(e.target.value)} placeholder="shivonne" className={`${field} mt-1`} /></label>
+          <label className="flex-1 text-[13px] text-ink">It writes<input value={written} onChange={(e) => setWritten(e.target.value)} placeholder="Siobhan" className={`${field} mt-1`} /></label>
+          <Btn kind="main" type="submit" className="h-9">Add</Btn>
+        </form>
+        {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
+      </Section>
+      <Section title="Your words">
+        {entries.length === 0 ? (
+          <Empty title="No words yet" text="Add the first one above." />
+        ) : (
+          entries.map((entry, index) => (
+            <Entry key={entry.spoken} name={entry.written} onRemove={() => updateSettings({ customVocabulary: entries.filter((_, i) => i !== index) })}>
+              <div className="grid grid-cols-2 gap-3 text-[14px] leading-5">
+                <span className="text-body-muted break-words">{entry.spoken}</span>
+                <span className="text-ink font-medium break-words">{entry.written}</span>
+              </div>
+            </Entry>
+          ))
+        )}
+      </Section>
+    </>
+  );
+}
 
-      {/* ─── CONTENT ─── */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="@container max-w-[1280px] mx-auto w-full px-4 sm:px-6 xl:px-10 py-4 xl:py-5 space-y-4 xl:space-y-5">
-          <section className="paper-card">
-            <div className="flex items-center gap-2.5 mb-3">
-              <div className="icon-plate">
-                <BookText className="h-3.5 w-3.5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="eyebrow-uppercase text-ink-mid">Your terms</p>
-                <h3 className="title-md text-ink mt-0.5">
-                  Custom vocabulary
-                </h3>
-              </div>
-              {entries.length > 0 && (
-                <button
-                  type="button"
-                  className="paper-button-outline size-sm shrink-0 cursor-pointer"
-                  style={{ borderColor: "#cf202f", color: "#cf202f" }}
-                  onClick={handleClear}
-                >
-                  <Trash2 className="h-3 w-3" />
-                  Clear all
-                </button>
-              )}
-            </div>
+function Snippets() {
+  const { settings, updateSettings } = useAppStore();
+  const snippets = settings.snippets;
+  const [phrase, setPhrase] = useState("");
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
 
-            <p className="body-sm text-body-muted mb-3 leading-relaxed">
-              When you say{" "}
-              <span className="font-mono text-ink">spoke phrase</span>,
-              Whisprtypr will replace it with{" "}
-              <span className="font-mono text-ink">written form</span>{" "}
-              (case-insensitive, whole-word match). The written form is preserved
-              exactly, so include the casing and punctuation you want.
-            </p>
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    const said = words(phrase);
+    if (said.length === 0 || !text.trim()) return setProblem("Fill in both fields.");
+    if (said.length === 1) return setProblem(`Use two words or more. "${phrase.trim()}" alone would also be replaced in ordinary sentences.`);
+    if (snippets.some((s) => same(s.phrase, phrase))) return setProblem(`You have a snippet for "${phrase.trim()}" already.`);
+    updateSettings({ snippets: [{ phrase: phrase.trim(), text: text.trimEnd() }, ...snippets] });
+    setPhrase("");
+    setText("");
+    setProblem(null);
+  };
 
-            <div className="flex flex-col sm:flex-row gap-2 mb-3">
-              <div className="flex-1 space-y-1">
-                <Label
-                  htmlFor="vocab-spoken"
-                  className="caption-strong text-ink-mid"
-                >
-                  You say
-                </Label>
-                <Input
-                  id="vocab-spoken"
-                  value={spoken}
-                  onChange={(e) => setSpoken(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAdd();
-                    }
-                  }}
-                  placeholder="e.g. next js"
-                  className="paper-input h-9"
-                  style={{ borderRadius: "8px" }}
-                />
-              </div>
-              <div className="flex-1 space-y-1">
-                <Label
-                  htmlFor="vocab-written"
-                  className="caption-strong text-ink-mid"
-                >
-                  Whisprtypr writes
-                </Label>
-                <Input
-                  id="vocab-written"
-                  value={written}
-                  onChange={(e) => setWritten(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAdd();
-                    }
-                  }}
-                  placeholder="e.g. Next.js"
-                  className="paper-input h-9"
-                  style={{ borderRadius: "8px" }}
-                />
-              </div>
-              <div className="flex items-end">
-                <Button
-                  type="button"
-                  onClick={handleAdd}
-                  className="paper-button-primary size-md cursor-pointer"
-                  style={{ height: "2.25rem" }}
-                >
-                  Add
-                </Button>
-              </div>
-            </div>
+  return (
+    <>
+      <Section title="Add a snippet" text="Say a few words and a whole text is typed, exactly as you saved it." plain>
+        <form onSubmit={add} className="space-y-3">
+          <label className="block text-[13px] text-ink">When you say<input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="insert signature" className={`${field} mt-1`} /></label>
+          <label className="block text-[13px] text-ink">It types<textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={"Best regards,\nAnna Smith"} className={`${field} mt-1 h-auto py-2 leading-5 resize-y`} /></label>
+          {problem && <Notice kind="error">{problem}</Notice>}
+          <Btn kind="main" type="submit" className="h-9">Add</Btn>
+        </form>
+      </Section>
+      <Section title="Your snippets">
+        {snippets.length === 0 ? (
+          <Empty title="No snippets yet" text="A signature or an address is a good first one." />
+        ) : (
+          snippets.map((snippet, index) => (
+            <Entry key={snippet.phrase} name={snippet.phrase} onRemove={() => updateSettings({ snippets: snippets.filter((_, i) => i !== index) })}>
+              <p className="text-[14px] leading-5 font-medium text-ink break-words">{snippet.phrase}</p>
+              <p className="text-[13px] leading-[18px] text-body-muted whitespace-pre-wrap break-words line-clamp-3 mt-0.5">{snippet.text}</p>
+            </Entry>
+          ))
+        )}
+      </Section>
+    </>
+  );
+}
 
-            {entries.length === 0 ? (
-              <div className="p-3 rounded-md border border-hairline bg-canvas-soft text-center text-body-muted flex flex-col items-center gap-2">
-                <Wand2 className="h-3.5 w-3.5 text-body-mid" />
-                <span className="body-sm">No custom terms yet. Add one above to get started.</span>
-              </div>
-            ) : (
-              <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
-                {entries.map((entry, index) => (
-                  <div
-                    key={`${entry.spoken}-${index}`}
-                    className={cn(
-                      "flex items-center gap-2 p-2 rounded-md",
-                      "bg-canvas-soft border border-hairline-soft"
-                    )}
-                  >
-                    <div className="flex-1 min-w-0 flex items-center gap-2 text-body-sm">
-                      <span className="font-mono text-body truncate">
-                        {entry.spoken}
-                      </span>
-                      <span className="text-body-mid">→</span>
-                      <span className="font-mono text-ink truncate">
-                        {entry.written}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(index)}
-                      className="text-body-muted hover:text-destructive transition-colors p-1 rounded-md hover:bg-canvas shrink-0"
-                      aria-label={`Remove ${entry.written}`}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <p className="caption text-body-muted mt-2.5">
-              Common uses: product names (Next.js, Tauri), acronyms (k8s, OAuth),
-              file paths, libraries, project codenames, and any term Whisper
-              consistently mishears.
-            </p>
-          </section>
-        </div>
-      </div>
+function Entry({ name, onRemove, children }: { name: string; onRemove: () => void; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-3">
+      <div className="flex-1 min-w-0">{children}</div>
+      <span className="-my-1.5"><IconBtn label={`Remove ${name}`} danger onClick={onRemove}><Trash2 className="h-4 w-4" /></IconBtn></span>
     </div>
   );
 }

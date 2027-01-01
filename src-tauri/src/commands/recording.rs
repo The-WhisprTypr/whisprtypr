@@ -172,6 +172,7 @@ pub fn cancel_recording(
     live: State<super::LiveDictationState>,
 ) -> CommandResult<()> {
     super::live::cancel_live_dictation(&live);
+    super::live::stop_live_preview(&live);
     let mut recorder_guard = recorder.0.lock().unwrap();
 
     if let Some(ref mut rec) = *recorder_guard {
@@ -249,7 +250,7 @@ pub async fn show_recording_overlay(
     });
     overlay
         .eval(format!(
-            "document.body.dataset.state = {}; document.getElementById('label').textContent = {};",
+            "document.body.dataset.state = {}; document.getElementById('label').textContent = {}; document.getElementById('label').className = '';",
             serde_json::json!(state),
             serde_json::json!(label),
         ))

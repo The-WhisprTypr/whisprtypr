@@ -31,6 +31,8 @@ pub const LOCAL_MODEL_IDS: &[&str] = &[
 /// Checksums of files that do not come from the makers of the model themselves.
 pub fn get_file_sha256(filename: &str) -> Option<&'static str> {
     match filename {
+        // The built-in AI; the only file with this name.
+        "model.onnx" => Some("d93222c672992a398eeea3a4a1ca025738efd9a18ba5f1691419ff8ae23a8e75"),
         "cohere-encoder.int8.onnx" => {
             Some("58386cad715aa0ab30aaa118a479e43115380c114bd180178a0d110434991a54")
         }
@@ -49,11 +51,13 @@ pub fn get_directory_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     get_parakeet_files(model_id)
         .or_else(|| get_qwen3_asr_files(model_id))
         .or_else(|| get_cohere_files(model_id))
+        .or_else(|| get_editor_files(model_id))
 }
 
 /// Size of the big files of such a model, to notice a download that was cut off.
 pub fn get_weight_sizes(model_id: &str) -> &'static [(&'static str, u64)] {
     match model_id {
+        crate::ai_formatting::local::MODEL_ID => &[("model.onnx", 617_687_478)],
         "qwen3-asr-0.6b" => &[("model.safetensors", 1_800_000_000)],
         "qwen3-asr-1.7b" => &[
             ("model-00001-of-00002.safetensors", 4_220_320_824),
@@ -253,6 +257,25 @@ pub fn get_qwen3_asr_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
 }
 
 /// Cohere Transcribe (Apache 2.0) as an 8-bit ONNX export.
+/// The built-in AI for clean-up. It is no speech model, so it is not in `LOCAL_MODEL_IDS`.
+pub fn get_editor_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
+    const EDITOR_FILES: &[ParakeetFile] = &[
+        ParakeetFile {
+            filename: "config.json",
+            url: "https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/resolve/79346d370dfae34801d26993fda9ae2372900fd0/config.json",
+        },
+        ParakeetFile {
+            filename: "tokenizer.json",
+            url: "https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/resolve/79346d370dfae34801d26993fda9ae2372900fd0/tokenizer.json",
+        },
+        ParakeetFile {
+            filename: "model.onnx",
+            url: "https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/resolve/79346d370dfae34801d26993fda9ae2372900fd0/onnx/model_int8.onnx",
+        },
+    ];
+    (model_id == crate::ai_formatting::local::MODEL_ID).then_some(EDITOR_FILES)
+}
+
 pub fn get_cohere_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     const COHERE_FILES: &[ParakeetFile] = &[
         ParakeetFile {
@@ -277,7 +300,7 @@ pub fn get_cohere_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
 
 pub fn get_model_filename(model_id: &str) -> String {
     match model_id {
-        "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" => model_id.to_string(),
+        "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" | crate::ai_formatting::local::MODEL_ID => model_id.to_string(),
         "tinyasr" => "tinyasr".to_string(),
         "parakeet-v3" => "parakeet-tdt-0.6b-v3-int8".to_string(),
         "parakeet-v2" => "parakeet-tdt-0.6b-v2-int8".to_string(),

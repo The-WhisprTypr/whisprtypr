@@ -60,6 +60,11 @@ impl Database {
                 code_dictation_enabled INTEGER NOT NULL DEFAULT 0,
                 live_typing_enabled INTEGER NOT NULL DEFAULT 0,
                 input_device_name TEXT,
+                snippets TEXT NOT NULL DEFAULT '[]',
+                app_styles TEXT NOT NULL DEFAULT '{}',
+                spoken_punctuation_enabled INTEGER NOT NULL DEFAULT 0,
+                remove_fillers_enabled INTEGER NOT NULL DEFAULT 1,
+                live_preview_enabled INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )",
             [],
@@ -175,6 +180,17 @@ impl Database {
             "ALTER TABLE settings ADD COLUMN live_typing_enabled INTEGER NOT NULL DEFAULT 0",
             [],
         );
+
+        // Columns new in 1.3.0 (migration for existing DBs)
+        for column in [
+            "snippets TEXT NOT NULL DEFAULT '[]'",
+            "app_styles TEXT NOT NULL DEFAULT '{}'",
+            "spoken_punctuation_enabled INTEGER NOT NULL DEFAULT 0",
+            "remove_fillers_enabled INTEGER NOT NULL DEFAULT 1",
+            "live_preview_enabled INTEGER NOT NULL DEFAULT 0",
+        ] {
+            let _ = conn.execute(&format!("ALTER TABLE settings ADD COLUMN {column}"), []);
+        }
 
         // Migration: Update default hotkeys if they are still the old ones
         // This ensures existing users get the new non-conflicting defaults

@@ -102,7 +102,25 @@
       @media (prefers-reduced-motion: reduce) {
         .dot, .wave span { animation: none !important; }
       }
+
+      /* The words heard so far. Same size as the label, so that the pill does not jump. */
+      #label.preview { font-weight: 400; overflow-wrap: anywhere; }
     </style>
+    <script>
+      /** Show the words heard so far. Called by the live preview in live.rs. */
+      window.preview = (text) => {
+        if (document.body.dataset.state !== "recording") return;
+        const label = document.getElementById("label");
+        label.textContent = text;
+        label.className = "preview";
+        // The newest words matter most, so make room at the start.
+        const words = text.split(" ");
+        while (label.scrollHeight > label.clientHeight + 1 && words.length > 1) {
+          words.shift();
+          label.textContent = "…" + words.join(" ");
+        }
+      };
+    </script>
   </head>
   <body data-state="recording">
     <div class="pill" role="status">

@@ -44,18 +44,6 @@ pub trait CloudProvider: Send + Sync {
         language: &str,
         enable_speaker_detection: bool,
     ) -> TranscriptionResult;
-
-    /// Transcribe from a URL using this provider.
-    fn transcribe_url(
-        &self,
-        db: &Database,
-        model: &str,
-        api_key: &str,
-        base_url: Option<&str>,
-        url: &str,
-        language: &str,
-        enable_speaker_detection: bool,
-    ) -> TranscriptionResult;
 }
 
 /// A registered cloud provider with its metadata.

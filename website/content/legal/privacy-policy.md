@@ -14,7 +14,7 @@ Whisprtypr is made by Johuniq, United States. We are responsible for the persona
 
 ## What the app keeps on your computer
 
-Your settings, your vocabulary, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History and Advanced. Keys for other services, and your licence, are stored encrypted.
+Your settings, your vocabulary and snippets, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History, and everything else under Settings, App. Keys for other services, and your licence, are stored encrypted.
 
 ## What the app sends, and when
 
@@ -25,11 +25,13 @@ Your settings, your vocabulary, the models you download, and a history of the te
 | You activate a licence, and now and then after | Your key and the name of your computer | Creem. Versions of the app before 1.2.0 ask Polar instead |
 | Something breaks, and error reports are on | The error, the app version and your system. No sound and no dictated text | Sentry |
 | You choose a cloud model | Your recording | The company you chose: Groq, OpenAI, Deepgram or Mistral |
-| You turn on AI clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server |
+| You turn on the built-in AI | Nothing. It is downloaded once from Hugging Face and runs on your computer | Nobody |
+| You connect another AI for clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server. With Codex, OpenAI through the Codex program on your computer |
 | You turn on translation | Your text | MyMemory |
-| You transcribe from a web address | A download request, and sometimes a helper tool download | That website, and GitHub |
 
-Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Advanced.
+With "Adapt to the app" on, the app looks at the name of the program you are writing in and, in a browser, at the title of the window. It uses them to choose a writing style, and neither keeps nor sends them.
+
+Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Settings, App.
 
 ## When you buy
 
