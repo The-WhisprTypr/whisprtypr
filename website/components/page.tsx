@@ -50,7 +50,7 @@ export function End({ title = "Your turn to talk", noPrice }: { title?: string; 
       <div className="scene"><Strands through="#dot" /><div className="dot" id="dot"><Icon name="mic" size={38} /></div></div>
       <h2>{title}</h2>
       <div className="act"><TryButton />{!noPrice && <A className="btn quiet" href="/pricing">See the price</A>}</div>
-      <small>Free forever. Everything else is $39, once.</small>
+      <small>Free forever. Pro is $39 once. Team is $99 once, for five people.</small>
     </section>
   );
 }

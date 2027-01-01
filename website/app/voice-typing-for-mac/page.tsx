@@ -15,7 +15,7 @@ export default function Mac() {
         table: [
           ["On your Mac", "Every language, once the model is there", "For some languages, after a download"],
           ["Hindi", "Yes, on your Mac", "Yes, but not on the on-device list"],
-          ["Price", "Free, or $39 once for everything", "Free, part of macOS"],
+          ["Price", "Free. Pro $39 once, Team $99 once", "Free, part of macOS"],
           ["When it stops", "When you let go of the key", "After 30 seconds without speech, or when you stop it"],
           ["Choice of speech model", "Yes, from small and quick to large and careful", "None"],
           ["Source code", "Open", "Closed"],
