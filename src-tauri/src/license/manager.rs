@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use super::device::{get_device_id, get_device_label};
 use super::trial::{trial_at, Trial};
 use super::types::{Answer, License, LicenseError, LicenseStatus};
-use super::{creem, polar, store};
+use super::{creem, store};
 use crate::database::{Database, LicenseData};
 
 /// Ask the shop again when the last answer is older than this. It happens in the background, so
@@ -35,21 +35,19 @@ impl Access {
 /// never gives access by itself.
 pub struct LicenseManager {
     client: Client,
-    creem: String,
-    polar: String,
+    server: String,
     last_attempt: tokio::sync::Mutex<Option<Instant>>,
 }
 
 impl LicenseManager {
     pub fn new() -> Self {
-        Self::with_servers(creem::API_BASE, polar::API_BASE)
+        Self::with_server(creem::API_BASE)
     }
 
-    pub fn with_servers(creem: &str, polar: &str) -> Self {
+    pub fn with_server(server: &str) -> Self {
         Self {
             client: Client::builder().timeout(Duration::from_secs(10)).build().unwrap_or_default(),
-            creem: creem.to_string(),
-            polar: polar.to_string(),
+            server: server.to_string(),
             last_attempt: tokio::sync::Mutex::new(None),
         }
     }
@@ -86,25 +84,7 @@ impl LicenseManager {
             }
         }
 
-        let device = get_device_label();
-        let answer = match creem::activate(&self.client, &self.creem, &key, &device).await {
-            // Keys from before 2027 are Polar's.
-            Err(LicenseError::NotFound) => polar::activate(&self.client, &self.polar, &key, &device).await,
-            // Creem did not answer. If Polar knows the key, fine; its "no" would be no verdict.
-            Err(LicenseError::NoAnswer) => polar::activate(&self.client, &self.polar, &key, &device)
-                .await
-                .map_err(|e| if e == LicenseError::NotFound { LicenseError::NoAnswer } else { e }),
-            other => other,
-        }?;
-        let activation = answer.activation_id.clone();
-        let license = match self.remember(db, &key, answer) {
-            Ok(license) => license,
-            Err(e) => {
-                // Without a stored licence the activation would be lost for good.
-                let _ = self.free(&key, &activation).await;
-                return Err(e);
-            }
-        };
+        let license = self.claim(db, &key).await?;
         if let Some((old, id)) = before.filter(|(k, _)| *k != key) {
             let _ = self.free(&old, &id).await;
         }
@@ -112,16 +92,35 @@ impl LicenseManager {
         Ok(license)
     }
 
+    /// Uses up one activation for this computer.
+    async fn claim(&self, db: &Database, key: &str) -> Result<License, LicenseError> {
+        let answer = creem::activate(&self.client, &self.server, key, &get_device_label()).await?;
+        let activation = answer.activation_id.clone();
+        match self.remember(db, key, answer) {
+            Ok(license) => Ok(license),
+            Err(e) => {
+                // Without a stored licence the activation would be lost for good.
+                let _ = self.free(key, &activation).await;
+                Err(e)
+            }
+        }
+    }
+
     /// Ask the shop now. Without an answer, what is stored counts, for as long as it may.
     pub async fn check(&self, db: &Database) -> Result<License, LicenseError> {
         let (key, activation) = known(db).ok_or(LicenseError::NotActivated)?;
-        let answer = if activation.starts_with(creem::PREFIX) {
-            creem::validate(&self.client, &self.creem, &key, &activation).await
+        let result = if activation.starts_with(creem::PREFIX) {
+            match creem::validate(&self.client, &self.server, &key, &activation).await {
+                Ok(answer) => self.remember(db, &key, answer),
+                Err(e) => Err(e),
+            }
         } else {
-            polar::validate(&self.client, &self.polar, &key, &activation).await
+            // From version 1.1.1 or older. Once the key is imported into Creem it moves over by
+            // itself. Until then, what is stored counts as it does without an answer.
+            self.claim(db, &key).await
         };
-        match answer {
-            Ok(answer) => self.remember(db, &key, answer),
+        match result {
+            Ok(license) => Ok(license),
             Err(LicenseError::Ended(status)) => {
                 warn!("The licence has ended: {:?}", status);
                 forget(db, status);
@@ -167,11 +166,11 @@ impl LicenseManager {
     }
 
     async fn free(&self, key: &str, activation: &str) -> Result<(), LicenseError> {
-        if activation.starts_with(creem::PREFIX) {
-            creem::deactivate(&self.client, &self.creem, key, activation).await
-        } else {
-            polar::deactivate(&self.client, &self.polar, key, activation).await
+        if !activation.starts_with(creem::PREFIX) {
+            // Creem never counted this one.
+            return Ok(());
         }
+        creem::deactivate(&self.client, &self.server, key, activation).await
     }
 
     fn remember(&self, db: &Database, key: &str, answer: Answer) -> Result<License, LicenseError> {
@@ -181,8 +180,8 @@ impl LicenseManager {
             activation_id: answer.activation_id,
             product: answer.product,
             device_id: get_device_id(),
-            email: answer.email,
-            name: answer.name,
+            email: None,
+            name: None,
             expires_at: answer.expires_at,
             checked_at: Utc::now().to_rfc3339(),
             status: LicenseStatus::Granted,

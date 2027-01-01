@@ -11,7 +11,8 @@ use serde::Deserialize;
 use super::types::{Answer, LicenseError, LicenseStatus};
 
 pub const API_BASE: &str = "https://api.creem.io/v1/client/licenses";
-/// Stands in front of every activation ID from Creem, to tell them from Polar's.
+/// Stands in front of every activation ID in our files. One without it is from version 1.1.1 or
+/// older, which did not use Creem.
 pub const PREFIX: &str = "creem:";
 
 /// The two products. The website has the same IDs. Creem also finds keys of other products and
@@ -69,8 +70,6 @@ impl Found {
             id: found.id,
             product: found.product_id,
             activation_id: format!("{PREFIX}{}", instance.id),
-            email: None,
-            name: None,
             expires_at: found.expires_at,
             devices_used: found.activation,
             device_limit: found.activation_limit,

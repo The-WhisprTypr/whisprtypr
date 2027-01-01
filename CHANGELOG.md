@@ -9,9 +9,9 @@ This project follows the spirit of [Keep a Changelog](https://keepachangelog.com
 ### Added
 - **Free plan**: dictation with TinyASR is free in 75 languages, without a time or word limit. When the 7-day trial ends, the app goes on with TinyASR instead of stopping. Pro adds the other models, type while speaking, file transcription, voice commands, code dictation, translation, AI formatting and cloud models.
 - **Licenses from Creem.** The License page shows the plan, how many computers use the key, and when it was last checked. "Check now" asks right away.
-- **Older license keys keep working**, also on a new computer.
 
 ### Changed
+- Licenses are now checked by Creem alone. Polar is gone from the app.
 - A license works for 30 days without the internet. It was one day.
 - Entering the same key again on the same computer no longer uses up another activation.
 - License messages say what happened and what to do: wrong key, too many computers, switched off, expired, or no connection.
