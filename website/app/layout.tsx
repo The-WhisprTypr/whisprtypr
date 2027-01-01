@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SITE } from "@/lib/site";
@@ -22,7 +23,7 @@ export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light" 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={latin.variable}>
-      <body><a className="skip" href="#content">Skip to the page</a><Nav menu={menu} /><div id="content">{children}</div><Footer /><Seen /></body>
+      <body><a className="skip" href="#content">Skip to the page</a><Nav menu={menu} /><div id="content">{children}</div><Footer /><Seen /><Analytics /></body>
     </html>
   );
 }
