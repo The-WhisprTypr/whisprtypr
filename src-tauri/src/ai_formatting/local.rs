@@ -189,7 +189,7 @@ impl Editor {
         Ok((caches, count))
     }
 
-    /// What the model makes of `text`.
+    /// What the model makes of `text`, or nothing if it did not come to an end.
     fn complete(&mut self, text: &str, hint: &str, started: Instant) -> Result<String, String> {
         let limit = self.encode(text)?.len() * 5 / 4 + 24;
         let (mut caches, mut seen) = self.open(hint)?;
@@ -197,7 +197,7 @@ impl Editor {
         let mut written: Vec<u32> = Vec::new();
         while written.len() < limit {
             if started.elapsed() > TIME_LIMIT * 2 {
-                return Err("The built-in AI took too long".to_string());
+                return Ok(String::new());
             }
             let count = next.len();
             let token = self.read(next, seen, &mut caches)?;
@@ -212,7 +212,8 @@ impl Editor {
             written.push(token);
             next = vec![i64::from(token)];
         }
-        Err("The built-in AI did not finish".to_string())
+        // Much longer than what was said: it began to answer instead of tidying.
+        Ok(String::new())
     }
 }
 
