@@ -1,7 +1,7 @@
 import { Confirm } from "@/components/confirm";
-import { Btn, field, Notice, Row, Section, Tag } from "@/components/page";
+import { Btn, field, Hero, Notice, Row, Section } from "@/components/page";
 import { getErrorMessage } from "@/lib/errors";
-import { activateLicense, checkLicense, copyLicenseKey, deactivateLicense, describeLicense, getLicense, hasPro, type LicenseData } from "@/lib/license-api";
+import { activateLicense, checkLicense, copyLicenseKey, deactivateLicense, describeLicense, getLicense, type LicenseData } from "@/lib/license-api";
 import { openUrl } from "@/lib/utils";
 import { reportError } from "@/lib/voice-api";
 import { useEffect, useState } from "react";
@@ -50,12 +50,18 @@ export function LicenseTab({ onLicenseChange }: { onLicenseChange?: () => void }
     <>
       {message && <Notice kind={message.ok ? "good" : "error"}>{message.text}</Notice>}
 
-      <Section title="Your plan">
-        <Row title={<>{active ? license.plan ?? "Pro" : license.status === "trial" ? "Pro, for a few days" : "Free"}{hasPro(license.status) && <Tag accent>Active</Tag>}</>} text={describeLicense(license)}>
-          {paid && (
-            <Btn busy={busy === "check"} disabled={busy !== null} onClick={() => run("check", checkLicense, (data) => (data.status === "active" ? "Your license is fine." : null))}>Check now</Btn>
-          )}
-        </Row>
+      <Hero
+        pill={active ? "Active" : paid ? "Needs a check" : license.status === "trial" ? "Trial" : "Free, without a limit"}
+        dot={active || license.status === "trial" ? "good" : paid ? "wait" : "off"}
+        title={active ? `You have ${license.plan ?? "Pro"}` : license.status === "trial" ? "You are trying Pro" : paid ? "Pro" : "You are on Free"}
+        text={describeLicense(license)}
+        side={paid && (
+          <Btn busy={busy === "check"} disabled={busy !== null} onClick={() => run("check", checkLicense, (data) => (data.status === "active" ? "Your license is fine." : null))}>Check now</Btn>
+        )}
+      />
+
+      {(license.license_key || active) && (
+      <Section>
         {license.license_key && (
           <Row title={<span className="font-mono text-[13px]">{license.license_key}</span>} text={devices}>
             <Btn onClick={() => copyLicenseKey().then(() => setMessage({ ok: true, text: "The key is on your clipboard." })).catch((error) => setMessage({ ok: false, text: getErrorMessage(error) }))}>Copy key</Btn>
@@ -69,6 +75,7 @@ export function LicenseTab({ onLicenseChange }: { onLicenseChange?: () => void }
           </Row>
         )}
       </Section>
+      )}
 
       {!active && (
         <Section title="Enter a key" text="You saw it after paying, and it is in the email from Creem." plain>

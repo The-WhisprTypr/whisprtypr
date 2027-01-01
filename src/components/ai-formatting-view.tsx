@@ -1,5 +1,5 @@
 import { Trash2 } from "@/components/icons";
-import { Btn, field, IconBtn, Notice, Page, Pick, ProTag, Progress, Row, Section, Tag, Toggle } from "@/components/page";
+import { BeforeAfter, Btn, field, Hero, IconBtn, Notice, Page, Pick, Progress, Row, Section, Tag, Toggle } from "@/components/page";
 import { ProviderKey, type Provider } from "@/components/provider-key";
 import { deleteAiFormattingProvider, saveAiFormattingProvider, testAiFormattingConnection } from "@/lib/ai-formatting-api";
 import { dictationError } from "@/lib/errors";
@@ -39,14 +39,18 @@ export function AiFormattingView({ onNavigate }: { onNavigate: (page: string) =>
   const [more, setMore] = useState(() => SERVICES.some((s) => aiFormattingProviders.find((p) => p.id === s.id)?.configured));
 
   return (
-    <Page title="AI clean-up" text="Takes out false starts and tidies your sentences before they are typed.">
+    <Page title="AI clean-up">
       {!pro && <Notice action={<Btn kind="main" onClick={() => onNavigate("license")}>See Pro</Btn>}>AI clean-up is part of Pro. Fillers like "um" are left out on every plan.</Notice>}
 
-      <Section>
-        <Row title={<>Tidy my dictation<ProTag /></>} text={on && active ? `Done by ${active.name}` : on ? "Choose below who does it" : "Your words are typed as you said them"}>
-          <Toggle checked={on} disabled={!pro} onChange={(aiFormattingEnabled) => updateSettings({ aiFormattingEnabled })} />
-        </Row>
-      </Section>
+      <Hero
+        pill={on && active ? `On, done by ${active.name}` : on ? "Choose below who does it" : "Off"}
+        dot={on && active ? "good" : on ? "wait" : "off"}
+        title="Tidy my dictation"
+        text="Takes out false starts and fixes slips before your words are typed."
+        side={<Toggle label="Tidy my dictation" checked={on} disabled={!pro} onChange={(aiFormattingEnabled) => updateSettings({ aiFormattingEnabled })} />}
+      >
+        <BeforeAfter said="let's meet on tuesday no wait thursday at four" written="Let's meet on Thursday at four." />
+      </Hero>
 
       <Section title="Who does it">
         <BuiltIn inUse={on && active?.id === "builtin"} ready={Boolean(aiFormattingProviders.find((p) => p.id === "builtin")?.configured)} onUse={() => use("builtin")} />

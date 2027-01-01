@@ -1,8 +1,9 @@
-import { Trash2 } from "@/components/icons";
-import { Btn, Empty, field, IconBtn, Notice, Page, Section, Tabs } from "@/components/page";
+import { ArrowRight, Trash2 } from "@/components/icons";
+import { Btn, Empty, field, Hero, IconBtn, Notice, Page, Section, Tabs } from "@/components/page";
 import { useAppStore } from "@/store";
 import { useState, type FormEvent, type ReactNode } from "react";
 
+const bigField = `${field} h-11 rounded-xl text-[15px] font-normal`;
 const words = (phrase: string) => phrase.toLowerCase().split(/[^\p{L}\p{N}\p{M}']+/u).filter(Boolean);
 const same = (a: string, b: string) => words(a).join(" ") === words(b).join(" ");
 
@@ -11,7 +12,6 @@ export function VocabularyView() {
   return (
     <Page
       title="Words & snippets"
-      text="Teach Whisprtypr how you write."
       tabs={<Tabs label="Kind" value={tab} onChange={setTab} options={[["words", "Words"], ["snippets", "Snippets"]]} />}
     >
       {tab === "words" ? <Words /> : <Snippets />}
@@ -38,14 +38,15 @@ function Words() {
 
   return (
     <>
-      <Section title="Add a word" text="For names and terms that come out wrong." plain>
+      <Hero title="Teach it a word" text="For names and terms that come out wrong.">
         <form onSubmit={add} className="flex items-end gap-3">
-          <label className="flex-1 text-[13px] text-ink">When it hears<input value={spoken} onChange={(e) => setSpoken(e.target.value)} placeholder="shivonne" className={`${field} mt-1`} /></label>
-          <label className="flex-1 text-[13px] text-ink">It writes<input value={written} onChange={(e) => setWritten(e.target.value)} placeholder="Siobhan" className={`${field} mt-1`} /></label>
-          <Btn kind="main" type="submit" className="h-9">Add</Btn>
+          <label className="flex-1 text-[13px] font-medium text-ink">When it hears<input value={spoken} onChange={(e) => setSpoken(e.target.value)} placeholder="shivonne" className={`${bigField} mt-1.5`} /></label>
+          <ArrowRight aria-hidden="true" className="mb-3 h-5 w-5 shrink-0 text-body-muted" />
+          <label className="flex-1 text-[13px] font-medium text-ink">It writes<input value={written} onChange={(e) => setWritten(e.target.value)} placeholder="Siobhan" className={`${bigField} mt-1.5`} /></label>
+          <Btn kind="main" type="submit" className="h-11 px-5 text-[14px]">Add</Btn>
         </form>
         {problem && <div className="mt-3"><Notice kind="error">{problem}</Notice></div>}
-      </Section>
+      </Hero>
       <Section title="Your words">
         {entries.length === 0 ? (
           <Empty title="No words yet" text="Add the first one above." />
@@ -85,14 +86,14 @@ function Snippets() {
 
   return (
     <>
-      <Section title="Add a snippet" text="Say a few words and a whole text is typed, exactly as you saved it." plain>
-        <form onSubmit={add} className="space-y-3">
-          <label className="block text-[13px] text-ink">When you say<input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="insert signature" className={`${field} mt-1`} /></label>
-          <label className="block text-[13px] text-ink">It types<textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={"Best regards,\nAnna Smith"} className={`${field} mt-1 h-auto py-2 leading-5 resize-y`} /></label>
+      <Hero title="Save a snippet" text="Say a few words and a whole text is typed, exactly as you saved it.">
+        <form onSubmit={add} className="space-y-4">
+          <label className="block text-[13px] font-medium text-ink">When you say<input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="insert signature" className={`${bigField} mt-1.5`} /></label>
+          <label className="block text-[13px] font-medium text-ink">It types<textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={"Best regards,\nAnna Smith"} className={`${bigField} mt-1.5 block h-auto py-2.5 leading-[22px] resize-y`} /></label>
           {problem && <Notice kind="error">{problem}</Notice>}
-          <Btn kind="main" type="submit" className="h-9">Add</Btn>
+          <Btn kind="main" type="submit" className="h-10 px-5 text-[14px]">Add</Btn>
         </form>
-      </Section>
+      </Hero>
       <Section title="Your snippets">
         {snippets.length === 0 ? (
           <Empty title="No snippets yet" text="A signature or an address is a good first one." />

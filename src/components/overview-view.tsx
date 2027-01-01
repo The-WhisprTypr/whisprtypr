@@ -1,5 +1,5 @@
 import { ArrowRight, Check, Copy, Cpu, Globe, Mic } from "@/components/icons";
-import { Btn, IconBtn, Notice, Section } from "@/components/page";
+import { BigKeys, Btn, Hero, IconBtn, Notice, Section, Wave } from "@/components/page";
 import { cn } from "@/lib/utils";
 import { clock, dayOf, parse } from "@/lib/time";
 import { getTranscriptionHistory, type TranscriptionHistoryItem } from "@/lib/voice-api";
@@ -101,50 +101,33 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
           </Notice>
         )}
 
-        <section className="rounded-2xl border border-hairline bg-canvas-soft">
-          <div className="p-6">
-            <span role="status" className="inline-flex items-center gap-1.5 h-7 rounded-full border border-hairline bg-white px-2.5 text-[13px] font-medium text-ink">
-              <span className={cn("h-2 w-2 rounded-full", !ready ? "bg-body-muted" : status === "Ready" ? "bg-[#078a54]" : status === "Listening" ? "bg-primary animate-pulse" : "bg-[#e0a100]")} />
-              {status}
-            </span>
-            {ready ? (
-              <h2 className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-ink">
-                {hold ? "Hold" : "Press"}
-                <span className="inline-flex items-center gap-1.5" role="img" aria-label={key}>
-                  {key.split("+").map((name) => (
-                    <kbd key={name} className="rounded-[10px] bg-white px-3 py-1 font-sans text-[19px] leading-7 font-semibold tracking-normal text-ink border border-hairline shadow-[0_3px_0_#e3dacb]">{name}</kbd>
-                  ))}
-                </span>
-                and talk
-              </h2>
-            ) : (
-              <h2 className="mt-5 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-ink">Choose a speech model</h2>
-            )}
-            <p className="mt-2 text-[15px] leading-6 text-body">
-              {!ready ? "You download it once. After that it works offline." : hold ? "Let go, and your words are where the cursor is." : "Press again, and your words are where the cursor is."}
-            </p>
+        <Hero
+          pill={status}
+          dot={!ready ? "off" : status === "Ready" ? "good" : status === "Listening" ? "on" : "wait"}
+          title={ready ? <>{hold ? "Hold" : "Press"}<BigKeys of={key} />and talk</> : "Choose a speech model"}
+          text={!ready ? "You download it once. After that it works offline." : hold ? "Let go, and your words are where the cursor is." : "Press again, and your words are where the cursor is."}
+        >
+          <div className="space-y-6">
             {ready && isNew && (
               <textarea
                 aria-label="Try it here"
                 placeholder="Click here and try it"
                 rows={2}
-                className="mt-5 block w-full resize-none rounded-xl border border-hairline bg-white px-4 py-3 text-[15px] leading-[22px] text-ink placeholder:text-body-muted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="block w-full resize-none rounded-xl border border-hairline bg-white px-4 py-3 text-[15px] leading-[22px] text-ink placeholder:text-body-muted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             )}
             <Wave state={recordingStatus === "recording" ? "on" : recordingStatus === "processing" ? "busy" : "off"} />
-            <div className="flex flex-wrap gap-2">
-              {ready ? (
-                <>
-                  <Setting icon={Cpu} name="Model" value={selectedModel?.name ?? ""} onClick={() => onNavigate("models")} />
-                  <Setting icon={Globe} name="Language" value={LANGUAGE_NAMES[settings.language] ?? settings.language} onClick={() => onNavigate("models")} />
-                  <Setting icon={Mic} name="Microphone" value={settings.inputDeviceName ?? "Default microphone"} onClick={() => onNavigate("settings")} />
-                </>
-              ) : (
-                <button onClick={() => onNavigate("models")} className="h-10 rounded-lg bg-primary px-5 text-[14px] font-medium text-white cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ink">See the models</button>
-              )}
-            </div>
+            {ready ? (
+              <div className="flex flex-wrap gap-2">
+                <Setting icon={Cpu} name="Model" value={selectedModel?.name ?? ""} onClick={() => onNavigate("models")} />
+                <Setting icon={Globe} name="Language" value={LANGUAGE_NAMES[settings.language] ?? settings.language} onClick={() => onNavigate("models")} />
+                <Setting icon={Mic} name="Microphone" value={settings.inputDeviceName ?? "Default microphone"} onClick={() => onNavigate("settings")} />
+              </div>
+            ) : (
+              <Btn kind="main" className="h-10 px-5 text-[14px]" onClick={() => onNavigate("models")}>See the models</Btn>
+            )}
           </div>
-        </section>
+        </Hero>
         {errorMessage && <Notice kind="error">{errorMessage}</Notice>}
 
         {week.words > 0 && (
@@ -203,19 +186,6 @@ function Setting({ icon: Icon, name, value, onClick }: { icon: ElementType; name
       <Icon className="h-4 w-4 shrink-0 text-body-muted" />
       <span className="truncate">{value}</span>
     </button>
-  );
-}
-
-const BARS = 72;
-/** A voice at rest. It moves while the microphone is on. */
-function Wave({ state }: { state: "off" | "on" | "busy" }) {
-  return (
-    <div aria-hidden="true" className="my-6 flex h-20 items-center justify-between">
-      {Array.from({ length: BARS }, (_, i) => {
-        const size = Math.abs(Math.sin(i * 0.41) * Math.sin(i * 0.13 + 0.6)) * 0.8 + Math.abs(Math.sin(i * 2.3)) * 0.2;
-        return <span key={i} className={cn("w-[3px] rounded-full transition-colors duration-300", state === "on" ? "home-wave bg-primary" : state === "busy" ? "bg-[#ffb694]" : "bg-[#d9cfc0]")} style={{ height: `${8 + size * 92}%`, animationDelay: `${-((i * 137) % 900)}ms` }} />;
-      })}
-    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { Check, Copy, Search, Trash2, X } from "@/components/icons";
 import { Confirm } from "@/components/confirm";
-import { Btn, Empty, field, IconBtn, Notice, Page, Section } from "@/components/page";
+import { Btn, Empty, field, Hero, IconBtn, Notice, Page, Section } from "@/components/page";
 import { useToast } from "@/hooks/use-toast";
 import { downloadFile, exportAppData } from "@/lib/data-management";
 import { errorText } from "@/lib/errors";
@@ -140,28 +140,30 @@ export function HistoryView() {
   const nothingAtAll = loaded && total === 0 && !search;
 
   return (
-    <Page
-      title="History"
-      text="Kept on your computer only."
-      actions={
-        !nothingAtAll && (
-          <>
-            <Btn onClick={exportAll} busy={busy === "export"}>Export</Btn>
-            <Confirm title="Delete the whole history?" text={`All ${total.toLocaleString()} texts are deleted from this computer. This cannot be undone.`} yes="Delete all" onYes={clear}>
-              <Btn kind="danger" busy={busy === "clear"} disabled={Boolean(search)} title={search ? "Clear the search first" : undefined}>Delete all</Btn>
-            </Confirm>
-          </>
-        )
-      }
-    >
+    <Page title="History">
       {error && <Notice kind="error" action={items.length === 0 && <Btn onClick={() => load(0)}>Try again</Btn>}>{error}</Notice>}
 
-      {!nothingAtAll && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-body-muted" />
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search your texts" aria-label="Search your texts" className={cn(field, "pl-9 pr-10")} />
-          {typed && <span className="absolute right-0.5 top-0.5"><IconBtn label="Clear the search" onClick={() => setTyped("")}><X className="h-4 w-4" /></IconBtn></span>}
-        </div>
+      {loaded && !nothingAtAll && (
+        <Hero
+          pill="Kept on this computer only"
+          dot="good"
+          title={`${total.toLocaleString()} ${search ? (total === 1 ? "match" : "matches") : total === 1 ? "text" : "texts"}`}
+          text="Everything you said. Find it, and copy it again."
+          side={
+            <>
+              <Btn onClick={exportAll} busy={busy === "export"}>Export</Btn>
+              <Confirm title="Delete the whole history?" text={`All ${total.toLocaleString()} texts are deleted from this computer. This cannot be undone.`} yes="Delete all" onYes={clear}>
+                <Btn kind="danger" busy={busy === "clear"} disabled={Boolean(search)} title={search ? "Clear the search first" : undefined}>Delete all</Btn>
+              </Confirm>
+            </>
+          }
+        >
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-body-muted" />
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search your texts" aria-label="Search your texts" className={cn(field, "h-11 rounded-xl pl-11 pr-11 text-[15px]")} />
+            {typed && <span className="absolute right-1.5 top-1.5"><IconBtn label="Clear the search" onClick={() => setTyped("")}><X className="h-4 w-4" /></IconBtn></span>}
+          </div>
+        </Hero>
       )}
 
       {loaded && !error && items.length === 0 && (

@@ -85,8 +85,8 @@ export function Tag({ children, accent }: { children: ReactNode; accent?: boolea
   );
 }
 
-export function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
-  return <Switch aria-labelledby={useContext(RowLabel)} checked={checked} onCheckedChange={onChange} disabled={disabled} className="cursor-pointer" />;
+export function Toggle({ checked, onChange, disabled, label }: { label?: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return <Switch aria-label={label} aria-labelledby={useContext(RowLabel)} checked={checked} onCheckedChange={onChange} disabled={disabled} className="cursor-pointer" />;
 }
 
 export function Pick<T extends string>({ value, onChange, options, label, disabled, className }: {
@@ -224,5 +224,63 @@ export function Keys({ of }: { of: string }) {
         <kbd key={key} className="rounded-md border border-hairline border-b-2 bg-white px-1.5 py-0.5 font-sans text-[12px] leading-4 font-medium text-ink">{key}</kbd>
       ))}
     </span>
+  );
+}
+
+/** The calm panel at the top of a page: its main thing in large type, and what can be changed about it. */
+export function Hero({ pill, dot = "off", title, text, side, children }: { pill?: ReactNode; dot?: "off" | "good" | "on" | "wait"; title: ReactNode; text?: ReactNode; side?: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-hairline bg-canvas-soft p-6">
+      <div className="flex items-start justify-between gap-5">
+        <div className="min-w-0 flex-1">
+          {pill && (
+            <span role="status" className="mb-5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-hairline bg-white px-2.5 text-[13px] font-medium text-ink">
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", { off: "bg-[#b9ae9d]", good: "bg-[#078a54]", on: "bg-primary animate-pulse", wait: "bg-[#e0a100]" }[dot])} />
+              <span className="truncate">{pill}</span>
+            </span>
+          )}
+          <h2 className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-ink break-words">{title}</h2>
+          {text && <p className="mt-2 text-[15px] leading-6 text-body">{text}</p>}
+        </div>
+        {side && <div className="flex shrink-0 items-center gap-2">{side}</div>}
+      </div>
+      {children && <div className="mt-6">{children}</div>}
+    </section>
+  );
+}
+
+/** A shortcut in the size of a heading. */
+export function BigKeys({ of }: { of: string }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5" role="img" aria-label={of}>
+      {of.split("+").map((name) => (
+        <kbd key={name} className="rounded-[10px] border border-hairline bg-white px-3 py-1 font-sans text-[19px] leading-7 font-semibold tracking-normal text-ink shadow-[0_3px_0_#e3dacb]">{name}</kbd>
+      ))}
+    </span>
+  );
+}
+
+const BARS = 72;
+/** A voice at rest. It moves, in orange, while there is something to hear. */
+export function Wave({ state }: { state: "off" | "on" | "busy" }) {
+  return (
+    <div aria-hidden="true" className="flex h-20 items-center justify-between">
+      {Array.from({ length: BARS }, (_, i) => {
+        const size = Math.abs(Math.sin(i * 0.41) * Math.sin(i * 0.13 + 0.6)) * 0.8 + Math.abs(Math.sin(i * 2.3)) * 0.2;
+        return <span key={i} className={cn("w-[3px] rounded-full transition-colors duration-300", state === "on" ? "home-wave bg-primary" : state === "busy" ? "bg-[#ffb694]" : "bg-[#d9cfc0]")} style={{ height: `${8 + size * 92}%`, animationDelay: `${-((i * 137) % 900)}ms` }} />;
+      })}
+    </div>
+  );
+}
+
+/** What was said, and what is written. */
+export function BeforeAfter({ said, written }: { said: string; written: string }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-hairline bg-white px-4 py-3.5 text-[15px] leading-6">
+      <dt className="text-[13px] text-body-muted">You say</dt>
+      <dd className="text-body-muted">{said}</dd>
+      <dt className="text-[13px] text-body-muted">It writes</dt>
+      <dd className="font-medium text-ink">{written}</dd>
+    </dl>
   );
 }

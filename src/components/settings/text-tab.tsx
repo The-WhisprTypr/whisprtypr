@@ -1,4 +1,4 @@
-import { Pick, Row, Section, Toggle } from "@/components/page";
+import { BeforeAfter, Hero, Pick, Row, Section, Toggle } from "@/components/page";
 import { useAppStore } from "@/store";
 import { GRAMMAR_DIALECT_LABELS, type GrammarDialect } from "@/types";
 
@@ -10,7 +10,10 @@ export function TextTab() {
 
   return (
     <>
-      <Section title="Tidy text" text="All of this happens on your computer.">
+      <Hero title="Clean text by itself" text="All of this happens on your computer.">
+        <BeforeAfter said="um the the report is ready new line call me" written="The report is ready ↵ Call me" />
+      </Hero>
+      <Section title="Tidy text">
         <Row title="Capitals, new lines and your words" text={'Starts sentences with a capital, writes "new line" as one, uses your word list'}>
           <Toggle checked={on} onChange={(postProcessingEnabled) => updateSettings({ postProcessingEnabled })} />
         </Row>
