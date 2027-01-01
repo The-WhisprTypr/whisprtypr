@@ -101,26 +101,26 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
           </Notice>
         )}
 
-        <section className="rounded-2xl bg-primary">
+        <section className="rounded-2xl border border-hairline bg-canvas-soft">
           <div className="p-6">
-            <span role="status" className="inline-flex items-center gap-1.5 h-7 rounded-full bg-white px-2.5 text-[13px] font-medium text-ink">
+            <span role="status" className="inline-flex items-center gap-1.5 h-7 rounded-full border border-hairline bg-white px-2.5 text-[13px] font-medium text-ink">
               <span className={cn("h-2 w-2 rounded-full", !ready ? "bg-body-muted" : status === "Ready" ? "bg-[#078a54]" : status === "Listening" ? "bg-primary animate-pulse" : "bg-[#e0a100]")} />
               {status}
             </span>
             {ready ? (
-              <h2 className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-white">
+              <h2 className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-ink">
                 {hold ? "Hold" : "Press"}
                 <span className="inline-flex items-center gap-1.5" role="img" aria-label={key}>
                   {key.split("+").map((name) => (
-                    <kbd key={name} className="rounded-[10px] bg-white px-3 py-1 font-sans text-[19px] leading-7 font-semibold tracking-normal text-ink shadow-[0_3px_0_#b83800]">{name}</kbd>
+                    <kbd key={name} className="rounded-[10px] bg-white px-3 py-1 font-sans text-[19px] leading-7 font-semibold tracking-normal text-ink border border-hairline shadow-[0_3px_0_#e3dacb]">{name}</kbd>
                   ))}
                 </span>
                 and talk
               </h2>
             ) : (
-              <h2 className="mt-5 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-white">Choose a speech model</h2>
+              <h2 className="mt-5 text-[30px] leading-10 font-semibold tracking-[-0.03em] text-ink">Choose a speech model</h2>
             )}
-            <p className="mt-2 text-[16px] leading-6 font-medium text-ink">
+            <p className="mt-2 text-[15px] leading-6 text-body">
               {!ready ? "You download it once. After that it works offline." : hold ? "Let go, and your words are where the cursor is." : "Press again, and your words are where the cursor is."}
             </p>
             {ready && isNew && (
@@ -128,7 +128,7 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
                 aria-label="Try it here"
                 placeholder="Click here and try it"
                 rows={2}
-                className="mt-5 block w-full resize-none rounded-xl bg-white px-4 py-3 text-[15px] leading-[22px] text-ink placeholder:text-body-muted outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                className="mt-5 block w-full resize-none rounded-xl border border-hairline bg-white px-4 py-3 text-[15px] leading-[22px] text-ink placeholder:text-body-muted outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             )}
             <Wave state={recordingStatus === "recording" ? "on" : recordingStatus === "processing" ? "busy" : "off"} />
@@ -140,7 +140,7 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
                   <Setting icon={Mic} name="Microphone" value={settings.inputDeviceName ?? "Default microphone"} onClick={() => onNavigate("settings")} />
                 </>
               ) : (
-                <button onClick={() => onNavigate("models")} className="h-10 rounded-lg bg-ink px-5 text-[14px] font-medium text-white cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-white">See the models</button>
+                <button onClick={() => onNavigate("models")} className="h-10 rounded-lg bg-primary px-5 text-[14px] font-medium text-white cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ink">See the models</button>
               )}
             </div>
           </div>
@@ -199,8 +199,8 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
 /** What is set now. Opens the page where it can be changed. */
 function Setting({ icon: Icon, name, value, onClick }: { icon: ElementType; name: string; value: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} aria-label={`${name}: ${value}. Change`} title={`Change: ${name.toLowerCase()}`} className="inline-flex h-9 max-w-60 items-center gap-2 rounded-lg bg-white px-3 text-[13px] font-medium text-ink cursor-pointer outline-none hover:bg-canvas-soft focus-visible:ring-2 focus-visible:ring-ink">
-      <Icon className="h-4 w-4 shrink-0 text-primary" />
+    <button onClick={onClick} aria-label={`${name}: ${value}. Change`} title={`Change: ${name.toLowerCase()}`} className="inline-flex h-9 max-w-60 items-center gap-2 rounded-lg border border-hairline bg-white px-3 text-[13px] font-medium text-ink cursor-pointer outline-none hover:bg-canvas focus-visible:ring-2 focus-visible:ring-primary">
+      <Icon className="h-4 w-4 shrink-0 text-body-muted" />
       <span className="truncate">{value}</span>
     </button>
   );
@@ -213,7 +213,7 @@ function Wave({ state }: { state: "off" | "on" | "busy" }) {
     <div aria-hidden="true" className="my-6 flex h-20 items-center justify-between">
       {Array.from({ length: BARS }, (_, i) => {
         const size = Math.abs(Math.sin(i * 0.41) * Math.sin(i * 0.13 + 0.6)) * 0.8 + Math.abs(Math.sin(i * 2.3)) * 0.2;
-        return <span key={i} className={cn("w-[3px] rounded-full bg-white", state === "on" ? "home-wave" : state === "busy" ? "opacity-50" : "opacity-90")} style={{ height: `${8 + size * 92}%`, animationDelay: `${-((i * 137) % 900)}ms` }} />;
+        return <span key={i} className={cn("w-[3px] rounded-full transition-colors duration-300", state === "on" ? "home-wave bg-primary" : state === "busy" ? "bg-[#ffb694]" : "bg-[#d9cfc0]")} style={{ height: `${8 + size * 92}%`, animationDelay: `${-((i * 137) % 900)}ms` }} />;
       })}
     </div>
   );
