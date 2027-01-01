@@ -17,7 +17,7 @@ export const features: Feature[] = [
     table: {
       title: "What leaves your computer", text: "The whole list. Everything below the first line is something you turn on, or something the app needs to work.",
       head: ["When", "What is sent, and to whom"],
-      rows: [["You type with a model on your computer", "Nothing you say"], ["You pick a cloud model", "Your audio, to the provider you chose"], ["You turn on AI clean-up", "The text, to the provider you chose"], ["You turn on translation", "The text, to MyMemory, an online translator"], ["You paste a web or YouTube link", "A download request, to that website"], ["The app looks after itself", "Model downloads, update and licence checks, and error reports you can switch off"]],
+      rows: [["You type with a model on your computer", "Nothing you say"], ["You pick a cloud model", "Your audio, to the provider you chose"], ["You turn on AI clean-up", "The text, to the provider you chose"], ["You turn on translation", "The text, to MyMemory, an online translator"], ["The app looks after itself", "Model downloads, update and licence checks, and error reports you can switch off"]],
     },
     notes: ["You need the internet once, to download the app and a model.", `The free plan never needs the internet again. A Pro licence is checked online now and then: without internet it keeps working for ${GRACE}, and after that you are on the free plan until you connect. The check holds your licence key, never your words.`, "What you dictate is kept in a history on your computer, so you can find it again. You can delete it at any time."],
     help: ["Choose a speech model", "/help/choose-a-model"],
@@ -53,14 +53,14 @@ export const features: Feature[] = [
   {
     slug: "file-transcription", plan: "Pro", menu: "Recordings to text", short: "Audio, video and voice notes", icon: "file",
     title: "Turn recordings into text",
-    lead: "Drop in an interview, a lecture, a video or a WhatsApp voice note, and get the words back. The file stays on your computer.",
-    how: ["Open Transcribe and drop your files on the window. Several at once is fine.", "Or paste a link to a YouTube video or an audio file.", "Copy the text or save it. You can keep it in your history too."],
+    lead: "Transcription from any audio or video file: an interview, a lecture, a video or a WhatsApp voice note. The file stays on your computer.",
+    how: ["Open Transcribe and drop your files on the window. Several at once is fine.", "Wait while the app writes out the words.", "Copy the text or save it. You can keep it in your history too."],
     table: {
       title: "What it reads", text: "Files from phones, recorders, chat apps and cameras.",
       head: ["Kind", "Formats"],
-      rows: [["Audio", "MP3, WAV, M4A, AAC, FLAC, OGG, Opus"], ["Video", "MP4, MOV, MKV, WebM"], ["Voice notes", "WhatsApp and Telegram"], ["Links", "YouTube, or a direct link to an audio file"]],
+      rows: [["Audio", "MP3, WAV, M4A, AAC, FLAC, OGG, Opus"], ["Video", "MP4, MOV, MKV, WebM"], ["Voice notes", "WhatsApp and Telegram"]],
     },
-    notes: ["Labels for who is speaking work only for links, with a cloud model and your own key.", "For a YouTube link the app also downloads yt-dlp, a free helper, from GitHub.", "Only transcribe recordings you are allowed to use."],
+    notes: ["Only transcribe recordings you are allowed to use."],
     help: ["Transcribe a recording", "/help/transcribe-a-recording"],
     tryIt: ["Audio to text in your browser", "/audio-to-text"],
   },
