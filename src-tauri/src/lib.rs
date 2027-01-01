@@ -691,7 +691,7 @@ mod free_plan_tests {
     async fn without_a_licence_only_the_free_model_dictates() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::new(dir.path().to_path_buf()).unwrap();
-        let manager = LicenseManager::with_servers("http://127.0.0.1:9", "http://127.0.0.1:9");
+        let manager = LicenseManager::with_server("http://127.0.0.1:9");
         if manager.current().is_some() {
             return; // Another test holds a licence on this machine right now.
         }

@@ -20,7 +20,6 @@ export interface LicenseData {
   plan: "Pro" | "Team" | null;
   /** Masked. The full key never reaches the interface. */
   license_key: string | null;
-  customer_email: string | null;
   expires_at: string | null;
   checked_at: string | null;
   devices_used: number | null;

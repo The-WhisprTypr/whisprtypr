@@ -333,7 +333,7 @@ export function LicenseView({ onClose: _onClose, onLicenseChange }: LicenseViewP
                         {isActivating ? "Activating..." : "Activate license"}
                       </button>
                       <p className="caption text-body-muted">
-                        It was shown after you paid and is in the e-mail from Creem. Older keys work too.
+                        It was shown after you paid and is in the e-mail from Creem.
                       </p>
                     </div>
                   </div>

@@ -133,8 +133,8 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
                 </span>
               </p>
               <h2 className="text-[28px] font-medium leading-tight tracking-tight text-on-dark">
-                {showActivationForm ? "Activate " : "Choose how to "}
-                <span className="text-primary">get started</span>.
+                {showActivationForm ? "Activate your " : "Choose how to "}
+                <span className="text-primary">{showActivationForm ? "license" : "get started"}</span>.
               </h2>
               <p className="text-sm text-on-dark-soft max-w-md leading-relaxed">
                 {showActivationForm
@@ -268,7 +268,7 @@ export function LicenseStep({ onNext, onBack }: LicenseStepProps) {
               </div>
 
               <p className="text-xs text-body-muted mb-4">
-                It was shown after you paid and is in the e-mail from Creem. Older keys work too.
+                It was shown after you paid and is in the e-mail from Creem.
               </p>
 
               <div className="space-y-4">
