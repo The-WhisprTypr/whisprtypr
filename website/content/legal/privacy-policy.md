@@ -1,0 +1,64 @@
+---
+title: Privacy
+about: What we know about you, which is little, and what we don't.
+date: 2027-01-01
+---
+## The short version
+
+- When you dictate with a model on your computer, your voice and your words stay there. We never receive them.
+- We run no server that the app talks to. It has no account and no sign-in.
+- This website sets no cookies and has no ads or tracking.
+- Some features use other companies. Those are off until you turn them on. Error reports are on at first, and you can switch them off. Everything is listed here.
+
+Whisprtypr is made by Johuniq, United States. We are responsible for the personal data described here. Write to {{email}} with any question.
+
+## What the app keeps on your computer
+
+Your settings, your vocabulary, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History and Advanced. Keys for other services, and your licence, are stored encrypted.
+
+## What the app sends, and when
+
+| When | What | To whom |
+|---|---|---|
+| You download a model | An ordinary download request | Hugging Face |
+| It looks for an update, once a day | An ordinary web request | GitHub |
+| You activate a licence, and now and then after | Your key and the name of your computer | Creem. Versions of the app before 1.2.0 ask Polar instead |
+| Something breaks, and error reports are on | The error, the app version and your system. No sound and no dictated text | Sentry |
+| You choose a cloud model | Your recording | The company you chose: Groq, OpenAI, Deepgram or Mistral |
+| You turn on AI clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server |
+| You turn on translation | Your text | MyMemory |
+| You paste a link to transcribe | A download request | That website, and GitHub for the yt-dlp helper |
+
+Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Advanced.
+
+## When you buy
+
+Creem sells the licence to you as the merchant of record. They receive your name, email, address and payment details, and handle tax. We see your name, email, country and what you bought, so that we can help you and give refunds. We never see your card number. Licences bought before 2027 were sold by Polar in the same way.
+
+## When you visit this website
+
+Our host, Vercel, keeps short technical logs with IP addresses, to run the site and stop attacks. The download buttons ask GitHub for the newest version.
+
+The voice demo and the free tools, [voice typing](/voice-typing-online), [audio to text](/audio-to-text) and [the race](/typing-vs-speaking), run inside your browser. They download a model from GitHub or Hugging Face. What you say, the files you open and the text you get stay on the page and are gone when you leave.
+
+## When you write to us
+
+We keep your message as long as we need it to help you.
+
+## How long we keep things
+
+Purchase records stay as long as tax and accounting rules ask. Everything else goes when it is no longer needed.
+
+## Your rights
+
+You can ask what we have about you, and ask us to correct it, delete it, or give you a copy. Depending on where you live, the law gives you more: in the EU and UK you can also object, limit how we use your data, and complain to your data protection authority. We don't sell personal data and don't share it for advertising. Write to {{email}}.
+
+Where European law applies, we use your data to carry out the sale you asked for, to follow the law, and because we have a fair interest in a site and an app that work and are safe.
+
+## Children
+
+Whisprtypr isn't meant for children under 13, and we don't knowingly collect anything about them.
+
+## Changes
+
+If something here changes, the date at the top changes too. For anything important we add a note to [What's new](/changelog).
