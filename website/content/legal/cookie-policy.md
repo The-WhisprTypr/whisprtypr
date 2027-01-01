@@ -5,7 +5,7 @@ date: 2027-01-01
 ---
 That is why no banner asked you.
 
-We have no analytics, no ads and no social media buttons that follow you around.
+We count visits with Vercel Web Analytics, which uses no cookies and stores nothing in your browser. We have no ads and no social media buttons that follow you around.
 
 ## The voice demo and the free tools
 

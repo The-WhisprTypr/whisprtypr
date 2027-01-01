@@ -7,7 +7,7 @@ date: 2027-01-01
 
 - When you dictate with a model on your computer, your voice and your words stay there. We never receive them.
 - We run no server that the app talks to. It has no account and no sign-in.
-- This website sets no cookies and has no ads or tracking.
+- This website sets no cookies and has no ads. It counts visits without following you to other sites.
 - Some features use other companies. Those are off until you turn them on. Error reports are on at first, and you can switch them off. Everything is listed here.
 
 Whisprtypr is made by Johuniq, United States. We are responsible for the personal data described here. Write to {{email}} with any question.
@@ -38,6 +38,8 @@ Creem sells the licence to you as the merchant of record. They receive your name
 ## When you visit this website
 
 Our host, Vercel, keeps short technical logs with IP addresses, to run the site and stop attacks. The download buttons ask GitHub for the newest version.
+
+To learn which pages help, we use Vercel Web Analytics. It records the page you opened, the site that sent you, your country, and your kind of device and browser. It sets no cookie and does not follow you to other websites. Vercel tells visitors apart by a code made from the request, which it discards after a day.
 
 The voice demo and the free tools, [voice typing](/voice-typing-online), [audio to text](/audio-to-text) and [the race](/typing-vs-speaking), run inside your browser. They download a model from GitHub or Hugging Face. What you say, the files you open and the text you get stay on the page and are gone when you leave.
 
