@@ -1,4 +1,4 @@
-//! Whole customer stories, against small copies of Creem and Polar that keep to their rules.
+//! Whole customer stories, against a small copy of Creem that keeps to its rules.
 use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -89,21 +89,6 @@ impl Shop {
             "activation": Self::used(key), "activation_limit": key.limit, "expires_at": null, "created_at": "2027-01-01T00:00:00Z", "instance": instance,
         }).to_string())
     }
-
-    fn polar(&mut self, action: &str, body: &Value) -> (u16, String) {
-        self.calls.push(format!("polar {action}"));
-        assert!(body["organization_id"].is_string());
-        if body["key"] != "OLD-KEY" {
-            return (404, json!({ "error": "ResourceNotFound", "detail": "Not found" }).to_string());
-        }
-        let key = json!({ "id": "p1", "organization_id": "o", "customer_id": "c", "customer": { "id": "c", "email": "old@customer.test", "name": null },
-            "benefit_id": "ben", "key": "OLD-KEY", "display_key": "****", "status": "granted", "limit_activations": 3, "usage": 0, "limit_usage": null, "validations": 1, "last_validated_at": null, "expires_at": null });
-        match action {
-            "activate" => (200, json!({ "id": "act_1", "license_key_id": "p1", "label": "PC", "created_at": "2026-10-01T00:00:00Z", "license_key": key }).to_string()),
-            "validate" => (200, key.to_string()),
-            _ => (204, String::new()),
-        }
-    }
 }
 
 fn open(shop: Shop) -> (LicenseManager, Arc<Mutex<Shop>>) {
@@ -126,16 +111,11 @@ fn open(shop: Shop) -> (LicenseManager, Arc<Mutex<Shop>>) {
                 }
             };
             let body: Value = serde_json::from_str(&body).unwrap();
-            let mut parts = path.trim_start_matches('/').split('/');
-            let (who, action) = (parts.next().unwrap(), parts.next().unwrap());
-            let (status, answer) = {
-                let mut shop = inside.lock().unwrap();
-                if who == "creem" { shop.creem(action, &body) } else { shop.polar(action, &body) }
-            };
+            let (status, answer) = inside.lock().unwrap().creem(path.trim_start_matches('/'), &body);
             let _ = write!(socket, "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len());
         }
     });
-    (LicenseManager::with_servers(&format!("{base}/creem"), &format!("{base}/polar")), shop)
+    (LicenseManager::with_server(&base), shop)
 }
 
 fn with_key(key: &str, product: &'static str, limit: u32) -> Shop {
@@ -299,25 +279,72 @@ async fn a_lost_file_is_restored_and_an_edited_database_is_not_enough() {
     assert_eq!(manager.access(&db), Access::Free);
 }
 
+/// What version 1.1.1 left on a computer: a licence whose activation Creem has never seen.
+fn from_an_older_version(db: &Database, key: &str) {
+    let now = (Utc::now() - Duration::minutes(1)).to_rfc3339();
+    let old = json!({ "license_key": key, "license_key_id": "p1", "activation_id": "act_1", "device_id": whisprtypr_lib::license::get_device_id(), "device_label": "PC",
+        "customer_email": "old@customer.test", "customer_name": null, "benefit_id": "ben", "expires_at": null, "last_validated_at": now, "status": "granted",
+        "usage": 0, "validations": 1, "integrity_hash": "", "cache_version": 0 });
+    store::save(&serde_json::from_value(old).unwrap()).unwrap();
+    db.save_license(&LicenseData {
+        license_key: Some(key.into()), activation_id: Some("act_1".into()), status: "active".into(), is_activated: true, last_validated_at: Some(now), ..LicenseData::default()
+    }).unwrap();
+}
+
 #[tokio::test]
-async fn keys_from_polar_keep_working() {
+async fn an_older_licence_moves_to_creem_once_its_key_is_there() {
+    let _turn = TURN.lock().await;
+    clear_cache().unwrap();
+    let (_dir, db) = database();
+    let (manager, shop) = open(Shop::default());
+    from_an_older_version(&db, "OLD-KEY");
+
+    // The update itself takes nothing away.
+    assert_eq!(manager.access(&db), Access::Licensed);
+    age(13);
+    manager.renew(&db).await;
+    assert_eq!(manager.access(&db), Access::Licensed);
+
+    shop.lock().unwrap().keys = with_key("OLD-KEY", creem::PRO, 3).keys;
+    manager.renew(&db).await;
+    let license = store::load().unwrap();
+    assert_eq!((license.activation_id.as_str(), license.device_limit), ("creem:lki_1", Some(3)));
+    assert!(license.age_hours() < 1);
+    // Once, not at every check.
+    for _ in 0..3 {
+        manager.check(&db).await.unwrap();
+    }
+    assert_eq!(Shop::used(&shop.lock().unwrap().keys["OLD-KEY"]), 1);
+    manager.deactivate(&db).await.unwrap();
+    assert_eq!(Shop::used(&shop.lock().unwrap().keys["OLD-KEY"]), 0);
+}
+
+#[tokio::test]
+async fn an_older_licence_that_creem_never_gets_ends_after_thirty_days() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
     let (manager, shop) = open(with_key("NEW-KEY", creem::TEAM, 15));
-    let old = manager.activate(&db, "OLD-KEY").await.unwrap();
-    assert_eq!((old.activation_id.as_str(), old.plan(), old.email.as_deref()), ("act_1", Plan::Pro, Some("old@customer.test")));
-    age(13);
-    manager.renew(&db).await;
-    assert!(store::load().unwrap().age_hours() < 1);
-    // Creem being down must not lock out somebody with an old key, nor call a new key unknown.
-    shop.lock().unwrap().trouble = Some((503, "{}"));
-    assert_eq!(manager.activate(&db, "NEW-KEY").await.unwrap_err(), LicenseError::NoAnswer);
-    assert_eq!(manager.access(&db), Access::Licensed);
-    shop.lock().unwrap().trouble = None;
-    // Changing to a new key frees the old one.
+    from_an_older_version(&db, "OLD-KEY");
+    age(30 * 24 - 1);
+    assert!(manager.check(&db).await.is_ok());
+    age(30 * 24);
+    assert_eq!(manager.check(&db).await.unwrap_err(), LicenseError::NotFound);
+    assert_eq!(manager.access(&db), Access::Free);
+
+    // A new key takes its place, and the old one is not reported to Creem.
     assert_eq!(manager.activate(&db, "NEW-KEY").await.unwrap().plan(), Plan::Team);
-    assert_eq!(shop.lock().unwrap().calls.last().unwrap(), "polar deactivate");
+    assert!(!shop.lock().unwrap().calls.iter().any(|c| c == "deactivate"));
+
+    // An old one can be removed, and one that was refunded ends at the next check.
+    clear_cache().unwrap();
+    from_an_older_version(&db, "OLD-KEY");
+    manager.deactivate(&db).await.unwrap();
+    assert_eq!(manager.access(&db), Access::Free);
+    from_an_older_version(&db, "OLD-KEY");
+    shop.lock().unwrap().keys.insert("OLD-KEY".into(), Key { product: creem::PRO, status: "disabled", limit: Some(3), instances: vec![] });
+    assert_eq!(manager.check(&db).await.unwrap_err(), LicenseError::Ended(LicenseStatus::Disabled));
+    assert_eq!(manager.access(&db), Access::Free);
     let _ = clear_cache();
 }
 

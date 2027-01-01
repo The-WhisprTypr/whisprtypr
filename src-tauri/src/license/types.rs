@@ -28,14 +28,12 @@ pub enum Plan {
     Team,
 }
 
-/// What a shop says about a key.
+/// What Creem says about a key.
 #[derive(Debug, Clone)]
 pub struct Answer {
     pub id: String,
     pub product: String,
     pub activation_id: String,
-    pub email: Option<String>,
-    pub name: Option<String>,
     pub expires_at: Option<String>,
     pub devices_used: Option<u32>,
     pub device_limit: Option<u32>,
@@ -106,7 +104,7 @@ impl License {
 pub enum LicenseError {
     #[error("There is no license on this computer.")]
     NotActivated,
-    #[error("We don't know this key. Copy it again from the e-mail you got after paying, without spaces.")]
+    #[error("We don't know this key. Copy it again from the e-mail you got after paying. If it still does not work, write to hello@whisprtypr.app.")]
     NotFound,
     #[error("{}", limit_text(.0))]
     LimitReached(Option<u32>),
@@ -126,7 +124,8 @@ fn limit_text(limit: &Option<u32>) -> String {
         Some(n) => format!("on {n} computers, the most it allows"),
         None => "on as many computers as it allows".to_string(),
     };
-    format!("This key is already in use {where_}. Open License on one of them and deactivate it, or write to hello@whisprtypr.app.")
+    let there = if *limit == Some(1) { "there" } else { "on one of them" };
+    format!("This key is already in use {where_}. Open License {there} and deactivate it, or write to hello@whisprtypr.app.")
 }
 
 fn ended_text(status: &LicenseStatus) -> &'static str {

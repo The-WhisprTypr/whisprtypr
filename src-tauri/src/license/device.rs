@@ -287,25 +287,6 @@ pub fn get_device_label() -> String {
     format!("{} ({})", hostname, os)
 }
 
-pub fn get_device_meta() -> serde_json::Value {
-    serde_json::json!({
-        "device_id": get_device_id(),
-        "os": std::env::consts::OS,
-        "arch": std::env::consts::ARCH,
-        "hostname": hostname::get()
-            .map(|h| h.to_string_lossy().to_string())
-            .unwrap_or_default(),
-        "app_version": env!("CARGO_PKG_VERSION"),
-        "activated_at": chrono::Utc::now().to_rfc3339(),
-    })
-}
-
-pub fn get_device_conditions(device_id: &str) -> serde_json::Value {
-    serde_json::json!({
-        "device_id": device_id,
-    })
-}
-
 pub(crate) fn get_cache_dir() -> Option<PathBuf> {
     dirs::data_dir().map(|d| d.join("com.johuniq.whisprtypr"))
 }
