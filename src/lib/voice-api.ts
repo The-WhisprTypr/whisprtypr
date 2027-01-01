@@ -155,13 +155,6 @@ export async function onLiveDictationFailed(callback: () => void): Promise<Unlis
   return await listen("live-dictation-failed", () => callback());
 }
 
-export async function transcribeUrl(
-  url: string,
-  enableSpeakerDetection: boolean = false
-): Promise<string> {
-  return await invoke<string>("transcribe_url", { url, enableSpeakerDetection });
-}
-
 export interface FileTranscription {
   path: string;
   name: string;
@@ -171,12 +164,16 @@ export interface FileTranscription {
 }
 
 export async function transcribeFilesBatch(
-  filePaths: string[]
+  filePaths: string[],
+  enableSpeakerDetection = false
 ): Promise<FileTranscription[]> {
-  return await invoke<FileTranscription[]>("transcribe_files_batch", { filePaths });
+  return await invoke<FileTranscription[]>("transcribe_files_batch", {
+    filePaths,
+    enableSpeakerDetection,
+  });
 }
 
-/** Stop the running file, URL or batch transcription as soon as possible. */
+/** Stop the running file or batch transcription as soon as possible. */
 export async function cancelTranscription(): Promise<void> {
   await invoke("cancel_transcription");
 }

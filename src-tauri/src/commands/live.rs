@@ -6,7 +6,7 @@ use super::utility::hotkey_blocks_typing;
 use crate::{
     audio::AudioRecorder,
     live::{format::Typist, Care, Live},
-    post_process::{PostProcessor, ProcessOptions, VocabularyEntry},
+    post_process::{punctuation, snippets, PostProcessor, ProcessOptions, VocabularyEntry},
     text_inject::TextInjector,
     transcription::Transcriber,
     CommandError, CommandResult, LicenseManagerState, RecorderState, TextInjectorState,
@@ -29,6 +29,8 @@ const KEY_RELEASE_TIMEOUT: Duration = Duration::from_secs(2);
 pub struct LiveDictationState {
     current: Mutex<Option<Session>>,
     turn: Arc<tokio::sync::Mutex<()>>,
+    /// Set to false to end the running preview.
+    preview: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 struct Session {
@@ -126,7 +128,7 @@ async fn run(
         &engine.transcriber,
         &engine.downloader,
         settings.selected_model_id,
-        settings.language,
+        settings.language.clone(),
     )
     .await?;
 
@@ -140,11 +142,23 @@ async fn run(
     let processor = settings
         .post_processing_enabled
         .then(|| PostProcessor::with_vocabulary(&vocabulary));
-    let typist = Typist::new(vocabulary.iter().map(|e| e.spoken.as_str()), move |text: &str| {
-        match &processor {
+    // Saved texts are typed as they are, like vocabulary.
+    let snippets = settings.snippets;
+    let punctuation = (settings.post_processing_enabled && settings.spoken_punctuation_enabled).then_some(settings.language.clone());
+    let fillers = settings.remove_fillers_enabled.then_some(settings.language.as_str());
+    let processor = processor.map(|p| p.spoken_punctuation(punctuation.as_deref()).without_fillers(fillers));
+    let phrases: Vec<String> = vocabulary
+        .iter()
+        .map(|e| e.spoken.clone())
+        .chain(snippets.iter().map(|s| s.phrase.clone()))
+        .chain(punctuation.iter().flat_map(|language| punctuation::phrases(language)))
+        .collect();
+    let typist = Typist::new(phrases.iter().map(String::as_str), move |text: &str| {
+        let format = |text: &str| match &processor {
             Some(p) => p.process_with(text, ProcessOptions { key_commands: false, code: false }),
             None => text.to_string(),
-        }
+        };
+        join(snippets::split(text, &snippets), format)
     });
 
     tokio::task::spawn_blocking(move || {
@@ -165,6 +179,113 @@ async fn run(
     })
     .await
     .map_err(|_| CommandError::Transcription("Transcription task panicked".to_string()))?
+}
+
+/// Put formatted text and saved texts together again.
+fn join(parts: Vec<snippets::Part>, format: impl Fn(&str) -> String) -> String {
+    let mut out = String::new();
+    for part in parts {
+        let next = match part {
+            snippets::Part::Text { text } => format(&text),
+            snippets::Part::Snippet { text } => text,
+        };
+        if !out.is_empty() && !out.ends_with(char::is_whitespace) && !next.starts_with(char::is_whitespace) {
+            out.push(' ');
+        }
+        out.push_str(&next);
+    }
+    out
+}
+
+/// Characters of the preview that fit in the recording pill.
+const PREVIEW_LENGTH: usize = 84;
+
+/// The end of what was heard, cut at a word.
+fn preview_of(text: &str) -> String {
+    let count = text.chars().count();
+    if count <= PREVIEW_LENGTH {
+        return text.to_string();
+    }
+    let tail: String = text.chars().skip(count - PREVIEW_LENGTH).collect();
+    format!("…{}", tail.split_once(' ').map_or(tail.as_str(), |(_, rest)| rest))
+}
+
+/// Show what the running recording picks up in the recording pill. Nothing is typed: the words
+/// are transcribed again, as a whole, when recording ends. Local models only.
+#[tauri::command]
+pub async fn start_live_preview(
+    app: AppHandle,
+    license_manager: State<'_, LicenseManagerState>,
+    recorder: State<'_, RecorderState>,
+    live: State<'_, LiveDictationState>,
+) -> CommandResult<()> {
+    let engine = Engine::new(&app);
+    crate::ensure_app_access_verified(&engine.db, &license_manager.0).await?;
+    let settings = engine.db.get_settings().map_err(CommandError::Database)?;
+    if settings.selected_model_id.starts_with("cloud:") {
+        return Ok(());
+    }
+
+    let running = Arc::new(AtomicBool::new(true));
+    if let Some(old) = lock(&live.preview).replace(running.clone()) {
+        old.store(false, Ordering::SeqCst);
+    }
+    let recorder = recorder.0.clone();
+    tauri::async_runtime::spawn(async move {
+        let loaded = ensure_model_loaded(
+            &engine.app,
+            &engine.transcriber,
+            &engine.downloader,
+            settings.selected_model_id,
+            settings.language,
+        )
+        .await;
+        if loaded.is_err() {
+            return; // The dictation itself reports this.
+        }
+        let _ = tokio::task::spawn_blocking(move || preview(&engine, &recorder, &running)).await;
+    });
+    Ok(())
+}
+
+/// End the preview, so that it does not hold up the real transcription.
+pub(super) fn stop_live_preview(live: &LiveDictationState) {
+    if let Some(running) = lock(&live.preview).take() {
+        running.store(false, Ordering::SeqCst);
+    }
+}
+
+fn preview(engine: &Engine, recorder: &Mutex<Option<AudioRecorder>>, running: &AtomicBool) {
+    let mut live = Live::new();
+    let (mut fed, mut shown) = (0, String::new());
+    while running.load(Ordering::SeqCst) {
+        let new = lock(recorder).as_ref().map(|r| r.samples_since(fed)).unwrap_or_default();
+        fed += new.len();
+        live.push(&new);
+        let step = live.step(|audio, care| match lock(&engine.transcriber).as_mut() {
+            Some(model) if care == Care::Quick => model.transcribe_live(audio),
+            Some(model) => model.transcribe(audio),
+            None => Err("No model loaded".to_string()),
+        });
+        match step {
+            Ok(true) => {}
+            Ok(false) => {
+                std::thread::sleep(TICK);
+                continue;
+            }
+            Err(e) => {
+                warn!("Live preview stopped: {}", e);
+                return;
+            }
+        }
+        let text = preview_of(live.heard().trim());
+        if text != shown && running.load(Ordering::SeqCst) {
+            if let Some(pill) = engine.app.get_webview_window("recording-overlay") {
+                let _ = pill.eval(format!("window.preview({})", serde_json::json!(text)));
+            }
+            shown = text;
+        }
+    }
 }
 
 struct Dictation<F: Fn(&str) -> String> {
@@ -300,5 +421,29 @@ impl Cursor {
         warn!("Live typing stopped: {}", error);
         self.error = Some(error);
         let _ = self.app.emit("live-dictation-failed", ());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_shows_the_newest_words() {
+        assert_eq!(preview_of("Hello there"), "Hello there");
+        let long = "one two three four five six seven eight nine ten ".repeat(5);
+        let shown = preview_of(long.trim());
+        assert!(shown.starts_with('…') && shown.ends_with("nine ten") && shown.chars().count() <= PREVIEW_LENGTH);
+        assert_eq!(preview_of(&"আমার সোনার বাংলা ".repeat(20)).chars().next(), Some('…'));
+    }
+
+    #[test]
+    fn saved_texts_keep_their_lines_between_formatted_words() {
+        let parts = vec![
+            snippets::Part::Text { text: "thanks".into() },
+            snippets::Part::Snippet { text: "Best,\nS.".into() },
+            snippets::Part::Text { text: "ps".into() },
+        ];
+        assert_eq!(join(parts, |t| t.to_uppercase()), "THANKS Best,\nS. PS");
     }
 }

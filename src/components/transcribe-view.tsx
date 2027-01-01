@@ -2,7 +2,6 @@ import {
     AlertCircle,
     Circle,
     FileAudio,
-    Globe,
     Headphones,
     Loader2,
     Sparkles,
@@ -16,7 +15,6 @@ import {
   postProcessText,
   reportError,
   transcribeFilesBatch,
-  transcribeUrl,
   type TranscriptionProgress,
 } from "@/lib/voice-api";
 import { dictationError, errorText } from "@/lib/errors";
@@ -36,11 +34,8 @@ interface TranscribeViewProps {
   onClose: () => void;
 }
 
-type InputMode = "file" | "url";
-
 export function TranscribeView(_props: TranscribeViewProps) {
   const { settings } = useAppStore();
-  const [inputMode, setInputMode] = useState<InputMode>("file");
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
   const [isSelectingFile, setIsSelectingFile] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -48,7 +43,6 @@ export function TranscribeView(_props: TranscribeViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [urlInput, setUrlInput] = useState("");
   const [enableSpeakerDetection, setEnableSpeakerDetection] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [progress, setProgress] = useState<TranscriptionProgress | null>(null);
@@ -77,7 +71,6 @@ export function TranscribeView(_props: TranscribeViewProps) {
         FILE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? ""),
       );
       const skipped = payload.paths.length - usable.length;
-      setInputMode("file");
       setError(usable.length === 0 ? "None of these files is an audio or video file we can read." : null);
       setWarning(
         usable.length > 0 && skipped > 0
@@ -166,7 +159,10 @@ export function TranscribeView(_props: TranscribeViewProps) {
     setTranscription("");
 
     try {
-      const results = await transcribeFilesBatch(selectedFiles);
+      const results = await transcribeFilesBatch(
+        selectedFiles,
+        enableSpeakerDetection && settings.selectedModelId.startsWith("cloud:deepgram"),
+      );
       const sections: string[] = [];
       const errors: Record<string, string> = {};
       for (const result of results) {
@@ -210,37 +206,6 @@ export function TranscribeView(_props: TranscribeViewProps) {
     }
   };
 
-  const handleTranscribeUrl = async () => {
-    if (!urlInput.trim() || isTranscribing) return;
-
-    cancelledRef.current = false;
-    setIsTranscribing(true);
-    setError(null);
-    setWarning(null);
-    setTranscription("");
-
-    try {
-      const text = await tidy(await transcribeUrl(urlInput.trim(), enableSpeakerDetection));
-      setTranscription(text);
-      if (text.trim()) await saveToHistory(text);
-      else setWarning("No speech found.");
-    } catch (err) {
-      if (cancelledRef.current) {
-        setWarning("Cancelled.");
-        return;
-      }
-      console.error("URL transcription failed:", err);
-      setError(errorText(err));
-      // The address may be private, so it stays out of the report.
-      await reportError("transcription", errorText(err).split(urlInput.trim()).join("[url]"), "error", {
-        userAction: "Transcribe URL",
-      }).catch(console.error);
-    } finally {
-      setIsTranscribing(false);
-      setIsCancelling(false);
-    }
-  };
-
   const handleCopy = async () => {
     if (!transcription) return;
     try {
@@ -260,7 +225,6 @@ export function TranscribeView(_props: TranscribeViewProps) {
     setTranscription("");
     setError(null);
     setWarning(null);
-    setUrlInput("");
   };
 
   return (
@@ -272,7 +236,7 @@ export function TranscribeView(_props: TranscribeViewProps) {
           <h1
             className="display-sm text-ink mt-1"
           >
-            From audio file or URL to <span className="text-primary">text</span>.
+            From recording to <span className="text-primary">text</span>.
           </h1>
         </div>
       </div>
@@ -314,10 +278,10 @@ export function TranscribeView(_props: TranscribeViewProps) {
                 <h2
                   className="display-md text-on-dark"
                 >
-                  Drop in files, paste a URL. Get <span className="text-primary">words</span>.
+                  Drop in files. Get <span className="text-primary">words</span>.
                 </h2>
                 <p className="body-sm text-on-dark-soft mt-2 max-w-xl">
-                  Drag and drop audio files, batch-upload recordings, or paste a YouTube or direct audio link. Whisprtypr turns them into clean, copyable text.
+                  Drag in your own audio and video files, one or many. Whisprtypr turns them into clean, copyable text.
                 </p>
               </div>
 
@@ -328,7 +292,7 @@ export function TranscribeView(_props: TranscribeViewProps) {
                   </div>
                   <div className="min-w-0">
                     <p className="caption-strong text-on-dark">Supported formats</p>
-                    <p className="caption text-on-dark-soft mt-0.5">Common audio & video types + URLs</p>
+                    <p className="caption text-on-dark-soft mt-0.5">Common audio & video types</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -346,26 +310,8 @@ export function TranscribeView(_props: TranscribeViewProps) {
             </div>
           </section>
 
-          {/* ─── INPUT MODE TOGGLE ─── */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => { setInputMode("file"); setError(null); setWarning(null); }}
-              className={`paper-button-outline size-sm cursor-pointer ${inputMode === "file" ? "border-ink text-ink" : "border-hairline text-body-muted"}`}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Files
-            </button>
-            <button
-              onClick={() => { setInputMode("url"); setError(null); setWarning(null); }}
-              className={`paper-button-outline size-sm cursor-pointer ${inputMode === "url" ? "border-ink text-ink" : "border-hairline text-body-muted"}`}
-            >
-              <Globe className="h-3.5 w-3.5" />
-              URL / YouTube
-            </button>
-          </div>
-
           {/* ─── FILE INPUT ─── */}
-          {inputMode === "file" && !selectedFiles.length ? (
+          {!selectedFiles.length ? (
             <section
               className={`card-feature-cream cursor-pointer group transition-all hover:border-ink ${isDragOver ? "border-primary bg-primary/5" : ""}`}
               onClick={handleSelectFiles}
@@ -393,7 +339,7 @@ export function TranscribeView(_props: TranscribeViewProps) {
                 </button>
               </div>
             </section>
-          ) : inputMode === "file" && selectedFiles.length > 0 ? (
+          ) : (
             <section className="card-feature-cream">
               <div className="flex items-center gap-2.5 mb-3">
                 <div className="icon-plate">
@@ -480,79 +426,24 @@ export function TranscribeView(_props: TranscribeViewProps) {
                 </button>
               </div>
             </section>
-          ) : null}
-
-          {/* ─── URL INPUT ─── */}
-          {inputMode === "url" && (
-            <section className="card-feature-cream">
-              <div className="flex items-center gap-2.5 mb-3">
-                <div className="icon-plate">
-                  <Globe className="h-3.5 w-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="eyebrow-uppercase text-ink-mid">Step 1</p>
-                  <h3
-                    className="title-md text-ink mt-0.5"
-                  >
-                    Paste an audio or YouTube URL
-                  </h3>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2 mb-3">
-                <input
-                  type="text"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleTranscribeUrl(); }}
-                  placeholder="https://www.youtube.com/watch?v=... or direct audio link"
-                  className="paper-input flex-1"
-                  disabled={isTranscribing}
-                />
-                <button
-                  onClick={handleTranscribeUrl}
-                  disabled={isTranscribing || !urlInput.trim()}
-                  className="paper-button-primary w-full sm:w-auto whitespace-nowrap"
-                >
-                  {isTranscribing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  {isTranscribing ? "Transcribing..." : "Transcribe URL"}
-                </button>
-                {isTranscribing && (
-                  <button
-                    onClick={handleCancel}
-                    disabled={isCancelling}
-                    className="paper-button-outline size-md cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isCancelling ? "Cancelling..." : "Cancel"}
-                  </button>
-                )}
-              </div>
-
-              <p className="caption text-body-muted">
-                Paste a YouTube link or the address of an audio or video file. The first YouTube link
-                also downloads the yt-dlp helper, which can take a minute.
-              </p>
-            </section>
           )}
 
           {/* ─── OPTIONS ─── */}
-          {inputMode === "url" && <section className="paper-card">
+          {settings.selectedModelId.startsWith("cloud:deepgram") && <section className="paper-card">
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={enableSpeakerDetection}
                   onChange={(e) => setEnableSpeakerDetection(e.target.checked)}
-                  disabled={isTranscribing || !settings.selectedModelId.startsWith("cloud:deepgram")}
+                  disabled={isTranscribing}
                   className="h-4 w-4 rounded border-hairline accent-primary"
                 />
                 <Sparkles className="h-4 w-4 text-ink-mid" />
-                <span className="body-sm text-ink">Enable speaker detection</span>
+                <span className="body-sm text-ink">Speaker labels</span>
               </label>
               <span className="caption text-body-muted">
-                {settings.selectedModelId.startsWith("cloud:deepgram")
-                  ? "Labels who is speaking. For links only."
-                  : "Only works with Deepgram. Select a Deepgram model first."}
+                Labels who is speaking.
               </span>
             </div>
           </section>}

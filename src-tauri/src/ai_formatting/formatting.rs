@@ -320,7 +320,7 @@ async fn send(
 }
 
 /// An empty or cut-off answer is an error, so the caller keeps the words that were spoken.
-fn finished_text(text: Option<&str>, cut_off: bool) -> Result<String, String> {
+pub(super) fn finished_text(text: Option<&str>, cut_off: bool) -> Result<String, String> {
     if cut_off {
         return Err("The AI answer was cut off".to_string());
     }
