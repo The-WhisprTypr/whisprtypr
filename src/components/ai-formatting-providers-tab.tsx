@@ -121,7 +121,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
     aiFormattingProviders.find((p) => p.id === settings.aiFormattingProviderId && p.configured)
       ?.id ?? aiFormattingProviders.find((p) => p.configured)?.id;
 
-  const configuredCount = aiFormattingProviders.filter((p) => p.configured).length;
+  const configuredCount = PROVIDERS_META.filter((meta) => getProviderInfo(meta.id)?.configured).length;
 
   const handleSaveKey = async (providerId: AiFormattingProviderId) => {
     const rawKey = inputKeys[providerId] ?? "";
@@ -238,7 +238,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
             <p className="eyebrow-uppercase text-primary mb-2">
               <span className="inline-flex items-center gap-2">
                 <Circle className="h-1.5 w-1.5 fill-primary text-primary" />
-                AI Formatting (BYOK)
+                With your own key
               </span>
             </p>
             <h2 className="display-md text-on-dark">
@@ -249,7 +249,7 @@ export function AiFormattingProvidersTab({ selectedStyle }: AiFormattingProvider
                   {configuredCount === 1 ? "provider" : "providers"} connected.
                 </>
               ) : (
-                <>Connect your LLM provider to start formatting.</>
+                <>Or connect a larger AI.</>
               )}
             </h2>
             <p className="body-sm text-on-dark-soft mt-2 max-w-xl leading-relaxed">

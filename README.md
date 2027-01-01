@@ -19,10 +19,15 @@ Open-source, local-first voice typing for your desktop.
 - **Local transcription** — Parakeet, TinyASR, Cohere Transcribe, Qwen3-ASR and Whisper Large as downloadable models. No audio leaves your device by default.
 - **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
 - **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
-- **AI formatting** — clean up rough dictation with OpenAI, Anthropic, Gemini, or a custom OpenAI-compatible endpoint.
+- **AI clean-up without a key** — a built-in model tidies your text on your own computer, or use the Codex plan you already have.
+- **AI formatting with your key** — OpenAI, Anthropic, Gemini, DeepSeek, or a custom OpenAI-compatible endpoint.
+- **Adapts to the app** — a style of its own for chat, AI assistants, code editors and email.
+- **Snippets** — say "insert signature" and the whole signature is typed.
+- **Spoken punctuation** — in English, German, French, Spanish, Italian, Portuguese, Dutch, Polish and Russian. Off by default.
+- **Preview while speaking** — the recording pill shows your words before they are typed. Off by default.
 - **Custom vocabulary** — define domain-specific terms that local models consistently mangle, and have them replaced automatically.
 - **File transcription** — transcribe audio and video files with local or cloud-based engines.
-- **Transcript history** — search, filter, inspect metadata, compare original and formatted text, copy, save, or re-transcribe.
+- **Transcript history** — search, filter, copy, or save.
 - **Voice commands** — say "undo that", "select all" or "press enter" on its own to use the keyboard hands-free. Off by default.
 - **Code dictation** — spoken casing, symbols, functions and file names for programming. Off by default.
 - **Desktop integration** — system tray, background-ready, launch on startup, and recording overlays.
@@ -31,7 +36,7 @@ Open-source, local-first voice typing for your desktop.
 
 ## Free and Pro
 
-Dictation with TinyASR is free, in 75 languages, without a time or word limit. Pro adds the other models, type while speaking, file transcription, voice commands, code dictation, translation, AI formatting and cloud models. It is [paid once](https://whisprtypr.app/pricing). The first 7 days include everything.
+Dictation with TinyASR is free, in 75 languages, without a time or word limit. Pro adds the other models, type while speaking, preview while speaking, file transcription, voice commands, code dictation, translation, AI formatting and cloud models. It is [paid once](https://whisprtypr.app/pricing). The first 7 days include everything.
 
 ## Quick Start
 
@@ -51,8 +56,8 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 | Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
 | Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
-| Transcribing from a web address | The file is downloaded from the address you enter, sometimes with a helper tool from GitHub. |
-| AI formatting | Transcript is sent to your configured AI provider for rewriting. |
+| Built-in AI clean-up | Nothing leaves your computer. The model is downloaded once. |
+| AI formatting with Codex or your key | Transcript is sent to that provider for rewriting. |
 | Licence | Your key and the name of your computer are sent to Creem when you activate it and now and then after. Without the internet it works for 30 days. |
 | Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
 

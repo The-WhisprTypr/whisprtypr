@@ -1,3 +1,4 @@
+import { AppStylesCard } from "@/components/app-styles-card";
 import { AiFormattingProvidersTab } from "@/components/ai-formatting-providers-tab";
 import {
   Check,
@@ -5,6 +6,7 @@ import {
   Zap
 } from "@/components/icons";
 import { Switch } from "@/components/ui/switch";
+import { KeylessAiCards } from "@/components/keyless-ai-cards";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store";
@@ -32,11 +34,11 @@ export function AiFormattingView(_props: AiFormattingViewProps) {
     [aiFormattingStyle]
   );
 
-  const activeProviderName =
-    (
-      aiFormattingProviders.find((p) => p.id === aiFormattingProviderId && p.configured) ??
-      aiFormattingProviders.find((p) => p.configured)
-    )?.name ?? null;
+  // The backend falls back in the same order.
+  const activeProvider =
+    aiFormattingProviders.find((p) => p.id === aiFormattingProviderId && p.configured) ??
+    aiFormattingProviders.find((p) => p.configured);
+  const activeProviderName = activeProvider?.name ?? null;
   const configuredCount = aiFormattingProviders.filter((p) => p.configured).length;
 
   const handleToggleEnable = async (enabled: boolean) => {
@@ -99,8 +101,8 @@ export function AiFormattingView(_props: AiFormattingViewProps) {
                   {aiFormattingEnabled
                     ? activeProviderName
                       ? `Using ${AI_FORMATTING_STYLE_LABELS[aiFormattingStyle] ?? aiFormattingStyle} style. Your voice will be reformatted before it reaches your cursor.`
-                      : "Enable and configure a provider below to start formatting your transcriptions."
-                    : "Turn on AI formatting to reformat your dictated text with a chosen style and LLM provider."}
+                      : "Get the built-in AI below, or connect another one, to start."
+                    : "Turn it on to have your words tidied or rewritten before they are typed. No API key needed."}
                 </p>
               </div>
 
@@ -108,7 +110,7 @@ export function AiFormattingView(_props: AiFormattingViewProps) {
                 <div className="flex items-center justify-between gap-2 pt-3 border-t" style={{ borderColor: "#36342e" }}>
                   <span className="caption text-on-dark-muted">Providers ready</span>
                   <span className="caption-strong text-on-dark">
-                    {configuredCount} of {aiFormattingProviders.length}
+                    {configuredCount}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-2">
@@ -136,10 +138,12 @@ export function AiFormattingView(_props: AiFormattingViewProps) {
               />
             </div>
             <p className="body-sm text-body-muted mt-2 leading-relaxed">
-              When enabled, transcribed text is sent to your selected LLM provider and
-              reformatted using the chosen style before insertion.
+              The built-in AI works on this computer. With any other provider, your text is sent to
+              that provider.
             </p>
           </section>
+
+          <KeylessAiCards activeProviderId={activeProvider?.id} />
 
           {/* ─── STYLE SELECTION — White surface ─── */}
           <section className="paper-card">
@@ -195,6 +199,8 @@ export function AiFormattingView(_props: AiFormattingViewProps) {
               )}
             </div>
           </section>
+
+          <AppStylesCard />
 
           {/* ─── Provider BYOK Configuration ─── */}
           <AiFormattingProvidersTab selectedStyle={aiFormattingStyle} />

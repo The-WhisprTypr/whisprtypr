@@ -18,6 +18,9 @@ export function Art({ of }: { of: string }) {
     );
     case "code-dictation": return <div className="art say" aria-hidden="true"><p>&ldquo;use camel case get user data&rdquo;</p><code>Use getUserData</code></div>;
     case "clean-up": return <div className="art names" aria-hidden="true"><p><del>Shivonne</del><ins>Siobhan</ins></p><div><span>Reykjavík</span><span>Whisprtypr</span><span>PostgreSQL</span></div></div>;
+    case "app-styles": return <div className="art names" aria-hidden="true"><p>Where you write</p><div><span>Slack: casual</span><span>ChatGPT: clear</span><span>VS Code: precise</span><span>Gmail: tidy</span></div></div>;
+    case "snippets": return <div className="art say" aria-hidden="true"><p>&ldquo;insert signature&rdquo;</p><code>Best regards, Anna</code></div>;
+    case "spoken-punctuation": return <div className="art say" aria-hidden="true"><p>&ldquo;ça va point d&rsquo;interrogation&rdquo;</p><code>Ça va ?</code></div>;
     default: return (
       <div className="art drop" aria-hidden="true">
         <div className="card"><Icon name="file" size={26} /><div><b>voice-note.ogg</b><span><i /></span></div><em><Icon name="check" size={16} /></em></div>

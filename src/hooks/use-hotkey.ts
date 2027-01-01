@@ -4,10 +4,12 @@ import {
   cancelRecording,
   executeShortcut,
   extractVoiceCommands,
+  fitPiece,
   finishLiveDictation,
   formatTextWithAi,
   hideRecordingOverlay,
   injectText,
+  joinParts,
   loadModel,
   onHotkeyPressed,
   onHotkeyReleased,
@@ -20,12 +22,16 @@ import {
   registerHotkey,
   showRecordingOverlay,
   splitDictation,
+  splitSnippets,
   startLiveDictation,
+  startLivePreview,
   startRecording,
+  styleForActiveApp,
   unregisterHotkeys,
   type DictationPart,
   type DictationResult,
   type HotkeyRegistration,
+  type SnippetPart,
 } from "@/lib/voice-api";
 import { dictationError } from "@/lib/errors";
 import { playFeedbackSound } from "@/lib/preferences-api";
@@ -75,11 +81,18 @@ class Dictation {
       settings.liveTypingEnabled &&
       !settings.clipboardMode &&
       !settings.selectedModelId.startsWith("cloud:");
+    const preview =
+      mode === "dictation" &&
+      pro &&
+      !live &&
+      settings.livePreviewEnabled &&
+      settings.showRecordingOverlay &&
+      !settings.selectedModelId.startsWith("cloud:");
     const session: Session = {
       mode,
       live,
       startedAt: Date.now(),
-      started: this.open(live).then(
+      started: this.open(live, preview).then(
         () => true,
         (error) => {
           console.error("Failed to start recording:", error);
@@ -102,8 +115,10 @@ class Dictation {
     void this.prepareModel(session);
   }
 
-  private async open(live: boolean) {
+  private async open(live: boolean, preview: boolean) {
     await startRecording();
+    // Only for show: the dictation goes on without it.
+    if (preview) startLivePreview().catch((error) => console.warn("No live preview:", error));
     if (!live) return;
     try {
       await startLiveDictation();
@@ -235,35 +250,59 @@ class Dictation {
 
   private async processDictation(text: string): Promise<DictationPart[]> {
     const { settings, pro } = useAppStore.getState();
-    let processed = text;
-    try {
-      if (settings.postProcessingEnabled) {
-        processed = await postProcessText(text);
-      } else if (settings.voiceCommandsEnabled) {
-        processed = await extractVoiceCommands(text);
-      }
-    } catch (error) {
-      // The plain transcript is better than nothing.
-      console.error("Text processing failed:", error);
+    const withAi = settings.aiFormattingEnabled && pro;
+    // Asked now, because this is where the text is about to go.
+    const style = withAi ? await styleForActiveApp().catch(() => null) : null;
+
+    let pieces: SnippetPart[] = [{ type: "text", text }];
+    if (settings.snippets.length > 0) {
+      pieces = await splitSnippets(text).catch((error) => {
+        console.error("Snippets failed:", error);
+        return pieces;
+      });
     }
 
-    const parts = splitDictation(processed);
-    if (settings.aiFormattingEnabled && pro) {
-      for (const part of parts) {
-        if (part.type !== "text") continue;
+    const parts: DictationPart[] = [];
+    let aiWorks = withAi;
+    for (const [index, piece] of pieces.entries()) {
+      if (piece.type === "snippet") {
+        parts.push({ type: "text", text: piece.text });
+        continue;
+      }
+      const spoken = splitDictation(await this.tidy(piece.text));
+      for (const part of spoken) {
+        if (part.type !== "text" || !aiWorks) continue;
         try {
-          part.text = await formatTextWithAi(part.text, settings.aiFormattingStyle);
+          part.text = await formatTextWithAi(part.text, style ?? settings.aiFormattingStyle);
         } catch (error) {
+          aiWorks = false;
           console.error("AI formatting failed:", error);
           toast.warning("AI formatting did not work", {
             description: `${dictationError(error)} Your words were typed as spoken.`,
             duration: 8000,
           });
-          break;
         }
       }
+      // With key presses in between, each text stands on its own.
+      const only = spoken.length === 1 ? spoken[0] : null;
+      if (only?.type === "text") {
+        only.text = fitPiece(piece.text, only.text, index === 0, index === pieces.length - 1);
+      }
+      parts.push(...spoken);
     }
-    return parts;
+    return joinParts(parts);
+  }
+
+  private async tidy(text: string): Promise<string> {
+    const { settings } = useAppStore.getState();
+    try {
+      if (settings.postProcessingEnabled) return await postProcessText(text);
+      if (settings.voiceCommandsEnabled) return await extractVoiceCommands(text);
+    } catch (error) {
+      // The plain transcript is better than nothing.
+      console.error("Text processing failed:", error);
+    }
+    return text;
   }
 
   private async processTranslation(text: string): Promise<DictationPart[]> {

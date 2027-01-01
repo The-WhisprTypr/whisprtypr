@@ -7,12 +7,15 @@ import {
     Globe,
     Keyboard,
     Maximize2,
+    MessageSquare,
     Mic,
     Monitor,
     Power,
     RefreshCw,
     Sparkles,
+    Type,
     Volume2,
+    Wand2,
     Waves,
     Zap,
 } from "@/components/icons";
@@ -528,6 +531,43 @@ export function SettingsView(_props: SettingsViewProps) {
                 onChange={(checked) => updateSettings({ postProcessingEnabled: checked })}
               />
               <SettingRow
+                icon={<Wand2 className="h-3.5 w-3.5" />}
+                iconClass={settings.removeFillersEnabled ? "bg-primary/10 text-primary" : ""}
+                title="Leave out fillers"
+                description='No more "um", "uh" or "I I think". In nine languages, on your computer.'
+                checked={settings.removeFillersEnabled}
+                onChange={(checked) =>
+                  updateSettings(
+                    checked
+                      ? { removeFillersEnabled: true, postProcessingEnabled: true }
+                      : { removeFillersEnabled: false },
+                  )
+                }
+              />
+              <div>
+                <SettingRow
+                  icon={<Type className="h-3.5 w-3.5" />}
+                  iconClass={settings.spokenPunctuationEnabled ? "bg-primary/10 text-primary" : ""}
+                  title="Spoken punctuation"
+                  description='Say "comma", "Komma" or "virgule" and get the mark itself'
+                  checked={settings.spokenPunctuationEnabled}
+                  onChange={(checked) =>
+                    updateSettings(
+                      checked
+                        ? { spokenPunctuationEnabled: true, postProcessingEnabled: true }
+                        : { spokenPunctuationEnabled: false },
+                    )
+                  }
+                />
+                {settings.spokenPunctuationEnabled && (
+                  <p className="caption text-body-muted pb-3">
+                    Works in English, German, French, Spanish, Italian, Portuguese, Dutch, Polish and
+                    Russian, in the language you dictate in. After a word like "the" or "a" it stays a
+                    word: "the last period".
+                  </p>
+                )}
+              </div>
+              <SettingRow
                 icon={<Zap className="h-3.5 w-3.5" />}
                 iconClass={settings.voiceCommandsEnabled ? "bg-primary/10 text-primary" : ""}
                 title="Voice commands"
@@ -617,7 +657,7 @@ export function SettingsView(_props: SettingsViewProps) {
                       // Held keys would turn typed text into shortcuts, so recording has to start
                       // and stop with a press.
                       checked
-                        ? { liveTypingEnabled: true, clipboardMode: false, hotkeyMode: "toggle" }
+                        ? { liveTypingEnabled: true, livePreviewEnabled: false, clipboardMode: false, hotkeyMode: "toggle" }
                         : { liveTypingEnabled: false },
                     )
                   }
@@ -629,6 +669,30 @@ export function SettingsView(_props: SettingsViewProps) {
                       : settings.hotkeyMode === "push-to-talk"
                         ? "With push to talk, the words appear when you release the key. Set the recording mode to Toggle to see them as you speak."
                         : `Press ${settings.toggleKey} to start and again to stop. Grammar check, voice commands, code dictation and AI formatting need whole sentences, so they are skipped.`}
+                  </p>
+                )}
+              </div>
+              <div>
+                <SettingRow
+                  icon={<MessageSquare className="h-3.5 w-3.5" />}
+                  iconClass={settings.livePreviewEnabled ? "bg-primary/10 text-primary" : ""}
+                  title="Preview while speaking"
+                  proOnly
+                  description="The recording pill shows your words first. They are typed when you stop."
+                  checked={settings.livePreviewEnabled}
+                  onChange={(checked) =>
+                    updateSettings(
+                      checked
+                        ? { livePreviewEnabled: true, liveTypingEnabled: false, showRecordingOverlay: true }
+                        : { livePreviewEnabled: false },
+                    )
+                  }
+                />
+                {settings.livePreviewEnabled && (
+                  <p className="caption text-body-muted pb-3">
+                    {settings.selectedModelId.startsWith("cloud:")
+                      ? "Not in use now, because a cloud model is selected. Choose a local model to use it."
+                      : "A quick first reading. The finished text is read again as a whole, so it can differ a little."}
                   </p>
                 )}
               </div>

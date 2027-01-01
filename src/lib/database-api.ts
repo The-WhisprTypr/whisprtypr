@@ -46,6 +46,11 @@ export interface DbAppSettings {
     code_dictation_enabled: boolean;
     live_typing_enabled: boolean;
     input_device_name: string | null;
+    live_preview_enabled: boolean;
+    spoken_punctuation_enabled: boolean;
+    remove_fillers_enabled: boolean;
+    snippets: Snippet[];
+    app_styles: AppStyles;
 }
 
 export interface DbAppState {
@@ -196,11 +201,13 @@ import type {
     AiFormattingProviderId,
     AiFormattingStyle,
     AppSettings,
+    AppStyles,
     GrammarDialect,
     ModelCapabilities,
+    Snippet,
     WhisperModel,
 } from "@/types";
-import { MODEL_CAPABILITIES, WHISPER_MULTILINGUAL_LANGUAGES } from "@/types";
+import { DEFAULT_APP_STYLES, MODEL_CAPABILITIES, WHISPER_MULTILINGUAL_LANGUAGES } from "@/types";
 
 export function dbSettingsToFrontend(db: DbAppSettings): AppSettings {
   return {
@@ -239,6 +246,11 @@ export function dbSettingsToFrontend(db: DbAppSettings): AppSettings {
     codeDictationEnabled: db.code_dictation_enabled ?? false,
     liveTypingEnabled: db.live_typing_enabled ?? false,
     inputDeviceName: db.input_device_name ?? null,
+    livePreviewEnabled: db.live_preview_enabled ?? false,
+    spokenPunctuationEnabled: db.spoken_punctuation_enabled ?? false,
+    removeFillersEnabled: db.remove_fillers_enabled ?? true,
+    snippets: db.snippets ?? [],
+    appStyles: db.app_styles ?? DEFAULT_APP_STYLES,
   };
 }
 
@@ -280,6 +292,11 @@ export function frontendSettingsToDb(settings: AppSettings): DbAppSettings {
     code_dictation_enabled: settings.codeDictationEnabled,
     live_typing_enabled: settings.liveTypingEnabled,
     input_device_name: settings.inputDeviceName,
+    live_preview_enabled: settings.livePreviewEnabled,
+    spoken_punctuation_enabled: settings.spokenPunctuationEnabled,
+    remove_fillers_enabled: settings.removeFillersEnabled,
+    snippets: settings.snippets,
+    app_styles: settings.appStyles,
   };
 }
 

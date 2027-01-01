@@ -1,4 +1,5 @@
 import { BookText, Trash2, Wand2 } from "@/components/icons";
+import { SnippetsCard } from "@/components/snippets-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,7 +73,7 @@ export function VocabularyView(_props: VocabularyViewProps) {
           <h1
             className="display-sm text-ink mt-1"
           >
-            Custom <span className="text-primary">vocabulary</span>.
+            Your <span className="text-primary">words</span> and snippets.
           </h1>
         </div>
       </div>
@@ -106,7 +107,7 @@ export function VocabularyView(_props: VocabularyViewProps) {
 
             <p className="body-sm text-body-muted mb-3 leading-relaxed">
               When you say{" "}
-              <span className="font-mono text-ink">spoke phrase</span>,
+              <span className="font-mono text-ink">spoken phrase</span>,
               Whisprtypr will replace it with{" "}
               <span className="font-mono text-ink">written form</span>{" "}
               (case-insensitive, whole-word match). The written form is preserved
@@ -213,6 +214,8 @@ export function VocabularyView(_props: VocabularyViewProps) {
               consistently mishears.
             </p>
           </section>
+
+          <SnippetsCard />
         </div>
       </div>
     </div>

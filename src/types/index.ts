@@ -13,7 +13,10 @@ export interface CloudProviderInfo {
 
 // ==================== AI Formatting Providers (BYOK) ====================
 
-export type AiFormattingProviderId = "gemini" | "anthropic" | "openai" | "deepseek" | "custom";
+export type AiFormattingProviderId = "builtin" | "codex" | "gemini" | "anthropic" | "openai" | "deepseek" | "custom";
+
+/** Name under which the built-in AI is downloaded. */
+export const BUILT_IN_AI_MODEL = "cleanup-ai";
 
 export interface AiFormattingProviderInfo {
   id: AiFormattingProviderId;
@@ -30,6 +33,9 @@ export type AiFormattingStyle =
   | "personal"
   | "clean"
   | "writing"
+  | "chat"
+  | "prompt"
+  | "technical"
   | "notes"
   | "email"
   | "code"
@@ -63,6 +69,27 @@ export const AI_FORMATTING_STYLES: AiFormattingStyleInfo[] = [
     description: "Polished prose — removes filler words, fixes grammar, and produces crisp, professional sentences.",
     prompt:
       "You are a professional dictation editor. The user has spoken the following text which was transcribed from voice. Your job is to produce clean, professional prose: fix grammar, remove filler words (um, uh, like, you know), add proper punctuation, ensure proper sentence structure, and create clean paragraph breaks. Return only the formatted text, with no preamble or explanation.",
+  },
+  {
+    id: "chat",
+    name: "Chat Message",
+    description: "Short and casual, in your own words. No greeting, no sign-off.",
+    prompt:
+      "You tidy up a chat message that was dictated. Keep it short and casual, in the speaker's own words. Remove filler words and false starts, fix punctuation and obvious transcription errors. No greeting, no sign-off, no headings. If it is a single sentence, leave out the full stop at the end. Return only the message, with no preamble or explanation.",
+  },
+  {
+    id: "prompt",
+    name: "AI Prompt",
+    description: "A clear request for an AI assistant, with every detail you mentioned.",
+    prompt:
+      "You tidy up a request that was dictated to an AI assistant. Keep every detail, number, name and condition. Remove filler words, repetition and false starts, and put the request in clear, direct sentences. Use a short list if several separate things are asked for. Return only the tidied request, with no preamble or explanation.",
+  },
+  {
+    id: "technical",
+    name: "Technical",
+    description: "Commit messages, comments and questions, with technical terms spelled the way programmers write them.",
+    prompt:
+      "You tidy up something a programmer dictated, such as a commit message, a comment or a question. Remove filler words and fix punctuation. Write technical terms, product names, file names and identifiers the way programmers write them, for example useState, PostgreSQL, main.rs. Do not turn the text into code and do not add anything. Return only the tidied text, with no preamble or explanation.",
   },
   {
     id: "writing",
@@ -146,6 +173,9 @@ export const AI_FORMATTING_STYLES: AiFormattingStyleInfo[] = [
 export const AI_FORMATTING_STYLE_LABELS: Record<AiFormattingStyle, string> = {
   personal: "Personal Dictation",
   clean: "Clean Dictation",
+  chat: "Chat Message",
+  prompt: "AI Prompt",
+  technical: "Technical",
   writing: "Writing",
   notes: "Notes",
   email: "Email",
@@ -158,6 +188,26 @@ export const AI_FORMATTING_STYLE_LABELS: Record<AiFormattingStyle, string> = {
   meeting: "Meeting Minutes",
   journaling: "Journaling",
 };
+
+/** "default" means the style chosen for everything else. */
+export type AppStyleChoice = AiFormattingStyle | "default";
+
+export interface AppStyles {
+  enabled: boolean;
+  chat: AppStyleChoice;
+  ai: AppStyleChoice;
+  code: AppStyleChoice;
+  email: AppStyleChoice;
+  /** The user's own choices, looked at first. */
+  own: { app: string; style: AppStyleChoice }[];
+}
+
+export interface Snippet {
+  /** What the user says. */
+  phrase: string;
+  /** What is written, exactly as it was saved. */
+  text: string;
+}
 
 // ==================== Grammar Checking ====================
 
@@ -268,6 +318,21 @@ export interface AppSettings {
   /** Type the words while the user is still speaking. Local models only. */
   liveTypingEnabled: boolean;
 
+  /** Show the words in the recording pill before they are typed. Local models only. */
+  livePreviewEnabled: boolean;
+
+  /** Write a comma for a spoken "comma", in the dictation language. */
+  spokenPunctuationEnabled: boolean;
+
+  /** Leave out "um" and words said twice by accident. */
+  removeFillersEnabled: boolean;
+
+  /** Saved texts and the phrases that call them up. */
+  snippets: Snippet[];
+
+  /** AI formatting style by application. */
+  appStyles: AppStyles;
+
   /** Microphone to record from; null follows the system default. */
   inputDeviceName: string | null;
 
@@ -341,6 +406,16 @@ export interface AppState {
   settings: AppSettings;
 }
 
+/** Same defaults as AppStyles in src-tauri/src/active_app/mod.rs. */
+export const DEFAULT_APP_STYLES: AppStyles = {
+  enabled: true,
+  chat: "chat",
+  ai: "prompt",
+  code: "technical",
+  email: "clean",
+  own: [],
+};
+
 // Default settings
 export const DEFAULT_SETTINGS: AppSettings = {
   pushToTalkKey: "Alt+Shift+S",
@@ -371,6 +446,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   grammarCheckDialect: "american" as const,
   codeDictationEnabled: false,
   liveTypingEnabled: false,
+  livePreviewEnabled: false,
+  spokenPunctuationEnabled: false,
+  removeFillersEnabled: true,
+  snippets: [],
+  appStyles: DEFAULT_APP_STYLES,
   inputDeviceName: null,
 
   autoStartOnBoot: false,

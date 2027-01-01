@@ -15,3 +15,7 @@ order: 6
 - With hold-to-talk the words appear only when you let go.
 - Grammar check, voice commands, code dictation and AI clean-up rest while live typing is on.
 - It works with models on your computer, not with cloud models.
+
+## See the words first
+
+If you would rather read along before anything is typed, turn on **Preview while speaking** instead. The recording pill shows what it hears, and the finished text is typed when you stop. The app reads your recording again as a whole, so the result can differ a little from the preview.
