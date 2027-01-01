@@ -27,7 +27,7 @@ Your settings, your vocabulary, the models you download, and a history of the te
 | You choose a cloud model | Your recording | The company you chose: Groq, OpenAI, Deepgram or Mistral |
 | You turn on AI clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server |
 | You turn on translation | Your text | MyMemory |
-| You paste a link to transcribe | A download request | That website, and GitHub for the yt-dlp helper |
+| You transcribe from a web address | A download request, and sometimes a helper tool download | That website, and GitHub |
 
 Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Advanced.
 

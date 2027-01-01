@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import { A } from "@/components/link";
+import creem from "./creem.json";
 import { GITHUB, REFUND } from "./site";
 
 /** Creem opens a fresh checkout at this address. Its confirmation page and e-mail show the licence key. */
 export const checkout = (product: string) => `https://www.creem.io/payment/${product}`;
 
-/** `creem` is the product in Creem. The app holds the same two IDs in src-tauri/src/license/creem.rs. */
+/** `creem` is the product in Creem, from creem.json, which the app reads too. */
 export const plans = [
   { id: "free", name: "Free", price: 0, per: "forever", who: "No card, no account, no word limit", line: "Dictate as much as you like, offline.", creem: "", points: ["Unlimited dictation, in every app", "75 languages, each in its own script", "Your own names and words", "Grammar check and history", "Works with no internet"] },
-  { id: "pro", name: "Pro", price: 39, per: "once", who: "One person, three computers", line: "The whole app, yours to keep.", creem: "prod_3sFjfy0uQmNlUVV9w1g7LK", points: ["Everything in Free", "Every offline speech model, small and large", "Live typing, word by word", "Recordings, videos and voice notes to text", "Voice commands and code dictation", "AI clean-up, translation and cloud models, with your own keys", "All future updates"] },
-  { id: "team", name: "Team", price: 99, per: "once", who: "Five people, fifteen computers", line: "Pro for everyone, one key.", creem: "prod_4X5gxgbLZRE7CqDNcZPWiv", points: ["Everything in Pro, for five people", "Less than $20 a person", "One key to share, one bill"] },
+  { id: "pro", name: "Pro", price: 39, per: "once", who: "One person, three computers", line: "The whole app, yours to keep.", creem: creem.pro.product, points: ["Everything in Free", "Every offline speech model, small and large", "Live typing, word by word", "Recordings, videos and voice notes to text", "Voice commands and code dictation", "AI clean-up, translation and cloud models, with your own keys", "All future updates"] },
+  { id: "team", name: "Team", price: 99, per: "once", who: "Five people, fifteen computers", line: "Pro for everyone, one key.", creem: creem.team.product, points: ["Everything in Pro, for five people", "Less than $20 a person", "One key to share, one bill"] },
 ];
 
 export const leaves: [string, string][] = [

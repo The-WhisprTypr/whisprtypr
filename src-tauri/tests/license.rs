@@ -140,7 +140,7 @@ async fn bought_used_moved_and_given_back() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, shop) = open(with_key("PRO-KEY", creem::PRO, 3));
+    let (manager, shop) = open(with_key("PRO-KEY", creem::pro(), 3));
     assert_eq!(manager.access(&db), Access::Free);
 
     // Pasted from a mail, with a line break in it.
@@ -172,7 +172,7 @@ async fn a_refund_ends_pro_for_good() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, shop) = open(with_key("K", creem::TEAM, 15));
+    let (manager, shop) = open(with_key("K", creem::team(), 15));
     assert_eq!(manager.activate(&db, "K").await.unwrap().plan(), Plan::Team);
 
     shop.lock().unwrap().keys.get_mut("K").unwrap().status = "disabled";
@@ -191,7 +191,7 @@ async fn freed_from_far_and_entered_again() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, shop) = open(with_key("K", creem::PRO, 1));
+    let (manager, shop) = open(with_key("K", creem::pro(), 1));
     manager.activate(&db, "K").await.unwrap();
     shop.lock().unwrap().keys.get_mut("K").unwrap().instances[0].1 = false;
     assert_eq!(manager.check(&db).await.unwrap_err(), LicenseError::Ended(LicenseStatus::Revoked));
@@ -206,10 +206,10 @@ async fn keys_that_do_not_work_say_why_and_use_up_nothing() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let mut shop = with_key("FULL", creem::PRO, 1);
+    let mut shop = with_key("FULL", creem::pro(), 1);
     shop.keys.get_mut("FULL").unwrap().instances.push(("lki_other".into(), true));
     shop.keys.insert("OTHER-PRODUCT".into(), Key { product: "prod_somebody_else", status: "inactive", limit: Some(5), instances: vec![] });
-    shop.keys.insert("ENDED".into(), Key { product: creem::PRO, status: "expired", limit: Some(5), instances: vec![] });
+    shop.keys.insert("ENDED".into(), Key { product: creem::pro(), status: "expired", limit: Some(5), instances: vec![] });
     let (manager, shop) = open(shop);
 
     assert_eq!(manager.activate(&db, "FULL").await.unwrap_err(), LicenseError::LimitReached(Some(1)));
@@ -226,7 +226,7 @@ async fn trouble_at_the_shop_never_takes_a_licence_away() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, shop) = open(with_key("K", creem::PRO, 3));
+    let (manager, shop) = open(with_key("K", creem::pro(), 3));
     manager.activate(&db, "K").await.unwrap();
 
     for trouble in [(500, "{}"), (429, "{\"status\":429}"), (502, "<html>Bad gateway</html>"), (404, "<html>Log in to the hotel Wi-Fi</html>"), (200, "<html>Welcome</html>")] {
@@ -259,7 +259,7 @@ async fn a_lost_file_is_restored_and_an_edited_database_is_not_enough() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, shop) = open(with_key("K", creem::PRO, 3));
+    let (manager, shop) = open(with_key("K", creem::pro(), 3));
     manager.activate(&db, "K").await.unwrap();
     clear_cache().unwrap();
     assert_eq!(manager.access(&db), Access::Free);
@@ -305,7 +305,7 @@ async fn an_older_licence_moves_to_creem_once_its_key_is_there() {
     manager.renew(&db).await;
     assert_eq!(manager.access(&db), Access::Licensed);
 
-    shop.lock().unwrap().keys = with_key("OLD-KEY", creem::PRO, 3).keys;
+    shop.lock().unwrap().keys = with_key("OLD-KEY", creem::pro(), 3).keys;
     manager.renew(&db).await;
     let license = store::load().unwrap();
     assert_eq!((license.activation_id.as_str(), license.device_limit), ("creem:lki_1", Some(3)));
@@ -324,7 +324,7 @@ async fn an_older_licence_that_creem_never_gets_ends_after_thirty_days() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, shop) = open(with_key("NEW-KEY", creem::TEAM, 15));
+    let (manager, shop) = open(with_key("NEW-KEY", creem::team(), 15));
     from_an_older_version(&db, "OLD-KEY");
     age(30 * 24 - 1);
     assert!(manager.check(&db).await.is_ok());
@@ -342,7 +342,7 @@ async fn an_older_licence_that_creem_never_gets_ends_after_thirty_days() {
     manager.deactivate(&db).await.unwrap();
     assert_eq!(manager.access(&db), Access::Free);
     from_an_older_version(&db, "OLD-KEY");
-    shop.lock().unwrap().keys.insert("OLD-KEY".into(), Key { product: creem::PRO, status: "disabled", limit: Some(3), instances: vec![] });
+    shop.lock().unwrap().keys.insert("OLD-KEY".into(), Key { product: creem::pro(), status: "disabled", limit: Some(3), instances: vec![] });
     assert_eq!(manager.check(&db).await.unwrap_err(), LicenseError::Ended(LicenseStatus::Disabled));
     assert_eq!(manager.access(&db), Access::Free);
     let _ = clear_cache();
@@ -353,7 +353,7 @@ async fn one_trial_per_computer_also_after_a_licence() {
     let _turn = TURN.lock().await;
     clear_cache().unwrap();
     let (_dir, db) = database();
-    let (manager, _shop) = open(with_key("K", creem::PRO, 3));
+    let (manager, _shop) = open(with_key("K", creem::pro(), 3));
     trial::start(&db).unwrap();
     assert_eq!(manager.access(&db), Access::Trial(7));
     trial::start(&db).unwrap();

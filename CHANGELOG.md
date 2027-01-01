@@ -4,6 +4,11 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
+## 1.2.2
+
+### Changed
+- Licences from our new Creem store work. Keys bought before keep working. Install this version before using a newly bought key.
+
 ## 1.2.1
 
 ### Fixed

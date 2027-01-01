@@ -12,7 +12,7 @@ const list: Question[] = [
   { q: "How do I get a WhatsApp voice note onto this page?", a: "On a phone, press and hold the voice note, choose Share or Forward, then save it to your files. On a computer, open WhatsApp Web, point at the voice note, open its menu and choose Download. The file ends in .ogg or .opus. Drop it here as it is." },
   { q: "Is the file uploaded?", a: "No. Your browser opens the file and the speech model runs on your own device. We couldn\u2019t listen to it if we wanted to." },
   { q: "How long does it take?", a: "On an ordinary laptop a one-minute voice note takes roughly 10 to 15 seconds, after the first download of about 35 MB. A phone may take longer. Leave the page open while it works." },
-  { q: "Is there a limit?", a: <>The page reads the first 15 minutes of a file, up to 300 MB, one file at a time. There is no limit on how many you do. For lectures, whole folders and YouTube links there is <A href="/features/file-transcription">the desktop app</A>, where recordings are part of Pro.</> },
+  { q: "Is there a limit?", a: <>The page reads the first 15 minutes of a file, up to 300 MB, one file at a time. There is no limit on how many you do. For long lectures and whole folders there is <A href="/features/file-transcription">the desktop app</A>, where recordings are part of Pro.</> },
   { q: "My file doesn\u2019t open. Why?", a: "Browsers differ in what they can read. MP3, M4A and WAV open everywhere. Voice notes in OGG or Opus open in Chrome, Edge and Firefox, and in recent versions of Safari. AMR files from old phones usually don\u2019t open." },
   { q: "Can it tell who is speaking?", a: "No. You get one text, with a new paragraph after a longer pause." },
 ];

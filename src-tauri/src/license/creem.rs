@@ -4,6 +4,8 @@
 //! while "Let apps check keys without an API key" is on for the product in Creem's dashboard;
 //! without it every key is a 404.
 
+use std::sync::LazyLock;
+
 use log::warn;
 use reqwest::Client;
 use serde::Deserialize;
@@ -15,10 +17,46 @@ pub const API_BASE: &str = "https://api.creem.io/v1/client/licenses";
 /// older, which did not use Creem.
 pub const PREFIX: &str = "creem:";
 
-/// The two products. The website has the same IDs. Creem also finds keys of other products and
-/// other shops, so every answer is compared with these.
-pub const PRO: &str = "prod_3sFjfy0uQmNlUVV9w1g7LK";
-pub const TEAM: &str = "prod_4X5gxgbLZRE7CqDNcZPWiv";
+/// The products, from the file the website sells from too. Change them there. `product` is on sale
+/// now; `also` are ones sold before, or about to be, whose keys must work too.
+#[derive(Deserialize)]
+struct Products {
+    pro: Plan,
+    team: Plan,
+}
+
+#[derive(Deserialize)]
+struct Plan {
+    product: String,
+    also: Vec<String>,
+}
+
+impl Plan {
+    fn has(&self, id: &str) -> bool {
+        self.product == id || self.also.iter().any(|other| other == id)
+    }
+}
+
+// The tests read the file too, so a broken one never gets released.
+static PRODUCTS: LazyLock<Products> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../../website/lib/creem.json")).expect("website/lib/creem.json"));
+
+pub fn pro() -> &'static str {
+    &PRODUCTS.pro.product
+}
+
+pub fn team() -> &'static str {
+    &PRODUCTS.team.product
+}
+
+pub fn is_team(id: &str) -> bool {
+    PRODUCTS.team.has(id)
+}
+
+/// Creem also finds keys of other products and other shops, so every answer is compared with ours.
+fn ours(id: &str) -> bool {
+    PRODUCTS.pro.has(id) || PRODUCTS.team.has(id)
+}
 
 #[derive(Debug, Deserialize)]
 struct Found {
@@ -44,7 +82,7 @@ struct Instance {
 impl Found {
     /// Ours, and not switched off or expired.
     fn good(self) -> Result<Self, LicenseError> {
-        if self.product_id != PRO && self.product_id != TEAM {
+        if !ours(&self.product_id) {
             return Err(LicenseError::NotFound);
         }
         match self.status.as_str() {
@@ -143,4 +181,21 @@ pub async fn deactivate(client: &Client, base: &str, key: &str, activation_id: &
     let instance = activation_id.trim_start_matches(PREFIX);
     // Any "no" means that there is nothing left to free.
     ask(client, base, "deactivate", serde_json::json!({ "key": key, "instance_id": instance })).await.map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plan_takes_its_other_products() {
+        let plan = Plan { product: "new".into(), also: vec!["before".into()] };
+        assert!(plan.has("new") && plan.has("before") && !plan.has("other"));
+    }
+
+    #[test]
+    fn the_product_file_is_complete() {
+        assert!(pro().starts_with("prod_") && team().starts_with("prod_") && pro() != team());
+        assert!(ours(pro()) && is_team(team()) && !is_team(pro()) && !ours("prod_other"));
+    }
 }
