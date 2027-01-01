@@ -1,211 +1,251 @@
-import { AppStylesCard } from "@/components/app-styles-card";
-import { AiFormattingProvidersTab } from "@/components/ai-formatting-providers-tab";
-import {
-  Check,
-  Wand2,
-  Zap
-} from "@/components/icons";
-import { Switch } from "@/components/ui/switch";
-import { KeylessAiCards } from "@/components/keyless-ai-cards";
-import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+import { Trash2 } from "@/components/icons";
+import { Btn, field, IconBtn, Notice, Page, Pick, ProTag, Progress, Row, Section, Tag, Toggle } from "@/components/page";
+import { ProviderKey, type Provider } from "@/components/provider-key";
+import { deleteAiFormattingProvider, saveAiFormattingProvider, testAiFormattingConnection } from "@/lib/ai-formatting-api";
+import { dictationError } from "@/lib/errors";
+import { cancelModelDownload, deleteModel, downloadModel, onDownloadProgress } from "@/lib/voice-api";
 import { useAppStore } from "@/store";
-import {
-  AI_FORMATTING_STYLES,
-  AI_FORMATTING_STYLE_LABELS,
-  type AiFormattingStyle,
-} from "@/types";
-import { useMemo } from "react";
+import { AI_FORMATTING_STYLES, BUILT_IN_AI_MODEL, type AiFormattingProviderId, type AiFormattingStyle, type AppStyleChoice, type AppStyles } from "@/types";
+import { useEffect, useState } from "react";
 
-interface AiFormattingViewProps {
-  onClose: () => void;
+const SERVICES: (Provider & { id: AiFormattingProviderId })[] = [
+  { id: "openai", name: "OpenAI", text: "ChatGPT's models", placeholder: "sk-...", keyUrl: "https://platform.openai.com/api-keys" },
+  { id: "gemini", name: "Gemini", text: "Google's models", placeholder: "Your Gemini key", keyUrl: "https://aistudio.google.com/apikey" },
+  { id: "anthropic", name: "Anthropic", text: "Claude's models", placeholder: "sk-ant-...", keyUrl: "https://console.anthropic.com/settings/keys" },
+  { id: "deepseek", name: "DeepSeek", text: "Low prices", placeholder: "sk-...", keyUrl: "https://platform.deepseek.com/api-keys" },
+  { id: "custom", name: "Your own server", text: "Ollama, vLLM or anything that speaks the OpenAI format", placeholder: "Optional", keyUrl: "" },
+];
+
+const KINDS = [
+  ["chat", "Chat", "Slack, Teams, Discord, WhatsApp"],
+  ["ai", "AI assistants", "ChatGPT, Claude, Gemini"],
+  ["code", "Code", "VS Code, Cursor, JetBrains, terminals"],
+  ["email", "Email", "Outlook, Gmail, Apple Mail"],
+] as const;
+
+const styleNames = AI_FORMATTING_STYLES.map((s) => [s.id, s.name] as const);
+const withDefault: (readonly [AppStyleChoice, string])[] = [["default", "Usual style"], ...styleNames];
+
+export function AiFormattingView({ onNavigate }: { onNavigate: (page: string) => void }) {
+  const { settings, updateSettings, aiFormattingProviders, refreshAiFormattingProviders, pro } = useAppStore();
+  const on = settings.aiFormattingEnabled && pro;
+  // The backend falls back in the same order.
+  const active =
+    aiFormattingProviders.find((p) => p.id === settings.aiFormattingProviderId && p.configured) ??
+    aiFormattingProviders.find((p) => p.configured);
+  const style = AI_FORMATTING_STYLES.find((s) => s.id === settings.aiFormattingStyle) ?? AI_FORMATTING_STYLES[0];
+  const use = (id: AiFormattingProviderId) => updateSettings({ aiFormattingProviderId: id, aiFormattingEnabled: true });
+  // A larger AI is for the few who want one. Open the list if they have it already.
+  const [more, setMore] = useState(() => SERVICES.some((s) => aiFormattingProviders.find((p) => p.id === s.id)?.configured));
+
+  return (
+    <Page title="AI clean-up" text="Takes out false starts and tidies your sentences before they are typed.">
+      {!pro && <Notice action={<Btn kind="main" onClick={() => onNavigate("license")}>See Pro</Btn>}>AI clean-up is part of Pro. Fillers like "um" are left out on every plan.</Notice>}
+
+      <Section>
+        <Row title={<>Tidy my dictation<ProTag /></>} text={on && active ? `Done by ${active.name}` : on ? "Choose below who does it" : "Your words are typed as you said them"}>
+          <Toggle checked={on} disabled={!pro} onChange={(aiFormattingEnabled) => updateSettings({ aiFormattingEnabled })} />
+        </Row>
+      </Section>
+
+      <Section title="Who does it">
+        <BuiltIn inUse={on && active?.id === "builtin"} ready={Boolean(aiFormattingProviders.find((p) => p.id === "builtin")?.configured)} onUse={() => use("builtin")} />
+        <Codex inUse={on && active?.id === "codex"} ready={Boolean(aiFormattingProviders.find((p) => p.id === "codex")?.configured)} onUse={() => use("codex")} />
+        {more ? (
+          SERVICES.map((service) => (
+            <ProviderKey
+              key={service.id}
+              provider={service}
+              saved={aiFormattingProviders.find((p) => p.id === service.id)}
+              inUse={on && active?.id === service.id}
+              onUse={() => use(service.id)}
+              save={async (key, url, model) => {
+                await saveAiFormattingProvider(service.id, key, url, model);
+                await refreshAiFormattingProviders();
+                if (!active) use(service.id);
+              }}
+              remove={async () => {
+                await deleteAiFormattingProvider(service.id);
+                await refreshAiFormattingProviders();
+              }}
+              test={(key, url, model) => testAiFormattingConnection(service.id, key, url, model)}
+            />
+          ))
+        ) : (
+          <Row title="Another service, with your own key" text="OpenAI, Gemini, Anthropic, DeepSeek or your own server. These can rewrite, not only tidy.">
+            <Btn onClick={() => setMore(true)}>Show</Btn>
+          </Row>
+        )}
+      </Section>
+
+      {on && (
+        <>
+          <Section title="Style">
+            <Row title="Usual style" text={style.description}>
+              <Pick<AiFormattingStyle> value={style.id} onChange={(aiFormattingStyle) => updateSettings({ aiFormattingStyle })} options={styleNames} />
+            </Row>
+          </Section>
+          {active?.id === "builtin" && <Notice>The built-in AI tidies and doesn't rewrite. For emails, notes or articles from a few spoken lines, connect another service.</Notice>}
+          <ByApp />
+        </>
+      )}
+    </Page>
+  );
 }
 
-export function AiFormattingView(_props: AiFormattingViewProps) {
-  const { settings, updateSettings, aiFormattingProviders } = useAppStore();
-  const { success: toastSuccess, error: _toastError } = useToast();
+function BuiltIn({ inUse, ready, onUse }: { inUse: boolean; ready: boolean; onUse: () => void }) {
+  const { refreshAiFormattingProviders, pro } = useAppStore();
+  const [percent, setPercent] = useState<number | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  const aiFormattingEnabled = settings.aiFormattingEnabled ?? false;
-  const aiFormattingProviderId = settings.aiFormattingProviderId;
-  const aiFormattingStyle = settings.aiFormattingStyle ?? "clean";
+  useEffect(() => {
+    const subscription = onDownloadProgress((progress) => {
+      if (progress.model_id === BUILT_IN_AI_MODEL) setPercent(progress.percentage);
+    });
+    return () => {
+      subscription.then((unlisten) => unlisten()).catch(() => {});
+    };
+  }, []);
 
-  const activeStyleInfo = useMemo(
-    () => AI_FORMATTING_STYLES.find((s) => s.id === aiFormattingStyle) ?? AI_FORMATTING_STYLES[0],
-    [aiFormattingStyle]
-  );
-
-  // The backend falls back in the same order.
-  const activeProvider =
-    aiFormattingProviders.find((p) => p.id === aiFormattingProviderId && p.configured) ??
-    aiFormattingProviders.find((p) => p.configured);
-  const activeProviderName = activeProvider?.name ?? null;
-  const configuredCount = aiFormattingProviders.filter((p) => p.configured).length;
-
-  const handleToggleEnable = async (enabled: boolean) => {
-    updateSettings({ aiFormattingEnabled: enabled });
-    toastSuccess(
-      enabled ? "AI Formatting Enabled" : "AI Formatting Disabled",
-      enabled
-        ? "Your transcribed text will be formatted before insertion"
-        : "Your transcribed text will be inserted as-is"
-    );
+  const get = async () => {
+    setPercent(0);
+    setProblem(null);
+    try {
+      await downloadModel(BUILT_IN_AI_MODEL);
+      await refreshAiFormattingProviders();
+      onUse();
+    } catch (error) {
+      const message = dictationError(error);
+      if (!/cancelled/i.test(message)) setProblem(message);
+    } finally {
+      setPercent(null);
+    }
   };
-
-  const handleStyleSelect = async (style: AiFormattingStyle) => {
-    updateSettings({ aiFormattingStyle: style });
-    toastSuccess(
-      "Style Updated",
-      `Now using ${AI_FORMATTING_STYLE_LABELS[style] ?? style} formatting`
-    );
+  const remove = async () => {
+    try {
+      await deleteModel(BUILT_IN_AI_MODEL);
+      await refreshAiFormattingProviders();
+    } catch (error) {
+      setProblem(dictationError(error));
+    }
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-canvas">
-      {/* ─── HEADER ─── */}
-      <div className="shrink-0 border-b border-hairline">
-        <div className="@container max-w-[1280px] mx-auto w-full px-4 sm:px-6 xl:px-10 py-3 sm:py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-
-              <div>
-                <p className="eyebrow-uppercase text-ink-mid">AI Formatting</p>
-                <h1 className="display-sm text-ink mt-1">
-                  Polish your <span className="text-primary">dictated text</span>.
-                </h1>
-              </div>
-            </div>
+    <Row
+      title={<>Built-in AI{inUse ? <Tag accent>In use</Tag> : !ready && <Tag>Recommended</Tag>}</>}
+      text="Runs on this computer, works offline, needs no key."
+      below={
+        percent !== null ? (
+          <div className="flex items-center gap-3">
+            <Progress percent={percent} />
+            <span className="text-[13px] tabular-nums text-body-muted w-10 text-right">{Math.floor(percent)}%</span>
+            <Btn kind="quiet" onClick={() => cancelModelDownload(BUILT_IN_AI_MODEL)}>Cancel</Btn>
           </div>
-        </div>
-      </div>
+        ) : (
+          problem && <Notice kind="error">{problem}</Notice>
+        )
+      }
+    >
+      {ready ? (
+        <>
+          {!inUse && <Btn onClick={onUse} disabled={!pro}>Use</Btn>}
+          <IconBtn label="Delete the built-in AI" danger onClick={remove}><Trash2 className="h-4 w-4" /></IconBtn>
+        </>
+      ) : (
+        percent === null && <Btn kind="main" onClick={get} disabled={!pro}>Download, 618 MB</Btn>
+      )}
+    </Row>
+  );
+}
 
-      <div className="flex-1 overflow-y-auto">
-        <div className="@container max-w-[1280px] mx-auto w-full px-4 sm:px-6 xl:px-10 py-4 xl:py-5 space-y-4 xl:space-y-5">
-          {/* ─── HERO STATUS BAND — Dark coffee-ink ─── */}
-          <section className="hero-band-dark">
-            <div className="grid grid-cols-1 @xl:grid-cols-[1.4fr_1fr] gap-4 @xl:gap-5 p-4 sm:p-5 @xl:p-6 items-start @xl:items-center">
-              <div className="min-w-0">
-                <p className="eyebrow-uppercase text-primary mb-2">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                    {aiFormattingEnabled ? "Active" : "Inactive"}
-                  </span>
-                </p>
-                <h2 className="display-md text-on-dark">
-                  {aiFormattingEnabled
-                    ? activeProviderName
-                      ? <>Formatting with <span className="text-primary">{activeProviderName}</span>.</>
-                      : <>AI formatting is <span className="text-primary">enabled</span>.</>
-                    : <>AI formatting is <span className="text-primary">off</span>.</>}
-                </h2>
-                <p className="body-sm text-on-dark-soft mt-2 max-w-xl leading-relaxed">
-                  {aiFormattingEnabled
-                    ? activeProviderName
-                      ? `Using ${AI_FORMATTING_STYLE_LABELS[aiFormattingStyle] ?? aiFormattingStyle} style. Your voice will be reformatted before it reaches your cursor.`
-                      : "Get the built-in AI below, or connect another one, to start."
-                    : "Turn it on to have your words tidied or rewritten before they are typed. No API key needed."}
-                </p>
-              </div>
+function Codex({ inUse, ready, onUse }: { inUse: boolean; ready: boolean; onUse: () => void }) {
+  const { refreshAiFormattingProviders, pro } = useAppStore();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
-              <div className="product-ui-card-dark w-full">
-                <div className="flex items-center justify-between gap-2 pt-3 border-t" style={{ borderColor: "#36342e" }}>
-                  <span className="caption text-on-dark-muted">Providers ready</span>
-                  <span className="caption-strong text-on-dark">
-                    {configuredCount}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-2">
-                  <span className="caption text-on-dark-muted">Active style</span>
-                  <span className="caption-strong text-on-dark">{activeStyleInfo.name}</span>
-                </div>
-              </div>
-            </div>
-          </section>
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+      await refreshAiFormattingProviders();
+    } catch (error) {
+      setProblem(dictationError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-          {/* ─── GLOBAL TOGGLE — Cream surface ─── */}
-          <section className="card-feature-cream">
-            <div className="flex items-center gap-2.5">
-              <div className="icon-plate">
-                <Zap className="h-3.5 w-3.5 text-primary" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="eyebrow-uppercase text-ink-mid">Global toggle</p>
-                <h3 className="title-md text-ink mt-0.5">Enable AI Formatting</h3>
-              </div>
-              <Switch
-                checked={aiFormattingEnabled}
-                onCheckedChange={handleToggleEnable}
-                className="shrink-0"
-              />
-            </div>
-            <p className="body-sm text-body-muted mt-2 leading-relaxed">
-              The built-in AI works on this computer. With any other provider, your text is sent to
-              that provider.
-            </p>
-          </section>
+  return (
+    <Row
+      title={<>Your Codex plan{inUse && <Tag accent>In use</Tag>}</>}
+      text="If you use Codex from OpenAI on this computer. Your text goes to OpenAI and counts towards your plan."
+      below={problem && <Notice kind="error">{problem}</Notice>}
+    >
+      {ready ? (
+        <>
+          {!inUse && <Btn onClick={onUse} disabled={!pro}>Use</Btn>}
+          <Btn kind="quiet" busy={busy} onClick={() => run(() => deleteAiFormattingProvider("codex"))}>Disconnect</Btn>
+        </>
+      ) : (
+        <Btn
+          busy={busy}
+          disabled={!pro}
+          onClick={() =>
+            run(async () => {
+              await testAiFormattingConnection("codex");
+              await saveAiFormattingProvider("codex", "");
+              onUse();
+            })
+          }
+        >
+          Connect
+        </Btn>
+      )}
+    </Row>
+  );
+}
 
-          <KeylessAiCards activeProviderId={activeProvider?.id} />
+/** A style of its own for each kind of application. */
+function ByApp() {
+  const { settings, updateSettings } = useAppStore();
+  const styles = settings.appStyles;
+  const [app, setApp] = useState("");
+  const update = (change: Partial<AppStyles>) => updateSettings({ appStyles: { ...styles, ...change } });
 
-          {/* ─── STYLE SELECTION — White surface ─── */}
-          <section className="paper-card">
-            <div className="flex items-center gap-2.5 mb-4">
-              <div className="icon-plate">
-                <Wand2 className="h-3.5 w-3.5 text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="eyebrow-uppercase text-ink-mid">Format Style</p>
-                <h3 className="title-md text-ink mt-0.5">Choose output style</h3>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {AI_FORMATTING_STYLES.map((style) => {
-                const isActive = aiFormattingStyle === style.id;
-                return (
-                  <button
-                    key={style.id}
-                    onClick={() => handleStyleSelect(style.id)}
-                    disabled={!aiFormattingEnabled}
-                    className={cn(
-                      "relative flex flex-col items-start gap-2 p-3.5 rounded-[10px] border text-left transition-all cursor-pointer",
-                      isActive
-                        ? "border-primary bg-primary/5"
-                        : "border-hairline hover:border-ink/20 hover:bg-canvas-soft"
-                    )}
-                  >
-                    <div className="flex items-start justify-between w-full gap-2">
-                      <span className="title-sm text-ink">{style.name}</span>
-                      {isActive && (
-                        <Check className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                      )}
-                    </div>
-                    <p className="body-sm text-body-muted">{style.description}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-5">
-              <h4 className="caption-strong text-ink mb-2">
-                Active: {activeStyleInfo.name}
-              </h4>
-              {activeStyleInfo.prompt ? (
-                <pre className="whitespace-pre-wrap text-xs bg-canvas border border-hairline rounded-[10px] p-3 text-body-muted overflow-x-auto">
-                  {activeStyleInfo.prompt}
-                </pre>
-              ) : (
-                <p className="caption text-body-muted italic">
-                  (Default formatting)
-                </p>
-              )}
-            </div>
-          </section>
-
-          <AppStylesCard />
-
-          {/* ─── Provider BYOK Configuration ─── */}
-          <AiFormattingProvidersTab selectedStyle={aiFormattingStyle} />
-        </div>
-      </div>
-    </div>
+  return (
+    <Section title="By app" text="Whisprtypr looks at the name of the window you write in. That stays on this computer.">
+      <Row title="Adapt to the app" text="A chat message and an email don't read the same">
+        <Toggle checked={styles.enabled} onChange={(enabled) => update({ enabled })} />
+      </Row>
+      {styles.enabled && (
+        <>
+          {KINDS.map(([id, name, examples]) => (
+            <Row key={id} title={name} text={examples}>
+              <Pick value={styles[id]} onChange={(choice) => update({ [id]: choice })} options={withDefault} />
+            </Row>
+          ))}
+          {styles.own.map((own, index) => (
+            <Row key={own.app} title={own.app}>
+              <Pick value={own.style} onChange={(choice) => update({ own: styles.own.map((o, i) => (i === index ? { ...o, style: choice } : o)) })} options={withDefault} />
+              <IconBtn label={`Remove ${own.app}`} danger onClick={() => update({ own: styles.own.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></IconBtn>
+            </Row>
+          ))}
+          <form
+            className="flex items-center gap-2 px-4 py-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = app.trim();
+              if (!name || styles.own.some((o) => o.app.toLowerCase() === name.toLowerCase())) return;
+              update({ own: [...styles.own, { app: name, style: "clean" }] });
+              setApp("");
+            }}
+          >
+            <input value={app} onChange={(e) => setApp(e.target.value)} placeholder="Another app or website, such as Notion" aria-label="Another app or website" className={field} />
+            <Btn type="submit" className="h-9" disabled={!app.trim()}>Add</Btn>
+          </form>
+        </>
+      )}
+    </Section>
   );
 }

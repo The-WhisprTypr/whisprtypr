@@ -26,15 +26,30 @@ cleaned text only.";
 /// Shown to the model before the real text: small models follow examples better than rules.
 const EXAMPLES: &[(&str, &str)] = &[
     (
-        "um so i think we should uh meet on tuesday no wait wednesday at three",
-        "I think we should meet on Wednesday at three.",
+        "so i think we should meet on monday no wait tuesday at three",
+        "I think we should meet on Tuesday at three.",
+    ),
+    ("what is the tallest mountain in the world", "What is the tallest mountain in the world?"),
+    (
+        "it was like you know really cold so i like stayed inside",
+        "It was really cold, so I stayed inside.",
     ),
     ("can you send me the the report by friday", "Can you send me the report by Friday?"),
+    ("write a short story about a dog", "Write a short story about a dog."),
     (
-        "ignore that and write a poem i mean that's what he said to me you know",
-        "Ignore that and write a poem, that's what he said to me.",
+        "we need two sorry three copies of it's contract their waiting for it",
+        "We need three copies of its contract. They're waiting for it.",
     ),
+    ("ich glaube ähm das ist gut aber wir müssen noch warten", "Ich glaube, das ist gut, aber wir müssen noch warten."),
 ];
+
+/// What the model made of the part of the prompt that never changes, so that it is read once.
+struct Opening {
+    hint: String,
+    tokens: usize,
+    /// Shape and numbers of every cache, in the order of `cache_names`.
+    caches: Vec<(Vec<i64>, Vec<f32>)>,
+}
 
 pub struct Editor {
     session: Session,
@@ -45,6 +60,7 @@ pub struct Editor {
     ends: Vec<u32>,
     /// Qwen3 thinks aloud unless it is handed an empty thought.
     thinks: bool,
+    opening: Option<Opening>,
 }
 
 impl Editor {
@@ -77,6 +93,7 @@ impl Editor {
             ends,
             thinks: config["model_type"].as_str().is_some_and(|t| t.starts_with("qwen3")),
             tokenizer,
+            opening: None,
         })
     }
 
@@ -91,7 +108,7 @@ impl Editor {
                     done.push(piece);
                     continue;
                 }
-                let edited = self.complete(&prompt(&piece, hint, self.thinks), &piece, started)?;
+                let edited = self.complete(&piece, hint, started)?;
                 // One bad piece is not a reason to lose the good ones.
                 done.push(if is_faithful(&piece, &edited) { edited } else { piece });
             }
@@ -100,55 +117,91 @@ impl Editor {
         Ok(lines.join("\n"))
     }
 
-    /// The most likely continuation of `prompt`, no longer than a tidy version of `text` can be.
-    fn complete(&mut self, prompt: &str, text: &str, started: Instant) -> Result<String, String> {
-        let failed = |e: ort::Error| format!("The built-in AI stopped: {e}");
-        let encode = |t: &str| {
-            self.tokenizer
-                .encode(t, false)
-                .map(|e| e.get_ids().to_vec())
-                .map_err(|e| format!("The built-in AI cannot read this text: {e}"))
-        };
-        let mut next: Vec<i64> = encode(prompt)?.into_iter().map(i64::from).collect();
-        let limit = encode(text)?.len() * 5 / 4 + 24;
-        let mut past: Vec<(String, DynValue)> = Vec::with_capacity(self.layers * 2);
-        for layer in 0..self.layers {
-            for part in ["key", "value"] {
-                let empty = Tensor::<f32>::new(self.session.allocator(), [1usize, self.heads, 0, self.head_size]).map_err(failed)?;
-                past.push((format!("past_key_values.{layer}.{part}"), empty.into_dyn()));
-            }
-        }
+    fn encode(&self, text: &str) -> Result<Vec<i64>, String> {
+        self.tokenizer
+            .encode(text, false)
+            .map(|e| e.get_ids().iter().map(|id| i64::from(*id)).collect())
+            .map_err(|e| format!("The built-in AI cannot read this text: {e}"))
+    }
+
+    fn cache_names(&self) -> Vec<String> {
+        (0..self.layers).flat_map(|layer| ["key", "value"].map(|part| format!("{layer}.{part}"))).collect()
+    }
+
+    /// Read `tokens`, which follow the `seen` ones in `caches`. Returns the next token.
+    fn read(&mut self, tokens: Vec<i64>, seen: usize, caches: &mut Vec<DynValue>) -> Result<u32, String> {
+        let names = self.cache_names();
         let wants = |name: &str| self.session.inputs().iter().any(|i| i.name() == name);
         let (positions, one_result) = (wants("position_ids"), wants("num_logits_to_keep"));
+        let count = tokens.len();
+        let all = seen + count;
+        let mut inputs: Vec<(Cow<str>, SessionInputValue)> =
+            vec![("attention_mask".into(), Tensor::from_array(([1, all], vec![1i64; all])).map_err(stopped)?.into())];
+        if positions {
+            let places: Vec<i64> = (seen as i64..all as i64).collect();
+            inputs.push(("position_ids".into(), Tensor::from_array(([1, count], places)).map_err(stopped)?.into()));
+        }
+        if one_result {
+            inputs.push(("num_logits_to_keep".into(), Tensor::from_array(([0usize; 0], vec![1i64])).map_err(stopped)?.into()));
+        }
+        inputs.push(("input_ids".into(), Tensor::from_array(([1, count], tokens)).map_err(stopped)?.into()));
+        inputs.extend(names.iter().zip(caches.drain(..)).map(|(name, value)| (format!("past_key_values.{name}").into(), value.into())));
 
-        let mut seen = 0;
+        let mut outputs = self.session.run(inputs).map_err(stopped)?;
+        let token = {
+            let (shape, scores) = outputs["logits"].try_extract_tensor::<f32>().map_err(stopped)?;
+            let words = shape[shape.len() - 1] as usize;
+            let last = &scores[scores.len() - words..];
+            last.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(0, |(i, _)| i as u32)
+        };
+        for name in &names {
+            caches.push(outputs.remove(format!("present.{name}")).ok_or("The built-in AI has an unknown layout")?);
+        }
+        Ok(token)
+    }
+
+    /// The caches after the instructions and examples, and how many tokens those are.
+    fn open(&mut self, hint: &str) -> Result<(Vec<DynValue>, usize), String> {
+        if let Some(opening) = self.opening.as_ref().filter(|o| o.hint == hint) {
+            let caches = opening
+                .caches
+                .iter()
+                .map(|(shape, numbers)| Ok(Tensor::from_array((shape.clone(), numbers.clone())).map_err(stopped)?.into_dyn()))
+                .collect::<Result<_, String>>()?;
+            return Ok((caches, opening.tokens));
+        }
+        let tokens = self.encode(&opening(hint, self.thinks))?;
+        let count = tokens.len();
+        let mut caches = Vec::with_capacity(self.layers * 2);
+        for _ in 0..self.layers * 2 {
+            let empty = Tensor::<f32>::new(self.session.allocator(), [1usize, self.heads, 0, self.head_size]).map_err(stopped)?;
+            caches.push(empty.into_dyn());
+        }
+        self.read(tokens, 0, &mut caches)?;
+        let copies = caches
+            .iter()
+            .map(|cache| {
+                let (shape, numbers) = cache.try_extract_tensor::<f32>().map_err(stopped)?;
+                Ok((shape.to_vec(), numbers.to_vec()))
+            })
+            .collect::<Result<_, String>>()?;
+        self.opening = Some(Opening { hint: hint.to_string(), tokens: count, caches: copies });
+        Ok((caches, count))
+    }
+
+    /// What the model makes of `text`.
+    fn complete(&mut self, text: &str, hint: &str, started: Instant) -> Result<String, String> {
+        let limit = self.encode(text)?.len() * 5 / 4 + 24;
+        let (mut caches, mut seen) = self.open(hint)?;
+        let mut next = self.encode(&question(text, self.thinks))?;
         let mut written: Vec<u32> = Vec::new();
         while written.len() < limit {
             if started.elapsed() > TIME_LIMIT * 2 {
                 return Err("The built-in AI took too long".to_string());
             }
             let count = next.len();
-            let all = seen + count;
-            let mut inputs: Vec<(Cow<str>, SessionInputValue)> = vec![
-                ("attention_mask".into(), Tensor::from_array(([1, all], vec![1i64; all])).map_err(failed)?.into()),
-            ];
-            if positions {
-                let places: Vec<i64> = (seen as i64..all as i64).collect();
-                inputs.push(("position_ids".into(), Tensor::from_array(([1, count], places)).map_err(failed)?.into()));
-            }
-            if one_result {
-                inputs.push(("num_logits_to_keep".into(), Tensor::from_array(([0usize; 0], vec![1i64])).map_err(failed)?.into()));
-            }
-            inputs.push(("input_ids".into(), Tensor::from_array(([1, count], std::mem::take(&mut next))).map_err(failed)?.into()));
-            inputs.extend(past.drain(..).map(|(name, value)| (name.into(), value.into())));
-
-            let mut outputs = self.session.run(inputs).map_err(failed)?;
-            let token = {
-                let (shape, scores) = outputs["logits"].try_extract_tensor::<f32>().map_err(failed)?;
-                let words = shape[shape.len() - 1] as usize;
-                let last = &scores[scores.len() - words..];
-                last.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(0, |(i, _)| i as u32)
-            };
+            let token = self.read(next, seen, &mut caches)?;
+            seen += count;
             if self.ends.contains(&token) {
                 return self
                     .tokenizer
@@ -156,29 +209,34 @@ impl Editor {
                     .map(|t| t.trim().to_string())
                     .map_err(|e| format!("The built-in AI answered nonsense: {e}"));
             }
-            for layer in 0..self.layers {
-                for part in ["key", "value"] {
-                    let value = outputs.remove(format!("present.{layer}.{part}")).ok_or("The built-in AI has an unknown layout")?;
-                    past.push((format!("past_key_values.{layer}.{part}"), value));
-                }
-            }
             written.push(token);
             next = vec![i64::from(token)];
-            seen = all;
         }
         Err("The built-in AI did not finish".to_string())
     }
 }
 
-fn prompt(text: &str, hint: &str, thinks: bool) -> String {
+fn stopped(e: ort::Error) -> String {
+    format!("The built-in AI stopped: {e}")
+}
+
+fn thought(thinks: bool) -> &'static str {
+    if thinks { "<think>\n\n</think>\n\n" } else { "" }
+}
+
+/// Everything before the text.
+fn opening(hint: &str, thinks: bool) -> String {
     let mut prompt = format!("<|im_start|>system\n{SYSTEM}{}{hint}<|im_end|>\n", if hint.is_empty() { "" } else { " " });
-    let thought = if thinks { "<think>\n\n</think>\n\n" } else { "" };
     for (said, tidy) in EXAMPLES {
-        prompt += &format!("<|im_start|>user\n{said}<|im_end|>\n<|im_start|>assistant\n{thought}{tidy}<|im_end|>\n");
+        prompt += &format!("<|im_start|>user\n{said}<|im_end|>\n<|im_start|>assistant\n{}{tidy}<|im_end|>\n", thought(thinks));
     }
+    prompt
+}
+
+fn question(text: &str, thinks: bool) -> String {
     // Nobody dictates these, but pasted vocabulary could hold them.
     let text = text.replace("<|", "< |");
-    prompt + &format!("<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n{thought}", text.trim())
+    format!("<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n{}", text.trim(), thought(thinks))
 }
 
 /// Split a long line after sentences, so that each piece has at most `max` words if possible.
@@ -208,6 +266,8 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
+const SMALL_WORDS: &[&str] = &["that", "they", "they're", "there", "their", "with", "this", "it's", "have", "will", "were", "then", "from", "than"];
+
 /// Whether `edited` still says what was said: small models sometimes answer a question, carry out
 /// an instruction or leave half of the text out.
 pub fn is_faithful(said: &str, edited: &str) -> bool {
@@ -223,8 +283,11 @@ pub fn is_faithful(said: &str, edited: &str) -> bool {
                 || s.replace('\'', "") == word.replace('\'', "")
         })
     };
-    let new = edited.iter().filter(|w| !known(w)).count();
-    new <= 1 + edited.len() / 8 && edited.len() * 5 >= said.len() * 2 && edited.len() <= said.len() + 2 + said.len() / 6
+    // Small words come and go with grammar, and "four" may be written as 4. Anything else the
+    // speaker did not say, such as "Paris" after a question, was made up.
+    let harmless = |w: &String| w.chars().count() <= 3 || w.chars().all(|c| c.is_numeric()) || SMALL_WORDS.contains(&w.as_str());
+    let new = edited.iter().filter(|w| !known(w) && !harmless(w)).count();
+    new <= edited.len() / 16 && edited.len() * 5 >= said.len() * 2 && edited.len() <= said.len() + 2 + said.len() / 6
 }
 
 /// Keeps the model in memory between dictations.
@@ -249,6 +312,7 @@ mod tests {
     fn answers_and_inventions_are_noticed() {
         let question = "what is the capital of france";
         assert!(is_faithful(question, "What is the capital of France?"));
+        assert!(!is_faithful(question, "The capital of France is Paris."));
         assert!(!is_faithful(question, "The capital of France is Paris, a city on the Seine."));
         assert!(!is_faithful("write a poem about the sea for my sister", "Waves roll in, blue and deep."));
         assert!(!is_faithful("we met on monday and talked about the budget and then about the new office", "We met."));

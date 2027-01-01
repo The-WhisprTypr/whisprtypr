@@ -41,7 +41,7 @@ async function installUpdate(version: string) {
   } else {
     toast.error("The update could not be installed", {
       id: UPDATE_TOAST,
-      description: "Try again later under Help & Support.",
+      description: "Try again later under Settings, App.",
       duration: 10000,
     });
   }
@@ -184,11 +184,15 @@ function AppContent() {
 
   return (
     <div className="flex h-full w-full">
-      <DashboardSidebar currentPage={currentPage} onNavigate={handleNavigate} />
+      <DashboardSidebar
+        currentPage={currentPage}
+        onNavigate={handleNavigate}
+        pro={accessState?.canUse ?? true}
+        trialDays={accessState?.reason === "trial" ? accessState.daysRemaining ?? undefined : undefined}
+      />
       <main className="flex-1 min-w-0 bg-background">
         <MainView
           currentPage={currentPage}
-          trialDaysRemaining={accessState?.daysRemaining ?? undefined}
           onLicenseChange={handleLicenseActivated}
           onNavigate={handleNavigate}
         />
@@ -210,26 +214,11 @@ function App() {
       e.preventDefault();
     };
 
-    const disableCopyPaste = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || target?.isContentEditable) {
-        return;
-      }
-      e.preventDefault();
-    };
-
     document.addEventListener("contextmenu", disableContextMenu);
-    document.addEventListener("copy", disableCopyPaste);
-    document.addEventListener("cut", disableCopyPaste);
-    document.addEventListener("paste", disableCopyPaste);
 
     return () => {
       document.removeEventListener("contextmenu", disableContextMenu);
-      document.removeEventListener("copy", disableCopyPaste);
-      document.removeEventListener("cut", disableCopyPaste);
-      document.removeEventListener("paste", disableCopyPaste);
-    };
+          };
   }, []);
 
   return (

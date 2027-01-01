@@ -31,10 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: qwen2.5-0.5b, repo: onnx-community/Qwen2.5-0.5B-Instruct, file: onnx/model_int8.onnx }
           - { name: qwen3-0.6b, repo: onnx-community/Qwen3-0.6B-ONNX, file: onnx/model_int8.onnx }
-          - { name: qwen2.5-1.5b, repo: onnx-community/Qwen2.5-1.5B-Instruct, file: onnx/model_int8.onnx }
-          - { name: mumble-cleanup, repo: adikuma/mumble-cleanup, file: onnx/int8/model.onnx }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

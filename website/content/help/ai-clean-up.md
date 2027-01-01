@@ -7,7 +7,7 @@ order: 9.3
 ## The built-in AI
 
 1. Open **AI Formatting** in the app.
-2. Under **Built-in AI**, choose **Download**. It is EDITOR_SIZE, once.
+2. Under **Built-in AI**, choose **Download**. It is 618 MB, once.
 3. Dictate. The app takes out fillers and false starts and fixes slips before it types.
 
 It runs on your computer and works without the internet. It tidies what you said and doesn't rewrite it. A short text takes a second or two on an ordinary computer, a long one more. If you have less than 8 GB of memory, you may not want it next to a large speech model.
