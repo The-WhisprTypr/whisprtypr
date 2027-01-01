@@ -34,7 +34,7 @@ const list: Question[] = [
   { q: "Is Pro really one payment?", a: "Yes. There is no subscription, and updates are included. If you connect a cloud model or an AI with your own key, that company may charge you for it." },
   { q: "Can I move to a new computer?", a: "Yes. Open License in the old app, deactivate it, and enter the same key on the new one." },
   { q: "Does Pro need the internet?", a: `Now and then, for a moment, to check that the key is still good. Without internet it keeps working for ${GRACE}. After that you are on Free until you connect.` },
-  { q: "I bought a licence before 2027. Does it still work?", a: "Yes. Your key keeps working as before, and you have everything in Pro." },
+  { q: "I bought a licence before 2027. Does it still work?", a: "Yes, but you need a new key. Write to hello@whisprtypr.app from the address you bought with and we send you one, free. Until then the app keeps Pro for up to 30 days after you update." },
   { q: "How do refunds work?", a: <>Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> within {REFUND} days of buying, from the address you used. The <A href="/refund-policy">refund policy</A> is short.</> },
   { q: "Who takes the payment?", a: "Creem, a payment company that sells the licence for us and handles tax. On your statement you may see Creem or Johuniq. We never see your card number." },
   { q: "It is open source. Why pay?", a: <>You can build it yourself from <a href={GITHUB}>the code</a>, and that is fine. Paying gets you a ready-made app that updates itself, and it pays for the work.</> },

@@ -6,9 +6,9 @@ import { LATEST, REPO } from "@/lib/site";
 export const metadata = meta("/changelog");
 export const revalidate = 3600;
 
-/** Lines in the release notes that name a speech model stay on GitHub. */
+/** The site names no speech models. Lines in the release notes that do stay on GitHub, except that the free one is called what it is. */
 const NAMES = /tinyasr|parakeet|whisper(?!typr)|qwen|cohere|asr_text/i;
-const notes = (body: string) => body.split(/\r?\n/).filter((l) => !NAMES.test(l)).join("\n").replace(/^#{1,2} /gm, "### ");
+const notes = (body: string) => body.replace(/TinyASR/g, "the free speech model").split(/\r?\n/).filter((l) => !NAMES.test(l)).join("\n").replace(/^#{1,2} /gm, "### ");
 
 type Release = { id: number; name: string; tag_name: string; published_at: string; body: string | null; html_url: string; draft: boolean };
 

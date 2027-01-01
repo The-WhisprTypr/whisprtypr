@@ -22,7 +22,11 @@ Every computer takes one place, and installing Windows, macOS or Linux again cou
 
 ## I lost it
 
-Search your mail for "Creem". Older keys came from Polar. If you can't find it, write to {{email}} from the address you bought with.
+Search your mail for "Creem". If you can't find it, write to {{email}} from the address you bought with.
+
+## I bought before 2027
+
+Those keys came from Polar, and version 1.2.0 of the app no longer uses Polar. Write to {{email}} from the address you bought with and we send you a new key, free. Until then the app keeps Pro for up to 30 days after you update.
 
 ## Without the internet
 

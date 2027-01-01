@@ -22,7 +22,7 @@ Your settings, your vocabulary, the models you download, and a history of the te
 |---|---|---|
 | You download a model | An ordinary download request | Hugging Face |
 | It looks for an update, once a day | An ordinary web request | GitHub |
-| You activate a licence, and now and then after | Your key and the name of your computer. For older licences also a code for your device, its system and the app version | Creem, or Polar for older licences |
+| You activate a licence, and now and then after | Your key and the name of your computer | Creem. Versions of the app before 1.2.0 ask Polar instead |
 | Something breaks, and error reports are on | The error, the app version and your system. No sound and no dictated text | Sentry |
 | You choose a cloud model | Your recording | The company you chose: Groq, OpenAI, Deepgram or Mistral |
 | You turn on AI clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server |

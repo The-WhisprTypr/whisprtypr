@@ -24,7 +24,7 @@ A paid licence doesn't end. It includes every new version we release. You can mo
 
 ## Paying
 
-Prices are in US dollars, paid once. Creem sells the licence to you as the merchant of record, adds tax where the law asks for it, and has its own buyer terms at the checkout. Licences bought from Polar before 2027 stay valid.
+Prices are in US dollars, paid once. Creem sells the licence to you as the merchant of record, adds tax where the law asks for it, and has its own buyer terms at the checkout. Licences bought from Polar before 2027 stay valid: write to us and we send you a new key, free.
 
 ## Getting your money back
 
