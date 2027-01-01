@@ -25,14 +25,14 @@ export const search: Record<string, [title: string, text: string]> = {
   "/features/voice-commands": ["Voice commands for typing: undo, select, copy, Enter", "The full list of voice commands: undo, select a word, copy, move the cursor, press Enter. Works offline on Windows, Mac and Linux."],
   "/features/clean-up": ["Dictation that spells names right and tidies your text", "Teach it names and jargon once, fix small grammar slips offline, and use your own AI key for the rest. What each step changes, and where it runs."],
 
-  "/pricing": ["Pricing: free forever, or $39 once. No subscription", "Unlimited offline dictation in 75 languages is free. Pro adds every model, live typing and recordings for $39, paid once, for three computers."],
+  "/pricing": ["Pricing: free, Pro $39 once, Team $99 once", "Unlimited offline dictation in 75 languages is free. Pro adds every model, live typing and recordings for $39, paid once. Team is $99, for five people."],
   "/download": ["Download Whisprtypr for Windows, Mac and Linux, free", "Free offline voice typing. Installers for Windows 10 and 11, Mac (Apple and Intel) and Linux (.deb and AppImage). No card, no account."],
 
   "/alternatives": ["Best voice typing apps compared: price, offline, systems", "Wispr Flow, Superwhisper, Aqua Voice, Dragon, Otter.ai and VoiceTypr side by side with Whisprtypr, and when each one is the better choice."],
-  "/alternatives/wispr-flow": ["Wispr Flow alternative: free, offline and open source", "Wispr Flow is $15 a month and works in the cloud. Whisprtypr types offline, free, or $39 once. An honest side-by-side, and who should pick which."],
+  "/alternatives/wispr-flow": ["Wispr Flow alternative: free, offline and open source", "Wispr Flow is $15 a month and works in the cloud. Whisprtypr types offline, free, with Pro at $39 once. An honest side-by-side, and who should pick which."],
   "/alternatives/superwhisper": ["Superwhisper alternative for Windows, Mac and Linux", "Both work offline. Superwhisper’s lifetime licence is $249.99, ours is $39, and our code is open. Where each one wins, side by side."],
   "/alternatives/aqua-voice": ["Aqua Voice alternative that works offline, $39 once", "Aqua Voice needs the internet and a subscription. Whisprtypr runs on your own computer, Linux included. Price, languages and privacy compared."],
-  "/alternatives/dragon": ["Dragon NaturallySpeaking alternative: free and offline", "Dragon Professional costs about $700 and is Windows only. Whisprtypr types what you say on Windows, Mac and Linux, free or $39 once."],
+  "/alternatives/dragon": ["Dragon NaturallySpeaking alternative: free and offline", "Dragon Professional costs about $700 and is Windows only. Whisprtypr types what you say on Windows, Mac and Linux. Free, or Pro for $39 once."],
   "/alternatives/otter-ai": ["Otter.ai alternative for private, offline transcription", "Otter joins meetings. Whisprtypr types what you say and turns recordings into text without uploading them. Which one you need, and why."],
   "/alternatives/voicetypr": ["VoiceTypr alternative with Linux and a free plan", "Similar names, different apps. Compare price, computers per licence, languages and systems, and see which offline dictation app fits you."],
 

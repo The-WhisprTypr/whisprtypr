@@ -30,7 +30,7 @@ export default function Home() {
         <h1>Talk. It types.</h1>
         <p>Voice typing for Windows, Mac and Linux. Hold a key, speak, and the words appear at your cursor in any app, with no internet needed.</p>
         <div className="act"><TryButton /><A className="btn quiet" href="/pricing">See the price</A></div>
-        <small>Free forever, no card. Everything else is $39, once.</small>
+        <small>Free forever, no card. Pro is $39 once. Team is $99 once, for five people.</small>
       </header>
       <Demo />
 
@@ -61,7 +61,7 @@ export default function Home() {
         </section>
 
         <section className="wrap" id="pricing">
-          <h2 data-rise="">Free. Or $39, once.</h2>
+          <h2 data-rise="">Free. Pro $39. Team $99.</h2>
           <Plans short />
           <p className="onward"><A href="/pricing">Compare Free and Pro</A></p>
         </section>

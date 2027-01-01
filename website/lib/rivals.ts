@@ -4,7 +4,7 @@ export type Rival = {
   slug: string; name: string; price: string; plan: string; free: string; systems: string; offline: string; code: string; languages: string;
   short: string; lead: string; theirs: string[]; ours: string[]; source: string; three?: number;
 };
-export const us = { price: "Free, or $39 once for everything", plan: "Pro", free: "Unlimited dictation in 75 languages, forever", systems: "Windows, Mac, Linux", offline: "Yes", code: "Open source, AGPL-3.0", languages: "75 free, 99 with Pro" };
+export const us = { price: "Free. Pro $39 once, Team $99 once", plan: "Pro", free: "Unlimited dictation in 75 languages, forever", systems: "Windows, Mac, Linux", offline: "Yes", code: "Open source, AGPL-3.0", languages: "75 free, 99 with Pro" };
 
 export const rivals: Rival[] = [
   {

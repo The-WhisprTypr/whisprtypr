@@ -15,7 +15,7 @@ export default function Windows() {
         title: "Windows + H, or an app", name: "Windows voice typing", text: <>Press <b>Windows key + H</b> in any text box and Windows starts listening. This is how the two differ.</>,
         table: [
           ["Internet", "Only to download a model", "Always. Your speech goes to Microsoft\u2019s online service"],
-          ["Price", "Free, or $39 once for everything", "Free, part of Windows"],
+          ["Price", "Free. Pro $39 once, Team $99 once", "Free, part of Windows"],
           ["To start", "Hold a key you choose, let go when done", "Windows key + H"],
           ["Languages", "75 in the free plan", "36 on the Windows 11 list, Hindi, Tamil and Telugu included"],
           ["Your own names and words", "Yes, a list you control", "No list you can edit that we found"],

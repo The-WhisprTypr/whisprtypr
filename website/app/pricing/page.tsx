@@ -45,7 +45,7 @@ const cell = (v: boolean | string) => (v === true ? <span className="yes">Yes</s
 export default function Pricing() {
   return (
     <main>
-      <Head middle here="/pricing" title="Free. Or $39, once." lead="Dictation that runs on your own computer costs us nothing, so it costs you nothing. Pay once if you want the rest." />
+      <Head middle here="/pricing" title="Free. Pro $39. Team $99." lead="Dictation that runs on your own computer costs us nothing, so it costs you nothing. Pro and Team are paid once, with no subscription." />
       <section className="flush"><Plans /></section>
       <Split title="Free or Pro?" text={<>If you mostly write messages and emails, start with Free and see. <A href="/features">What each part does</A></>}>
         <table className="plain duel"><thead><tr><th /><th>Free</th><th>Pro and Team</th></tr></thead><tbody>{table.map(([k, a, b]) => <tr key={k}><th scope="row">{k}</th><td>{cell(a)}</td><td>{cell(b)}</td></tr>)}</tbody></table>
