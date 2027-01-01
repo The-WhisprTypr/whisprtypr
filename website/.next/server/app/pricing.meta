@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/pricing/layout,_N_T_/pricing/page,_N_T_/pricing"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/pricing/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/40dbf01fd0ea61688c1722eb63c7f79a732cb4edb713c7f704d9d90a28905f65/$/pricing",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/pricing/page"
+    },
+    "isFallback": false
+  }
+}

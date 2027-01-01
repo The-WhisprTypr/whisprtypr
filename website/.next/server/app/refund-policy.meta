@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/refund-policy/layout,_N_T_/refund-policy/page,_N_T_/refund-policy"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/refund-policy/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/46f7572715dd631061b552753c13953371f642a6ead31d6e818241a14f69182c/$/refund-policy",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/refund-policy/page"
+    },
+    "isFallback": false
+  }
+}

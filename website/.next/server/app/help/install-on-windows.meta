@@ -1,0 +1,39 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/help/layout,_N_T_/help/[slug]/layout,_N_T_/help/[slug]/page,_N_T_/help/install-on-windows"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/help/$d$slug/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 160,
+                "slots": null
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/16d6a910fba38fa6e0aaa72d46676922cadc63e0063c4951eacf2b8bb1d9dfed/$/help/install-on-windows",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/help/[slug]/page"
+    },
+    "isFallback": false
+  }
+}

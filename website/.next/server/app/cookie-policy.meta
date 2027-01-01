@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/cookie-policy/layout,_N_T_/cookie-policy/page,_N_T_/cookie-policy"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/cookie-policy/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/e3ae889cf1eb30af24e5e1c4f5a73087706142116a956ab66752c086a72219fa/$/cookie-policy",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/cookie-policy/page"
+    },
+    "isFallback": false
+  }
+}

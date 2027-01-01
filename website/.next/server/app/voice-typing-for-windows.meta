@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/voice-typing-for-windows/layout,_N_T_/voice-typing-for-windows/page,_N_T_/voice-typing-for-windows"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/voice-typing-for-windows/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/fad7667ca918977e82cf9d8a273b99d30cf1632996388bd1cd387501810c0003/$/voice-typing-for-windows",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/voice-typing-for-windows/page"
+    },
+    "isFallback": false
+  }
+}

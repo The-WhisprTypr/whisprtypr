@@ -1,0 +1,381 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy-policy",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/privacy(?:/)?$"
+    },
+    {
+      "source": "/refunds",
+      "destination": "/refund-policy",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/refunds(?:/)?$"
+    },
+    {
+      "source": "/cookies",
+      "destination": "/cookie-policy",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/cookies(?:/)?$"
+    },
+    {
+      "source": "/compare",
+      "destination": "/alternatives",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/compare(?:/)?$"
+    },
+    {
+      "source": "/docs",
+      "destination": "/help",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/docs(?:/)?$"
+    },
+    {
+      "source": "/support",
+      "destination": "/help",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/support(?:/)?$"
+    },
+    {
+      "source": "/buy",
+      "destination": "/pricing",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/buy(?:/)?$"
+    },
+    {
+      "source": "/voice-typing",
+      "destination": "/voice-typing-online",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/voice-typing(?:/)?$"
+    },
+    {
+      "source": "/speech-to-text",
+      "destination": "/voice-typing-online",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/speech-to-text(?:/)?$"
+    },
+    {
+      "source": "/transcribe",
+      "destination": "/audio-to-text",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/transcribe(?:/)?$"
+    },
+    {
+      "source": "/windows",
+      "destination": "/voice-typing-for-windows",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/windows(?:/)?$"
+    },
+    {
+      "source": "/mac",
+      "destination": "/voice-typing-for-mac",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/mac(?:/)?$"
+    },
+    {
+      "source": "/linux",
+      "destination": "/voice-typing-for-linux",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/linux(?:/)?$"
+    },
+    {
+      "source": "/models",
+      "destination": "/features/languages",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/models(?:/)?$"
+    },
+    {
+      "source": "/typing-test",
+      "destination": "/typing-vs-speaking",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/typing-test(?:/)?$"
+    },
+    {
+      "source": "/api/checkout",
+      "destination": "/pricing",
+      "statusCode": 308,
+      "regex": "^(?!/_next)/api/checkout(?:/)?$"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "microphone=(self), camera=(), geolocation=()"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        }
+      ],
+      "regex": "^(?:/(.*))(?:/)?$"
+    },
+    {
+      "source": "/engine/:file*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ],
+      "regex": "^/engine(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))?(?:/)?$"
+    }
+  ],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/alternatives/[slug]",
+      "regex": "^/alternatives/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/alternatives/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/blog/[slug]",
+      "regex": "^/blog/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/blog/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/features/[slug]",
+      "regex": "^/features/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/features/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/help/[slug]",
+      "regex": "^/help/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/help/(?<nxtPslug>[^/]+?)(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/about",
+      "regex": "^/about(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/about(?:/)?$"
+    },
+    {
+      "page": "/affiliate",
+      "regex": "^/affiliate(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/affiliate(?:/)?$"
+    },
+    {
+      "page": "/alternatives",
+      "regex": "^/alternatives(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/alternatives(?:/)?$"
+    },
+    {
+      "page": "/audio-to-text",
+      "regex": "^/audio\\-to\\-text(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/audio\\-to\\-text(?:/)?$"
+    },
+    {
+      "page": "/blog",
+      "regex": "^/blog(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/blog(?:/)?$"
+    },
+    {
+      "page": "/blog/feed.xml",
+      "regex": "^/blog/feed\\.xml(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/blog/feed\\.xml(?:/)?$"
+    },
+    {
+      "page": "/brand",
+      "regex": "^/brand(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/brand(?:/)?$"
+    },
+    {
+      "page": "/changelog",
+      "regex": "^/changelog(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/changelog(?:/)?$"
+    },
+    {
+      "page": "/contact",
+      "regex": "^/contact(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/contact(?:/)?$"
+    },
+    {
+      "page": "/cookie-policy",
+      "regex": "^/cookie\\-policy(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/cookie\\-policy(?:/)?$"
+    },
+    {
+      "page": "/download",
+      "regex": "^/download(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/download(?:/)?$"
+    },
+    {
+      "page": "/features",
+      "regex": "^/features(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/features(?:/)?$"
+    },
+    {
+      "page": "/help",
+      "regex": "^/help(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/help(?:/)?$"
+    },
+    {
+      "page": "/icon.png",
+      "regex": "^/icon\\.png(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/icon\\.png(?:/)?$"
+    },
+    {
+      "page": "/manifest.webmanifest",
+      "regex": "^/manifest\\.webmanifest(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/manifest\\.webmanifest(?:/)?$"
+    },
+    {
+      "page": "/pricing",
+      "regex": "^/pricing(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/pricing(?:/)?$"
+    },
+    {
+      "page": "/privacy-policy",
+      "regex": "^/privacy\\-policy(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/privacy\\-policy(?:/)?$"
+    },
+    {
+      "page": "/refund-policy",
+      "regex": "^/refund\\-policy(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/refund\\-policy(?:/)?$"
+    },
+    {
+      "page": "/robots.txt",
+      "regex": "^/robots\\.txt(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/robots\\.txt(?:/)?$"
+    },
+    {
+      "page": "/sitemap.xml",
+      "regex": "^/sitemap\\.xml(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/sitemap\\.xml(?:/)?$"
+    },
+    {
+      "page": "/terms",
+      "regex": "^/terms(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/terms(?:/)?$"
+    },
+    {
+      "page": "/typing-vs-speaking",
+      "regex": "^/typing\\-vs\\-speaking(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/typing\\-vs\\-speaking(?:/)?$"
+    },
+    {
+      "page": "/voice-typing-for-linux",
+      "regex": "^/voice\\-typing\\-for\\-linux(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/voice\\-typing\\-for\\-linux(?:/)?$"
+    },
+    {
+      "page": "/voice-typing-for-mac",
+      "regex": "^/voice\\-typing\\-for\\-mac(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/voice\\-typing\\-for\\-mac(?:/)?$"
+    },
+    {
+      "page": "/voice-typing-for-windows",
+      "regex": "^/voice\\-typing\\-for\\-windows(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/voice\\-typing\\-for\\-windows(?:/)?$"
+    },
+    {
+      "page": "/voice-typing-online",
+      "regex": "^/voice\\-typing\\-online(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/voice\\-typing\\-online(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": false,
+    "dynamicRSCPrerender": false
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}

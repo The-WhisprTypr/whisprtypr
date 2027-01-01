@@ -1,0 +1,88 @@
+{
+  "app": {
+    "[project]/app/_not-found/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/about/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/affiliate/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/alternatives/[slug]/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/alternatives/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/audio-to-text/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/blog/[slug]/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/blog/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/brand/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/changelog/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/contact/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/cookie-policy/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/download/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/features/[slug]/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/features/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/help/[slug]/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/help/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/pricing/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/privacy-policy/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/refund-policy/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/terms/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/typing-vs-speaking/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/voice-typing-for-linux/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/voice-typing-for-mac/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/voice-typing-for-windows/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ],
+    "[project]/app/voice-typing-online/page": [
+      "static/media/geist-s.p.286tu13572po_.woff2"
+    ]
+  },
+  "appUsingSizeAdjust": true,
+  "pages": {},
+  "pagesUsingSizeAdjust": false
+}

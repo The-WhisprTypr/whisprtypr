@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/typing-vs-speaking/layout,_N_T_/typing-vs-speaking/page,_N_T_/typing-vs-speaking"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/typing-vs-speaking/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f4eb848d3c5183cfb92880a5b36ab6bfc797c3e495e52ac661857c81cab03109/$/typing-vs-speaking",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/typing-vs-speaking/page"
+    },
+    "isFallback": false
+  }
+}

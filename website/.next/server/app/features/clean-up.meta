@@ -1,0 +1,39 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/features/layout,_N_T_/features/[slug]/layout,_N_T_/features/[slug]/page,_N_T_/features/clean-up"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/features/$d$slug/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 160,
+                "slots": null
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/003cefe1cbef7cdb004b88ab360c590bfc5a4eae4b9380e4897d40e331caf7c1/$/features/clean-up",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/features/[slug]/page"
+    },
+    "isFallback": false
+  }
+}

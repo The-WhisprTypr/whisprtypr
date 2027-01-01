@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/audio-to-text/layout,_N_T_/audio-to-text/page,_N_T_/audio-to-text"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/audio-to-text/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/39b2ddad7bf52d130850ebb98180ef02abc51624dd9785b39e826628e64a2c6d/$/audio-to-text",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/audio-to-text/page"
+    },
+    "isFallback": false
+  }
+}

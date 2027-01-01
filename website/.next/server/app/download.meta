@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/download/layout,_N_T_/download/page,_N_T_/download"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/download/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f2bdde1276f2adf8e32a2c303b374fedeb524db9a668c9a608bdad9e2d3fe9e1/$/download",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/download/page"
+    },
+    "isFallback": false
+  }
+}

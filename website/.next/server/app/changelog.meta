@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/changelog/layout,_N_T_/changelog/page,_N_T_/changelog"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/changelog/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/ba3ca8077540e0bb98bb6d213fd390e3b2f5f86f06dc83e075ddef77d43da65f/$/changelog",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/changelog/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/voice-typing-for-linux/layout,_N_T_/voice-typing-for-linux/page,_N_T_/voice-typing-for-linux"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/voice-typing-for-linux/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 160,
+            "slots": null
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/e5f6af43277f83bd3d648714318af9a249918fd9561f50766e226a339c951f63/$/voice-typing-for-linux",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/voice-typing-for-linux/page"
+    },
+    "isFallback": false
+  }
+}

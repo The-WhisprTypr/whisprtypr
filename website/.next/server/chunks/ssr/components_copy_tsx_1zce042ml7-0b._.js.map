@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 0, "column": 39}, "map": {"version":3,"sources":["../../../../components/copy.tsx"],"sourcesContent":["\"use client\";\nimport { useState } from \"react\";\nexport function Copy({ text, label = \"Copy\" }: { text: string; label?: string }) {\n  const [said, setSaid] = useState(\"\");\n  const copy = async () => {\n    try { await navigator.clipboard.writeText(text); setSaid(\"Copied\"); } catch { setSaid(\"Select it and copy by hand\"); }\n    setTimeout(() => setSaid(\"\"), 1800);\n  };\n  return <button type=\"button\" className=\"btn quiet small\" onClick={copy} aria-live=\"polite\">{said || label}</button>;\n}\n"],"names":["Copy","text","label","said","setSaid","copy","navigator","clipboard","writeText","setTimeout","type","className","onClick"],"mappings":"iBACA,EAAA,EAAA,CAAA,CAAA,mBACO,SAASA,AAAK,MAAEC,CAAI,OAAEC,EAAQ,MAAM,CAAoC,EAC7E,GAAM,CAACC,EAAMC,EAAQ,CAAG,CAAA,EAAA,EAAA,QAAQ,EAAC,IAKjC,MAAO,CAAA,EAAA,EAAA,GAAA,EAAC,SAAA,CAAOM,KAAK,SAASC,UAAU,kBAAkBC,QAJ5C,CAIqDP,SAHhE,GAAI,CAAE,MAAMC,UAAUC,SAAS,CAACC,SAAS,CAACP,GAAOG,EAAQ,SAAW,CAAE,KAAM,CAAEA,EAAQ,6BAA+B,CACrHK,WAAW,IAAML,EAAQ,IAAK,KAChC,EACwE,YAAU,kBAAUD,GAAQD,GACtG"}},
+    {"offset": {"line": 0, "column": 390}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
+}

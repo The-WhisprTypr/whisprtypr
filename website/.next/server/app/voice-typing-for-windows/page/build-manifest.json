@@ -1,0 +1,22 @@
+{
+  "devFiles": [],
+  "ampDevFiles": [],
+  "polyfillFiles": [
+    "static/chunks/0cz1d0mv5g_q7.js"
+  ],
+  "lowPriorityFiles": [],
+  "rootMainFiles": [
+    "static/chunks/2r-l74qvv408c.js",
+    "static/chunks/3typohqx64t3o.js",
+    "static/chunks/3r2tr858dnrvd.js",
+    "static/chunks/2b4zum6bloscp.js",
+    "static/chunks/turbopack-2lihmh2pdnr2x.js"
+  ],
+  "pages": {},
+  "ampFirstPages": [],
+  "rootMainFilesTree": {},
+  "pagesChunkGroupBootstrapParams": {
+    "/voice-typing-for-windows/page": {"otherChunks":["static/chunks/2r-l74qvv408c.js","static/chunks/3typohqx64t3o.js","static/chunks/3r2tr858dnrvd.js","static/chunks/2b4zum6bloscp.js"],"runtimeModuleIds":[8006]}
+  },
+  "chunkLoadingGlobal": "TURBOPACK"
+}

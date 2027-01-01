@@ -10617,7 +10617,7 @@ dependencies = [
 
 [[package]]
 name = "whisprtypr"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "aes-gcm",
  "arboard",
@@ -10672,6 +10672,7 @@ dependencies = [
  "urlencoding",
  "uuid",
  "whisper-rs",
+ "x11rb",
 ]
 
 [[package]]

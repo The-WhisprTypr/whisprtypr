@@ -1,0 +1,39 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/alternatives/layout,_N_T_/alternatives/[slug]/layout,_N_T_/alternatives/[slug]/page,_N_T_/alternatives/dragon"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_index",
+    "/alternatives/$d$slug/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 160,
+                "slots": null
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/0a478fe067d54d23d16693d56b827e1620c07654cc2dea214e5d7be5b03ade7c/$/alternatives/dragon",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/alternatives/[slug]/page"
+    },
+    "isFallback": false
+  }
+}
