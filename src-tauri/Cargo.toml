@@ -1,6 +1,6 @@
 [package]
 name = "whisprtypr"
-version = "1.2.0"
+version = "1.2.1"
 description = "Open-source desktop voice-to-text app with local AI transcription"
 authors = ["The Whisprtypr Team"]
 edition = "2021"
@@ -125,6 +125,10 @@ symphonia = { version = "0.5.5", features = ["mp3", "ogg", "flac", "aac", "isomp
 symphonia-adapter-libopus = "0.2"
 
 # Platform-specific GPU acceleration for Whisper
+[target.'cfg(target_os = "linux")'.dependencies]
+# Which window has the focus: terminals paste with other keys
+x11rb = "0.13"
+
 [target.'cfg(target_os = "windows")'.dependencies]
 transcribe-rs = { version = "0.3.11", features = ["onnx", "ort-directml"] }
 

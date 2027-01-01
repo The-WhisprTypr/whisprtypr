@@ -4,6 +4,11 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
+## 1.2.1
+
+### Fixed
+- Linux: dictating into a terminal typed nothing. It works now, also in the terminals inside VS Code, Cursor and similar editors. Windows and macOS are not affected.
+
 ## 1.2.0
 
 ### Added

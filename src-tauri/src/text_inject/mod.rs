@@ -1,4 +1,6 @@
 pub mod keyboard;
+#[cfg(target_os = "linux")]
+mod terminal;
 
 use enigo::{Enigo, Keyboard, Settings};
 
@@ -105,7 +107,7 @@ impl TextInjector {
                     previous,
                 });
                 self.pastes += 1;
-                keyboard::paste(self.enigo()?)?;
+                self.paste(text)?;
                 return Ok(self.pending.is_some().then_some(self.pastes));
             }
         }
@@ -115,6 +117,25 @@ impl TextInjector {
             .map_err(|e| format!("Failed to inject text: {}", e))?;
 
         Ok(None)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn paste(&mut self, text: &str) -> Result<(), String> {
+        use arboard::{LinuxClipboardKind, SetExtLinux as _};
+        // Most terminals take what is selected, some the clipboard. Both hold the text now.
+        if terminal::has_focus()
+            && self.clipboard().is_some_and(|c| {
+                c.set().clipboard(LinuxClipboardKind::Primary).exclude_from_history().text(text).is_ok()
+            })
+        {
+            return keyboard::paste_selection(self.enigo()?);
+        }
+        keyboard::paste(self.enigo()?)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn paste(&mut self, _text: &str) -> Result<(), String> {
+        keyboard::paste(self.enigo()?)
     }
 
     /// Give the user their clipboard back, unless something else was copied in the meantime or a

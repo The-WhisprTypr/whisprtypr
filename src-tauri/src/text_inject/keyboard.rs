@@ -36,6 +36,19 @@ pub fn paste(enigo: &mut Enigo) -> Result<(), String> {
     Ok(())
 }
 
+/// Shift+Insert, see `terminal`.
+#[cfg(target_os = "linux")]
+pub fn paste_selection(enigo: &mut Enigo) -> Result<(), String> {
+    for (key, direction) in [
+        (Key::Shift, Direction::Press),
+        (Key::Insert, Direction::Click),
+        (Key::Shift, Direction::Release),
+    ] {
+        enigo.key(key, direction).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn shortcut(enigo: &mut Enigo, shortcut: &str) -> Result<(), String> {
     match shortcut {
         "undo" => {
