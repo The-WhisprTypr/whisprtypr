@@ -181,7 +181,8 @@ pub async fn format_text_with_ai(
 
     let effective_model = current_model(provider, model);
 
-    let client = build_http_client(60)?;
+    // A whole meeting takes longer to read than a sentence.
+    let client = build_http_client(60 + (user_text.len() as u64 / 1_000).min(180))?;
 
     match provider.to_lowercase().as_str() {
         "openai" | "deepseek" | "custom" => {

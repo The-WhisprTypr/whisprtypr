@@ -11,6 +11,7 @@ pub mod error_reporting;
 pub mod grammar;
 pub mod license;
 pub mod live;
+pub mod meeting;
 pub mod post_process;
 pub mod providers;
 pub mod security;
@@ -242,6 +243,7 @@ pub fn run() {
             // Initialize rate limiters (100 requests per 60 seconds)
             app.manage(RecordingRateLimiter(Arc::new(RateLimiter::new(100, 60))));
             app.manage(commands::LiveDictationState::default());
+            app.manage(meeting::MeetingState::default());
             app.manage(ai_formatting::local::LocalEditorState::default());
             let translator = translation::local::LocalTranslatorState::default();
             tauri::async_runtime::spawn(translation::local::free_when_idle(translator.0.clone()));
@@ -430,6 +432,16 @@ pub fn run() {
             save_export_file,
             clear_error_reports,
             load_error_reports,
+            // Meetings
+            start_meeting,
+            stop_meeting,
+            get_running_meeting,
+            get_meetings,
+            get_meeting,
+            update_meeting,
+            delete_meeting,
+            ask_meeting,
+            summarize_meeting,
             // Usage numbers and feedback
             preview_usage_stats,
             send_feedback,

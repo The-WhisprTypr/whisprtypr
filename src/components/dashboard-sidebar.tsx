@@ -1,18 +1,19 @@
 import { FeedbackDialog } from "@/components/feedback-dialog";
-import { BookText, Cpu, FileAudio, History, LayoutDashboard, MessageSquareHeart, Settings, Sparkles } from "@/components/icons";
+import { BookText, Cpu, FileAudio, Headphones, History, LayoutDashboard, MessageSquareHeart, Settings, Sparkles } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 
 /** "license", "help" and "advanced" are tabs of the settings; the tray and older links use these names. */
 export type Page =
-  | "overview" | "history" | "transcribe" | "models" | "vocabulary" | "ai-formatting" | "settings"
+  | "overview" | "meetings" | "history" | "transcribe" | "models" | "vocabulary" | "ai-formatting" | "settings"
   | "license" | "help" | "advanced";
 
 type Item = { id: Page; label: string; icon: React.ElementType };
 
 const use: Item[] = [
   { id: "overview", label: "Home", icon: LayoutDashboard },
+  { id: "meetings", label: "Meetings", icon: Headphones },
   { id: "history", label: "History", icon: History },
   { id: "transcribe", label: "Files", icon: FileAudio },
 ];

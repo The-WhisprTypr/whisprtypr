@@ -137,6 +137,9 @@ transcribe-rs = { version = "0.3.11", features = ["onnx", "ort-directml"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Which application has the focus
+# The computer's own sound, for meetings. Only this version can hear it on a Mac; the microphone
+# stays with the older one, which is well tried.
+cpal_taps = { package = "cpal-taps", path = "vendor/cpal-taps" }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace"] }
 core-foundation = "0.10"
 

@@ -1,6 +1,7 @@
 pub mod app_state;
 pub mod history;
 pub mod license;
+pub mod meetings;
 pub mod models;
 pub mod models_crud;
 pub mod providers;
@@ -9,6 +10,7 @@ pub mod settings;
 
 use rusqlite::Result;
 
+pub use meetings::Meeting;
 pub use models::*;
 pub use schema::Database;
 

@@ -1,0 +1,70 @@
+# cpal 0.18.2 (github.com/RustAudio/cpal, Apache-2.0), only what a Mac needs. The app uses it to hear
+# the computer's own sound in meetings, next to cpal 0.15 for the microphone. Both as they are would
+# not build: each wants to be the only one to link ALSA on Linux.
+[package]
+name = "cpal-taps"
+version = "0.18.2"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lints.rust]
+unexpected_cfgs = "allow"
+
+[dependencies]
+dasp_sample = "0.11"
+
+[target.'cfg(target_vendor = "apple")'.dependencies.coreaudio-rs]
+version = "0.14.2"
+features = [
+    "core_audio",
+    "audio_toolbox",
+]
+default-features = false
+
+[target.'cfg(target_vendor = "apple")'.dependencies.mach2]
+version = "0.6"
+
+[target.'cfg(target_vendor = "apple")'.dependencies.objc2]
+version = "0.6"
+
+[target.'cfg(target_vendor = "apple")'.dependencies.objc2-audio-toolbox]
+version = "0.3"
+features = [
+    "std",
+    "AUComponent",
+    "AudioUnitProperties",
+]
+default-features = false
+
+[target.'cfg(target_vendor = "apple")'.dependencies.objc2-core-audio]
+version = "0.3"
+features = [
+    "std",
+    "AudioHardware",
+    "AudioHardwareDeprecated",
+    "objc2",
+    "objc2-foundation",
+]
+default-features = false
+
+[target.'cfg(target_vendor = "apple")'.dependencies.objc2-core-audio-types]
+version = "0.3"
+features = [
+    "std",
+    "CoreAudioBaseTypes",
+]
+default-features = false
+
+[target.'cfg(target_vendor = "apple")'.dependencies.objc2-core-foundation]
+version = "0.3.1"
+
+[target.'cfg(target_vendor = "apple")'.dependencies.objc2-foundation]
+version = "0.3"
+features = [
+    "std",
+    "NSArray",
+    "NSString",
+    "NSValue",
+]
+default-features = false

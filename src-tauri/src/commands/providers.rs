@@ -274,6 +274,29 @@ pub async fn test_ai_formatting_connection(
     .map_err(crate::CommandError::Transcription)
 }
 
+/// Ask the AI the user connected, for things the small built-in one cannot do.
+pub(super) async fn ask_ai(db: &crate::database::Database, rules: &str, text: &str) -> CommandResult<String> {
+    let settings = db.get_settings().map_err(crate::CommandError::Database)?;
+    let records = db.get_ai_formatting_providers().map_err(crate::CommandError::Database)?;
+    let usable = |record: &&crate::database::AiFormattingProviderRecord| {
+        ["custom", codex::PROVIDER_ID].contains(&record.id.as_str()) || !record.api_key.trim().is_empty()
+    };
+    let record = records
+        .iter()
+        .filter(usable)
+        .find(|record| record.id == settings.ai_formatting_provider_id)
+        .or_else(|| records.iter().find(usable))
+        .ok_or_else(|| crate::CommandError::Transcription("Connect an AI under AI clean-up first.".to_string()))?;
+    let model = record.custom_model.clone().unwrap_or_default();
+    if record.id == codex::PROVIDER_ID {
+        return codex::format(rules, text, &model).await.map_err(crate::CommandError::Transcription);
+    }
+    let key = crate::cloud_transcription::decrypt_api_key(&record.api_key);
+    crate::ai_formatting::format_text_with_ai(&record.id, &model, &key, record.base_url.as_deref(), rules, text)
+        .await
+        .map_err(crate::CommandError::Transcription)
+}
+
 #[tauri::command]
 pub async fn format_text_with_ai(
     db: State<'_, DbState>,

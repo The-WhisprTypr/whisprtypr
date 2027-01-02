@@ -79,7 +79,7 @@ async fn format_with(program: &Path, system_prompt: &str, text: &str, model: &st
     // An empty folder of its own: nothing of the user's is there to be read.
     let folder = std::env::temp_dir().join(format!("whisprtypr-codex-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&folder).map_err(|e| format!("Codex could not start: {e}"))?;
-    let result = tokio::time::timeout(TIME_LIMIT, run(program, &folder, system_prompt, text, model))
+    let result = tokio::time::timeout(TIME_LIMIT + Duration::from_millis(text.len().min(180_000) as u64), run(program, &folder, system_prompt, text, model))
         .await
         .unwrap_or_else(|_| Err("Codex took too long.".to_string()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -105,7 +105,7 @@ async fn run(program: &Path, folder: &Path, system_prompt: &str, text: &str, mod
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Codex could not start: {e}"))?;
-    let prompt = format!("{system_prompt}\n\nUse no tools and run no commands. The dictated text:\n\n{text}");
+    let prompt = format!("{system_prompt}\n\nUse no tools and run no commands. The text:\n\n{text}");
     if let Some(mut stdin) = child.stdin.take() {
         // A program that gives up early closes the pipe; its message says more than this error.
         let _ = stdin.write_all(prompt.as_bytes()).await;

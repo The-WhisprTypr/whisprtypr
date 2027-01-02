@@ -269,6 +269,32 @@ impl Database {
             [],
         );
 
+        // Meetings, and what was said in them
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meetings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                notes TEXT NOT NULL DEFAULT '',
+                summary TEXT NOT NULL DEFAULT '',
+                questions TEXT NOT NULL DEFAULT '[]'
+            )",
+            [],
+        )?;
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meeting_lines (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meeting_id INTEGER NOT NULL,
+                who TEXT NOT NULL,
+                start_ms INTEGER NOT NULL,
+                end_ms INTEGER NOT NULL,
+                text TEXT NOT NULL
+            )",
+            [],
+        )?;
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_meeting_lines ON meeting_lines(meeting_id, start_ms)", [])?;
+
         // License table
         conn.execute(
             "CREATE TABLE IF NOT EXISTS license (
@@ -379,6 +405,8 @@ impl Database {
                 "settings",
                 "app_state",
                 "transcription_history",
+                "meetings",
+                "meeting_lines",
                 "cloud_providers",
                 "ai_formatting_providers",
             ] {
