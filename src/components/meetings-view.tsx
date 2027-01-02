@@ -172,7 +172,7 @@ function MeetingPage({ id, running, onEnded, onBack, onNavigate }: { id: number;
   const [lines, setLines] = useState<MeetingLine[]>([]);
   const [hearing, setHearing] = useState<Record<Who, string>>({ you: "", others: "" });
   const [side, setSide] = useState<Side>("transcript");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(running?.not_heard ? `Only your microphone is heard. ${running.not_heard}` : null);
   const [busy, setBusy] = useState<"end" | "summary" | null>(null);
   const shownTitle = useRef("");
   const began = useRef(running ? Date.now() - running.elapsed_ms : 0);
@@ -281,7 +281,7 @@ function MeetingPage({ id, running, onEnded, onBack, onNavigate }: { id: number;
         <div className="min-w-0 flex-1">
           <input value={meeting.title} onChange={(e) => write({ title: e.target.value })} aria-label="Title" className="w-full truncate rounded-md bg-transparent px-1 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-ink outline-none focus:bg-canvas-soft" />
           <p className="px-1 text-[12px] leading-4 text-body-muted">
-            {live ? <Listening began={began.current} alone={!running.hears_others} /> : `${dayOf(meeting.started_at)}, ${clock(meeting.started_at)}, ${timer(meeting.duration_ms)}`}
+            {live ? <Listening began={began.current} alone={running.not_heard !== null} /> : `${dayOf(meeting.started_at)}, ${clock(meeting.started_at)}, ${timer(meeting.duration_ms)}`}
           </p>
         </div>
         {live ? (

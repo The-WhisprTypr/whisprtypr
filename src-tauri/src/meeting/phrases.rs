@@ -49,6 +49,11 @@ impl Phrases {
         }
     }
 
+    /// Time without any sound. Whatever was heard before has to be taken out first.
+    pub fn skip(&mut self, samples: usize) {
+        self.start += samples;
+    }
+
     fn is_speech(&self, level: f32) -> bool {
         level > (self.noise * 3.0).clamp(0.0015, 0.02)
     }

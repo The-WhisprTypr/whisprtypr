@@ -8,12 +8,13 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub struct RunningMeeting {
     id: i64,
     elapsed_ms: u64,
-    hears_others: bool,
+    /// Why only the microphone is heard, if so.
+    not_heard: Option<String>,
 }
 
 impl From<&Running> for RunningMeeting {
     fn from(running: &Running) -> Self {
-        Self { id: running.id, elapsed_ms: running.started.elapsed().as_millis() as u64, hears_others: running.hears_others }
+        Self { id: running.id, elapsed_ms: running.started.elapsed().as_millis() as u64, not_heard: running.not_heard.clone() }
     }
 }
 

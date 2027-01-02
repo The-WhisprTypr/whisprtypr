@@ -27,6 +27,7 @@ const LOST_AFTER: Duration = Duration::from_secs(4);
 const LOOK_EVERY: Duration = Duration::from_secs(4);
 /// Sound arrives a little late. Less than this is not a gap.
 const LATE: usize = TARGET_SAMPLE_RATE as usize;
+const ASLEEP: usize = 30 * TARGET_SAMPLE_RATE as usize;
 
 pub struct Source {
     pub who: Who,
@@ -63,18 +64,24 @@ impl Source {
 
     /// New sound. Gaps are filled with silence, so that both sources keep the same time: some
     /// systems send nothing at all while nothing plays.
-    pub fn take(&mut self) -> Vec<f32> {
+    ///
+    /// The second value is a longer time without sound, in samples: the computer slept.
+    pub fn take(&mut self) -> (Vec<f32>, usize) {
         let mut new = std::mem::take(&mut *self.stream.samples.lock().unwrap_or_else(|e| e.into_inner()));
         if !new.is_empty() {
             self.heard = Instant::now();
         }
         let due = (self.started.elapsed().as_secs_f64() * f64::from(TARGET_SAMPLE_RATE)) as usize;
         let have = self.given + new.len();
+        if have + ASLEEP < due {
+            self.given = due - LATE;
+            return (new, due - LATE - have);
+        }
         if have + LATE < due {
             new.resize(new.len() + due - LATE - have, 0.0);
         }
         self.given += new.len();
-        new
+        (new, 0)
     }
 
     /// Goes on with another device if this one is gone, such as headphones that were taken off.

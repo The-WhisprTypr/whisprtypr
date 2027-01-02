@@ -9,7 +9,7 @@ export interface Meeting {
   questions: string;
 }
 export interface Question { question: string; answer: string }
-export interface RunningMeeting { id: number; elapsed_ms: number; hears_others: boolean }
+export interface RunningMeeting { id: number; elapsed_ms: number; /** Why only the microphone is heard, if so. */ not_heard: string | null }
 export type MeetingNews =
   | { kind: "line"; meeting: number; line: MeetingLine }
   | { kind: "gone"; meeting: number; id: number }

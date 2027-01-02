@@ -47,8 +47,8 @@ pub enum News {
 pub struct Running {
     pub id: i64,
     pub started: Instant,
-    /// Whether the computer's sound is heard too, not only the microphone.
-    pub hears_others: bool,
+    /// Why the computer's sound is not heard, only the microphone.
+    pub not_heard: Option<String>,
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -68,13 +68,10 @@ impl Running {
     ) -> Result<Self, String> {
         let started = Instant::now();
         let mut sources = vec![Source::open(Who::You, microphone, started)?];
-        let mut hears_others = true;
+        let mut not_heard = None;
         match Source::open(Who::Others, None, started) {
             Ok(source) => sources.push(source),
-            Err(e) => {
-                hears_others = false;
-                tell(News::Problem { meeting: id, text: e });
-            }
+            Err(e) => not_heard = Some(e),
         }
         let stop = Arc::new(AtomicBool::new(false));
         let thread = std::thread::spawn({
@@ -85,11 +82,13 @@ impl Running {
                 loop {
                     let over = stop.load(Ordering::SeqCst);
                     for (source, phrases) in &mut tracks {
-                        phrases.push(&source.take());
+                        let (sound, asleep) = source.take();
+                        phrases.push(&sound);
                         source.look_after();
-                        while let Some(phrase) = phrases.next(over) {
+                        while let Some(phrase) = phrases.next(over || asleep > 0) {
                             scribe.write(source.who, phrase);
                         }
+                        phrases.skip(asleep);
                         if !over && scribe.is_fast() {
                             if let Some(audio) = phrases.peek() {
                                 scribe.hear(source.who, audio);
@@ -105,7 +104,7 @@ impl Running {
                 (scribe.tell)(News::Ended { meeting: id });
             }
         });
-        Ok(Self { id, started, hears_others, stop, thread: Some(thread) })
+        Ok(Self { id, started, not_heard, stop, thread: Some(thread) })
     }
 
     /// Writes down the last words, which can take a moment.
