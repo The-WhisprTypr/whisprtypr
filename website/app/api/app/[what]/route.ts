@@ -2,8 +2,6 @@
  * The desktop app sends two things here: anonymous usage numbers, once the user has said yes, and
  * feedback. They are passed on to the database in db/app.sql. The app knows only this address, so
  * the storage can change without a new version of the app.
- *
- * APP_DB_URL is the address of the Supabase project and APP_DB_KEY its publishable key.
  */
 const MAX_BYTES = 20_000;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

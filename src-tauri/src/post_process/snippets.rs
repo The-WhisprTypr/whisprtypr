@@ -70,7 +70,7 @@ mod tests {
 
     fn snippets() -> Vec<Snippet> {
         [
-            ("insert signature", "Best regards,\nShejan"),
+            ("insert signature", "Best regards,\nAnna"),
             ("insert signature short", "S."),
             ("my address", "12 Station Road"),
             ("ঠিকানা দাও", "নওগাঁ"),
@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn phrases_become_the_saved_text() {
-        assert_eq!(split("Thanks for your help. Insert signature.", &snippets()), [text("Thanks for your help."), saved("Best regards,\nShejan")]);
+        assert_eq!(split("Thanks for your help. Insert signature.", &snippets()), [text("Thanks for your help."), saved("Best regards,\nAnna")]);
         assert_eq!(split("Send it to my address please", &snippets()), [text("Send it to"), saved("12 Station Road"), text("please")]);
         assert_eq!(split("insert, signature short", &snippets()), [saved("S.")]);
         assert_eq!(split("ঠিকানা দাও।", &snippets()), [saved("নওগাঁ")]);

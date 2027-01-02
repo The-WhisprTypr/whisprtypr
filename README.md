@@ -28,7 +28,7 @@ Press a key, talk, and the words appear where your cursor is: in an email, a cha
 | **macOS** 13.4 or newer | [Download](https://www.whisprtypr.app/download) the disk image. After the warning, go to **System Settings, Privacy & Security** and choose **Open Anyway** |
 | **Linux** with glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40 or newer | [Download](https://www.whisprtypr.app/download) the `.deb` or the AppImage. Typing into other apps needs an X11 session |
 
-The warnings appear because we do not pay Microsoft and Apple for certificates yet. Each release has a `SHA256SUMS.txt` to check your download. Step by step: [Windows](https://www.whisprtypr.app/help/install-on-windows), [Mac](https://www.whisprtypr.app/help/install-on-mac), [Linux](https://www.whisprtypr.app/help/install-on-linux).
+The warnings appear because the installers are not signed with a Microsoft or Apple certificate yet. Each release has a `SHA256SUMS.txt` to check your download. Step by step: [Windows](https://www.whisprtypr.app/help/install-on-windows), [Mac](https://www.whisprtypr.app/help/install-on-mac), [Linux](https://www.whisprtypr.app/help/install-on-linux).
 
 ## What it does
 
@@ -51,20 +51,13 @@ The warnings appear because we do not pay Microsoft and Apple for certificates y
 
 The code of the Pro features is here too. You may build it yourself; buying it gets you ready-made installers with updates, and pays for the work.
 
-## What leaves your computer
+## Your privacy
 
-| When | What is sent |
-|---|---|
-| You dictate with a model on your computer | Nothing |
-| You use the built-in AI, or translate on your computer | Nothing. The models are downloaded once |
-| You write down a meeting | Nothing, and the sound is not saved. If you ask for a summary or an answer, the transcript and your notes go to the AI you connected |
-| You choose a cloud model | Your recording, to the provider you chose |
-| You connect an AI for clean-up | Your text, to that provider |
-| You translate online | Your text, to [MyMemory](https://mymemory.translated.net) |
-| You activate a licence, and now and then after | The key and the name of your computer, to Creem. Without the internet it works for 30 days |
-| The app breaks | What broke, the version and your system, to Sentry. No sound and no text. Can be switched off under Settings, App |
-| You said yes to usage numbers | A random number, the version, your system, your plan, the speech model and which features are on. Turning it off deletes them |
-| You send feedback | What you wrote, with the version and your system |
+With a speech model on your computer, **your voice and your words never leave it.** There is no account. The sound of a meeting is never saved.
+
+Some features use the internet, such as cloud models, online translation, or an AI you connect yourself. They are off until you turn them on, and the app says what is sent and to whom. Usage numbers are anonymous and only sent if you say yes. Error reports hold no sound and no text, and you can switch them off.
+
+The [privacy policy](https://www.whisprtypr.app/privacy-policy) has the whole list, and the code is here to check it.
 
 ## Build it yourself
 

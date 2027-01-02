@@ -346,7 +346,7 @@ mod tests {
     #[test]
     fn names_and_terms_are_left_alone() {
         for text in [
-            "Shejan Mahamud lives in Dhaka.",
+            "Siobhan Kowalczyk lives in Utrecht.",
             "I pushed the Whisprtypr build to Supabase and Vercel.",
             "Ask Rahim and Karim about the Padma Bridge.",
             "We use Tauri with Zustand and Vite.",
