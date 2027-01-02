@@ -1,166 +1,97 @@
-# Whisprtypr
+<p align="center"><img src="website/public/logo.png" alt="" width="88"></p>
+<h1 align="center">Whisprtypr</h1>
+<p align="center">Talk, and it types. In every app, on your own computer.</p>
 
-> Speak at the speed of thought.
+<p align="center">
+  <a href="https://github.com/The-WhisprTypr/whisprtypr/releases/latest"><img src="https://img.shields.io/github/v/release/The-WhisprTypr/whisprtypr?label=release&color=ff4f00" alt="Latest release"></a>
+  <a href="https://github.com/The-WhisprTypr/whisprtypr/actions/workflows/ci.yml"><img src="https://github.com/The-WhisprTypr/whisprtypr/actions/workflows/ci.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
+</p>
 
-Open-source, local-first voice typing for your desktop.
+<p align="center">
+  <a href="https://www.whisprtypr.app/download">Download</a> ·
+  <a href="https://www.whisprtypr.app/help">Help</a> ·
+  <a href="https://github.com/The-WhisprTypr/whisprtypr/discussions">Discussions</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-[![Latest Release](https://img.shields.io/github/v/release/The-Whisprtypr/whisprtypr?label=Release)](https://github.com/The-Whisprtypr/whisprtypr/releases/latest)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
+![The home page of Whisprtypr: press Alt, Shift and D, and talk](docs/images/home.png)
 
-**Hold a hotkey. Speak naturally. Release.** Your words are transcribed, cleaned up, and inserted directly where your cursor is. No switching windows. No breaking your flow. Just speak.
+Press a key, talk, and the words appear where your cursor is: in an email, a chat, a document or your code editor. The speech model runs on your computer, so it works without the internet and your voice stays with you. Windows, macOS and Linux.
 
-[Download](https://whisprtypr.app) · [Documentation](https://github.com/The-Whisprtypr/whisprtypr/blob/main/README.md) · [Report a Bug](https://github.com/The-Whisprtypr/whisprtypr/issues/new?template=bug_report.yml) · [Contribute](CONTRIBUTING.md)
+## Install
 
----
+| System | |
+|---|---|
+| **Windows** 10 (build 19041) or 11, 64-bit | [Download](https://www.whisprtypr.app/download) the installer. At the warning, choose **More info**, then **Run anyway** |
+| **macOS** 13.4 or newer | [Download](https://www.whisprtypr.app/download) the disk image. After the warning, go to **System Settings, Privacy & Security** and choose **Open Anyway** |
+| **Linux** with glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40 or newer | [Download](https://www.whisprtypr.app/download) the `.deb` or the AppImage. Typing into other apps needs an X11 session |
 
-## Features
+The warnings appear because the installers are not signed with a Microsoft or Apple certificate yet. Each release has a `SHA256SUMS.txt` to check your download. Step by step: [Windows](https://www.whisprtypr.app/help/install-on-windows), [Mac](https://www.whisprtypr.app/help/install-on-mac), [Linux](https://www.whisprtypr.app/help/install-on-linux).
 
-- **Dictate anywhere** — global hotkeys, push-to-talk, toggle recording, and automatic insertion at the active cursor.
-- **Local transcription** — Parakeet, TinyASR, Cohere Transcribe, Cohere 2 Nano, Nemotron 3.5, Qwen3-ASR and Whisper Large as downloadable models. No audio leaves your device by default.
-- **Meetings** — a live transcript of both sides of a call, your notes, questions while it goes on, and a summary with action items. No bot joins, and the sound is not saved.
-- **Live translation** — speak one language, type another, sentence by sentence, offline.
-- **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
-- **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
-- **AI clean-up without a key** — a built-in model tidies your text on your own computer, or use the Codex plan you already have.
-- **AI clean-up with your key** — OpenAI, Anthropic, Gemini, DeepSeek, or a custom OpenAI-compatible endpoint.
-- **Adapts to the app** — a style of its own for chat, AI assistants, code editors and email.
-- **Snippets** — say "insert signature" and the whole signature is typed.
-- **Spoken punctuation** — in English, German, French, Spanish, Italian, Portuguese, Dutch, Polish and Russian. Off by default.
-- **Preview while speaking** — the recording pill shows your words before they are typed. Off by default.
-- **Custom vocabulary** — define domain-specific terms that local models consistently mangle, and have them replaced automatically.
-- **File transcription** — transcribe audio and video files with local or cloud-based engines.
-- **Transcript history** — search, filter, copy, or save.
-- **Voice commands** — say "undo that", "select all" or "press enter" on its own to use the keyboard hands-free. Off by default.
-- **Code dictation** — spoken casing, symbols, functions and file names for programming. Off by default.
-- **Desktop integration** — system tray, background-ready, launch on startup, and recording overlays.
-- **In-app updates** — background update checking with signed and verified installations.
-- **Cross-platform** — Windows, macOS, and Linux desktop support.
+## What it does
 
-## Free and Pro
+**Free, without a time or word limit**
 
-Dictation with TinyASR is free, in 75 languages, without a time or word limit. Pro adds the other models, type while speaking, preview while speaking, meetings, file transcription, voice commands, code dictation, translation, AI formatting and cloud models. It is [paid once](https://whisprtypr.app/pricing). The first 7 days include everything.
+- Dictation in every app, offline, in 75 languages
+- Your own names and words, and snippets: say "insert signature" and it is typed
+- "Um" and repeated words are left out, English grammar is checked, punctuation can be spoken in nine languages
+- A searchable history, on your computer
 
-## Quick Start
+**Pro, [paid once](https://www.whisprtypr.app/pricing), with 7 days to try**
 
-1. Download and install Whisprtypr for your platform.
-2. Launch the app and choose a transcription model (local or cloud).
-3. Set your recording hotkey in **Settings → Dictation**.
-4. Place your cursor in any text field.
-5. Press the shortcut, speak, and release.
-6. Whisprtypr inserts the transcript at your cursor and stores it in local history.
+- **Live typing:** words appear while you speak
+- **Meetings:** a live transcript of both sides of a call, your notes, answers while it goes on, and a summary. No bot joins
+- **Live translation:** speak one language, type another, offline
+- Larger speech models, recordings and videos to text, voice commands, code dictation
+- AI clean-up with a built-in model, or with your own key, Codex or Ollama
 
-## Privacy and Data Flow
+![A meeting in Whisprtypr, with notes on the left and the summary on the right](docs/images/meeting.png)
 
-Whisprtypr is offline-first. The selected mode determines what leaves your computer:
+The code of the Pro features is here too. You may build it yourself; buying it gets you ready-made installers with updates, and pays for the work.
 
-| Mode | Data Flow |
-|------|-----------|
-| Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
-| Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
-| Meetings | The transcript is made and kept on your computer. The sound is not saved. If you ask for a summary or an answer, the transcript and your notes go to the AI you connected. |
-| Translation on this computer | Nothing leaves your computer. The model is downloaded once. |
-| Translation online | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Only if you choose it. |
-| Built-in AI clean-up | Nothing leaves your computer. The model is downloaded once. |
-| AI clean-up with Codex or your key | Transcript is sent to that provider for rewriting. |
-| Licence | Your key and the name of your computer are sent to Creem when you activate it and now and then after. Without the internet it works for 30 days. |
-| Error reports | What broke, the app version and your system, to Sentry. No audio or transcripts. On at first; switch them off under Settings, App. |
-| Usage numbers | Only if you say yes: a random number, the version, your system, your plan, the speech model and which features are on, once a day to whisprtypr.app. Turning it off deletes them. |
-| Feedback | What you write, when you press Send, with the app version and your system. |
+## Your privacy
 
-## Installation
+With a speech model on your computer, **your voice and your words never leave it.** There is no account. The sound of a meeting is never saved.
 
-### macOS
+Some features use the internet, such as cloud models, online translation, or an AI you connect yourself. They are off until you turn them on, and the app says what is sent and to whom. Usage numbers are anonymous and only sent if you say yes. Error reports hold no sound and no text, and you can switch them off.
 
-Requirements: macOS 13.4 or later, microphone permission, and Accessibility permission for cursor insertion.
+The [privacy policy](https://www.whisprtypr.app/privacy-policy) has the whole list, and the code is here to check it.
 
-1. Download the latest macOS package from [Releases](https://whisprtypr.app).
-2. Open the DMG and drag Whisprtypr to Applications.
-3. Open Whisprtypr. If macOS says it was not opened, click **Done**, go to **System Settings → Privacy & Security**, and click **Open Anyway**. This is needed once, because the app is not notarised by Apple yet.
-4. Grant the requested permissions and download a transcription model.
-5. Set your hotkey and start dictating.
+## Build it yourself
 
-### Windows
-
-Requirements: 64-bit Windows 10 build 19041 or later, or Windows 11.
-
-1. Download the latest Windows installer from [Releases](https://whisprtypr.app).
-2. Run the installer and complete the setup wizard.
-3. Choose a model, set hotkeys, and grant microphone access.
-4. Press the recording hotkey and speak.
-
-> **Note:** Whisprtypr is not yet signed with a Windows code-signing certificate. Windows may show an "Unknown publisher" warning. Click **More info** → **Run anyway** to continue.
-
-### Linux
-
-1. Download the latest AppImage, DEB, or RPM from [Releases](https://whisprtypr.app).
-2. **AppImage:** `chmod +x Whisprtypr_*.AppImage` then `./Whisprtypr_*.AppImage`
-3. **DEB:** `sudo apt install ./whisprtypr_*.deb`
-4. **RPM:** `sudo dnf install ./whisprtypr-*.rpm`
-5. Complete the setup wizard and start dictating.
-
-> **Note:** PulseAudio or ALSA is required for microphone access on Linux.
-
-## Architecture
-
-| Layer | Technology |
-|-------|-----------|
-| Desktop shell | Tauri v2 (windowing, menus, updater, permissions, packaging) |
-| Frontend | React 19, TypeScript, Tailwind CSS |
-| Backend | Rust (audio recording, transcription orchestration, hotkeys, history, cursor insertion) |
-| Linux | Ubuntu 24.04, Debian 13, Fedora 40 or newer (glibc 2.39) |
-| Local engines | Parakeet v2, v3 and [Ultra](https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8); Nemotron 3.5; Cohere 2 Nano; [TinyASR](https://github.com/dkaraush/tinyasr) (75 languages); Cohere Transcribe; Qwen3-ASR 0.6B and 1.7B; Whisper Large v3 and v3 Turbo |
-| Translation | [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) by Tencent (Apache 2.0), as a 4-bit [ONNX export](https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX), on ONNX Runtime |
-| Cloud engines | Groq, OpenAI, Deepgram, Mistral |
-
-## Build from Source
-
-Prerequisites:
-
-- Node.js LTS and pnpm
-- Rust stable toolchain
-- Tauri v2 platform prerequisites for your operating system
+With [Node.js](https://nodejs.org), [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and the packages for your system from [CONTRIBUTING.md](CONTRIBUTING.md#run-the-app):
 
 ```sh
-git clone https://github.com/The-Whisprtypr/whisprtypr.git
+git clone https://github.com/The-WhisprTypr/whisprtypr.git
 cd whisprtypr
 pnpm install
-cd src-tauri
-cargo build
+pnpm tauri:dev
 ```
 
-Useful checks:
+It is a [Tauri](https://tauri.app) app: React and TypeScript for the screens, Rust for sound, speech and typing. [Where things are](CONTRIBUTING.md#where-things-are) explains the folders.
 
-```sh
-pnpm run typecheck
-cd src-tauri && cargo test -j 1
-```
+## Help, and helping
 
-## How It Works
+- Something does not work: [help pages](https://www.whisprtypr.app/help), then a [bug report](https://github.com/The-WhisprTypr/whisprtypr/issues/new?template=bug_report.yml)
+- A question or an idea: [Discussions](https://github.com/The-WhisprTypr/whisprtypr/discussions)
+- A security problem: [privately, please](SECURITY.md)
+- You want to take part: [CONTRIBUTING.md](CONTRIBUTING.md)
 
-1. **Record** with push-to-talk or toggle mode.
-2. **Transcribe** speech into text with your selected model.
-3. **Clean up** the output with optional post-processing.
-4. **Insert or copy** the result into your current workflow.
-5. **Reuse** through searchable local history.
+## Licence and credits
 
-## Who It Is For
+Whisprtypr is free software under the [GNU Affero General Public License v3.0](LICENSE). Libraries in `src-tauri/vendor` keep [their own licences](src-tauri/vendor/README.md).
 
-- Writers capturing ideas quickly
-- Developers dictating notes, paths, commands, and technical text
-- Professionals replying to messages and drafting documents
-- Support and operations teams handling repetitive text entry
-- Privacy-conscious users who prefer local-first tools
+The speech and language models are not in this repository. The app downloads them when you ask for one, and they keep their own licences. Some were converted to ONNX and made smaller.
 
-## Contributing and Support
-
-- Report reproducible bugs through [GitHub Issues](https://github.com/The-Whisprtypr/whisprtypr/issues).
-- Review existing issues and pull requests before starting overlapping work.
-- Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) before opening an issue or pull request.
-
-## License
-
-Whisprtypr is licensed under the [GNU Affero General Public License v3.0](LICENSE).
-
-The speech and language models are not part of this repository. The app downloads them when you ask for one, and they keep their own licences. Among them: Parakeet v2 and v3 by NVIDIA (CC BY 4.0), Parakeet Ultra by Moondream, trained further from NVIDIA's Parakeet v3 (CC BY 4.0), Nemotron 3.5 by NVIDIA (OpenMDW 1.1), Cohere Transcribe and Cohere 2 Nano by Cohere (Apache 2.0), and Hy-MT3 by Tencent (Apache 2.0). Some were converted to ONNX and made smaller.
-
-This repository includes vendored third-party code under `src-tauri/vendor/`. Those components keep their own upstream license files where provided.
+| Model | By | Licence |
+|---|---|---|
+| [TinyASR](https://github.com/dkaraush/tinyasr) | Telegram | Apache 2.0 |
+| [Parakeet v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) and [v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | NVIDIA | CC BY 4.0 |
+| [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra), trained further from Parakeet v3 | Moondream | CC BY 4.0 |
+| [Nemotron 3.5](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) | NVIDIA | OpenMDW 1.1 |
+| [Cohere Transcribe](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026) and [Cohere 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) | Cohere | Apache 2.0 |
+| Qwen3-ASR 0.6B and 1.7B, Qwen3 0.6B (built-in AI) | Alibaba | Apache 2.0 |
+| Whisper Large v3, Whisper Large v3 Turbo | OpenAI | Apache 2.0, MIT |
+| [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (translation) | Tencent | Apache 2.0 |

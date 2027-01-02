@@ -1,6 +1,6 @@
--- Storage for anonymous usage numbers and feedback (Supabase). Run once in a new project.
--- The website calls the three functions below with the publishable key. Nobody can read or
--- change the tables with that key.
+-- Everything the app can send us: anonymous usage numbers, if somebody said yes, and feedback they wrote.
+-- https://www.whisprtypr.app/privacy-policy. The website can add to it and delete from it. Only the
+-- maintainers can read it.
 
 create schema if not exists app;
 
@@ -36,7 +36,6 @@ alter table app.feedback enable row level security;
 create function public.app_ping(ping jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  -- Somebody could send made-up computers. This keeps the table from growing without end.
   if (select count(*) from app.days where day = (now() at time zone 'utc')::date) > 50000 then
     raise exception 'too many today';
   end if;
@@ -74,10 +73,11 @@ do $$ begin
   grant execute on function public.app_ping(jsonb), public.app_forget(uuid), public.app_feedback(jsonb) to anon;
 exception when undefined_object then null; end $$;
 
--- Numbers older than 13 months are deleted, as the privacy page says. Needs the pg_cron extension:
--- select cron.schedule('app-old-days', '17 3 * * *', $$delete from app.days where day < now() - interval '13 months'$$);
+-- Numbers older than 13 months are deleted.
+create extension if not exists pg_cron;
+select cron.schedule('app-old-days', '17 3 * * *', $$delete from app.days where day < now() - interval '13 months'$$);
 
--- What to look at: one row per day.
+-- How many people use the app, one row per day.
 create view app.overview with (security_invoker = true) as
 select
   day,

@@ -1,6 +1,6 @@
 {
   "name": "whisprtypr",
-  "private": false,
+  "private": true,
   "version": "1.4.0",
   "description": "Open-source desktop dictation app that turns your voice into text at your cursor",
   "author": "The Whisprtypr Team",
@@ -27,8 +27,7 @@
     "test:rust": "cd src-tauri && cargo test -j 1",
     "test:backend": "cd src-tauri && cargo test --tests -j 1",
     "check": "pnpm run typecheck && pnpm run test:rust",
-    "clean": "rm -rf dist src-tauri/target",
-    "build:production": "bash scripts/build-production.sh"
+    "clean": "rm -rf dist src-tauri/target"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

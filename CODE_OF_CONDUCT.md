@@ -24,7 +24,7 @@ We want Whisprtypr to be a welcoming, respectful project for contributors and us
 
 Maintainers may remove comments, close issues, reject contributions, or block participants who violate this code of conduct.
 
-To report a concern, open a private security advisory when appropriate or contact the maintainers through the repository owner profile. Reports will be handled with care and confidentiality where possible.
+To report a concern, write to hello@whisprtypr.app. Reports will be handled with care and confidentiality where possible.
 
 ## Attribution
 

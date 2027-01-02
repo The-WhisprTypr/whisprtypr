@@ -1,10 +1,10 @@
 # Support
 
-Whisprtypr support happens through GitHub.
+Start with the [help pages](https://www.whisprtypr.app/help). They cover installing, choosing a model, and what to do when nothing is typed.
 
 ## Questions
 
-Use GitHub Discussions if they are enabled. If not, open an issue and choose the closest template.
+Ask in [Discussions](https://github.com/The-WhisprTypr/whisprtypr/discussions). For licences and payments, write to hello@whisprtypr.app.
 
 ## Bugs
 
