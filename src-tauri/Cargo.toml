@@ -107,6 +107,8 @@ qwen3-asr = { path = "vendor/qwen3-asr", default-features = false }
 tinyasr = { path = "vendor/tinyasr" }
 flate2 = "1"
 # The built-in AI reads text with this; the speech models bring the same version.
+# Sound features for Nemotron; transcribe-rs brings the same version.
+rustfft = "6"
 tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
 # Not `copy-dylibs`: it copies into a folder that Cargo 1.101 no longer creates.
 ort = { path = "vendor/ort", default-features = false, features = ["std", "ndarray", "tracing", "download-binaries", "tls-native", "api-23"] }

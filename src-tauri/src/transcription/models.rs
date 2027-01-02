@@ -25,11 +25,28 @@ pub const LOCAL_MODEL_IDS: &[&str] = &[
     "qwen3-asr-0.6b",
     "qwen3-asr-1.7b",
     "cohere-transcribe",
+    "parakeet-ultra",
+    "nemotron-streaming",
+    "cohere-nano",
     "tinyasr",
 ];
 
 /// Checksums of files that do not come from the makers of the model themselves.
-pub fn get_file_sha256(filename: &str) -> Option<&'static str> {
+pub fn get_file_sha256(model_id: &str, filename: &str) -> Option<&'static str> {
+    let known = match (model_id, filename) {
+        ("parakeet-ultra", "encoder-model.onnx") => "4f04458dbde6d477c578de713e378243434b5ec86b17685a286228ce135a030f",
+        ("parakeet-ultra", "encoder-model.onnx.data") => "b7520ea8b7d6f590553e219e0b45effe3a209f1198042db080ad87de08a4afc1",
+        ("parakeet-ultra", "decoder_joint-model.onnx") => "ab92b80a47ed601b277584827fffcc465fd3bc1187593568aeeaa05ed70ff710",
+        ("parakeet-ultra", "decoder_joint-model.onnx.data") => "5d6873a9bf49b704270a3e3dcc6c71090e1edd3248c6499b5d3cadd9f23dbcec",
+        ("cohere-nano", "encoder.int8.onnx") => "a7bf5e6085f3f5632df21be88cccf7a3f92925bfa94bbed58c885e35c49c23c3",
+        ("cohere-nano", "decoder.int8.onnx") => "013ebab689270a6469244993c0340cab2bf4458bcfb35ffa6fb1e50c46e8a2bb",
+        ("nemotron-streaming", "encoder.int8.onnx") => "561818bf1e3d72fbaa99a05fa0c13341b4d72c4503963e74089a70f6d3aeb066",
+        ("nemotron-streaming", "decoder_joint.int8.onnx") => "7fe1a8c2e247b55bbb8ca917ef64cf60227909c6fe63be2da7ea6fc3858d6a69",
+        _ => "",
+    };
+    if !known.is_empty() {
+        return Some(known);
+    }
     match filename {
         // The built-in AI; the only file with this name.
         "model.onnx" => Some("d93222c672992a398eeea3a4a1ca025738efd9a18ba5f1691419ff8ae23a8e75"),
@@ -57,6 +74,7 @@ pub fn get_directory_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
         .or_else(|| get_cohere_files(model_id))
         .or_else(|| get_editor_files(model_id))
         .or_else(|| get_translator_files(model_id))
+        .or_else(|| get_new_model_files(model_id))
 }
 
 /// Size of the big files of such a model, to notice a download that was cut off.
@@ -64,6 +82,9 @@ pub fn get_weight_sizes(model_id: &str) -> &'static [(&'static str, u64)] {
     match model_id {
         crate::ai_formatting::local::MODEL_ID => &[("model.onnx", 617_687_478)],
         crate::translation::local::MODEL_ID => &[(crate::translation::local::WEIGHTS_DATA, 1_254_087_168)],
+        "parakeet-ultra" => &[("encoder-model.onnx.data", 727_875_584), ("decoder_joint-model.onnx.data", 72_514_072)],
+        "cohere-nano" => &[("encoder.int8.onnx", 371_901_828), ("decoder.int8.onnx", 142_853_817)],
+        "nemotron-streaming" => &[("encoder.int8.onnx", 657_572_066), ("decoder_joint.int8.onnx", 24_483_962)],
         "qwen3-asr-0.6b" => &[("model.safetensors", 1_800_000_000)],
         "qwen3-asr-1.7b" => &[
             ("model-00001-of-00002.safetensors", 4_220_320_824),
@@ -262,6 +283,36 @@ pub fn get_qwen3_asr_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     }
 }
 
+/// Models new in 1.4, each fixed to one revision.
+pub fn get_new_model_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
+    // Parakeet v3, trained further by Moondream (CC BY 4.0). Same layout as v3.
+    // Not one of the int8 copies: with our ONNX Runtime those write nonsense now and then.
+    const PARAKEET_ULTRA: &[ParakeetFile] = &[
+        ParakeetFile { filename: "encoder-model.onnx", url: "https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8/resolve/b3427e74f45d5831eec15488cce066d3009961c3/encoder-model.onnx" },
+        ParakeetFile { filename: "encoder-model.onnx.data", url: "https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8/resolve/b3427e74f45d5831eec15488cce066d3009961c3/encoder-model.onnx.data" },
+        ParakeetFile { filename: "decoder_joint-model.onnx", url: "https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8/resolve/b3427e74f45d5831eec15488cce066d3009961c3/decoder_joint-model.onnx" },
+        ParakeetFile { filename: "decoder_joint-model.onnx.data", url: "https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8/resolve/b3427e74f45d5831eec15488cce066d3009961c3/decoder_joint-model.onnx.data" },
+        ParakeetFile { filename: "vocab.txt", url: "https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8/resolve/b3427e74f45d5831eec15488cce066d3009961c3/vocab.txt" },
+        ParakeetFile { filename: "nemo128.onnx", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/nemo128.onnx" },
+    ];
+    const COHERE_NANO: &[ParakeetFile] = &[
+        ParakeetFile { filename: "encoder.int8.onnx", url: "https://huggingface.co/joeleaver/cohere-transcribe-2-nano-onnx/resolve/ba0b7503db39af2e3583c89851acc724979fa528/encoder.int8.onnx" },
+        ParakeetFile { filename: "decoder.int8.onnx", url: "https://huggingface.co/joeleaver/cohere-transcribe-2-nano-onnx/resolve/ba0b7503db39af2e3583c89851acc724979fa528/decoder.int8.onnx" },
+        ParakeetFile { filename: "vocab.txt", url: "https://huggingface.co/joeleaver/cohere-transcribe-2-nano-onnx/resolve/ba0b7503db39af2e3583c89851acc724979fa528/vocab.txt" },
+    ];
+    const NEMOTRON: &[ParakeetFile] = &[
+        ParakeetFile { filename: "encoder.int8.onnx", url: "https://huggingface.co/Gimics/nemotron-3.5-asr-streaming-0.6b-onnx-int8/resolve/65bc96f9ae5d365340a30cbc738fefdd4a791737/encoder.int8.onnx" },
+        ParakeetFile { filename: "decoder_joint.int8.onnx", url: "https://huggingface.co/Gimics/nemotron-3.5-asr-streaming-0.6b-onnx-int8/resolve/65bc96f9ae5d365340a30cbc738fefdd4a791737/decoder_joint.int8.onnx" },
+        ParakeetFile { filename: "tokenizer.model", url: "https://huggingface.co/Gimics/nemotron-3.5-asr-streaming-0.6b-onnx-int8/resolve/65bc96f9ae5d365340a30cbc738fefdd4a791737/tokenizer.model" },
+    ];
+    match model_id {
+        "parakeet-ultra" => Some(PARAKEET_ULTRA),
+        "cohere-nano" => Some(COHERE_NANO),
+        "nemotron-streaming" => Some(NEMOTRON),
+        _ => None,
+    }
+}
+
 /// The built-in AI for clean-up. It is no speech model, so it is not in `LOCAL_MODEL_IDS`.
 pub fn get_editor_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     const EDITOR_FILES: &[ParakeetFile] = &[
@@ -320,7 +371,7 @@ pub fn get_cohere_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
 
 pub fn get_model_filename(model_id: &str) -> String {
     match model_id {
-        "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" | crate::ai_formatting::local::MODEL_ID | crate::translation::local::MODEL_ID => model_id.to_string(),
+        "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" | "parakeet-ultra" | "cohere-nano" | "nemotron-streaming" | crate::ai_formatting::local::MODEL_ID | crate::translation::local::MODEL_ID => model_id.to_string(),
         "tinyasr" => "tinyasr".to_string(),
         "parakeet-v3" => "parakeet-tdt-0.6b-v3-int8".to_string(),
         "parakeet-v2" => "parakeet-tdt-0.6b-v2-int8".to_string(),

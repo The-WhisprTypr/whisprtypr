@@ -10644,6 +10644,7 @@ dependencies = [
  "regex",
  "reqwest",
  "rusqlite",
+ "rustfft",
  "sentry",
  "serde",
  "serde_json",

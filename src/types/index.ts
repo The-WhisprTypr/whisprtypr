@@ -648,6 +648,10 @@ export const COHERE_LANGUAGES = [
   "en", "de", "fr", "it", "es", "pt", "el", "nl", "pl", "ar", "vi", "zh", "ja", "ko",
 ];
 
+export const NEMOTRON_LANGUAGES = [
+  "en", "es", "fr", "de", "it", "pt", "nl", "ru", "uk", "pl", "cs", "sk", "sl", "hr", "bg", "ro", "hu", "el", "sv", "da", "fi", "no", "et", "lv", "lt", "tr", "ar", "hi", "ja", "ko", "vi", "zh",
+];
+
 export const TINYASR_LANGUAGES = [
   "en",
   "ru",
@@ -935,6 +939,21 @@ export const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
     defaultLanguage: "en",
     autoDetect: false,
   },
+  "parakeet-ultra": {
+    supportedLanguages: PARAKEET_V3_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: true,
+  },
+  "nemotron-streaming": {
+    supportedLanguages: NEMOTRON_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: true,
+  },
+  "cohere-nano": {
+    supportedLanguages: COHERE_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: false,
+  },
   tinyasr: {
     supportedLanguages: TINYASR_LANGUAGES,
     defaultLanguage: "en",
@@ -1045,6 +1064,7 @@ export function getModelCategories(model: WhisperModel): ModelBadgeCategory[] {
     model.id.startsWith("qwen3-asr-") ||
     model.id.startsWith("cohere-") ||
     model.id.startsWith("parakeet-") ||
+    model.id.startsWith("nemotron-") ||
     model.id.includes("large") ||
     model.id === "medium" ||
     model.id === "medium.en" ||
@@ -1057,7 +1077,8 @@ export function getModelCategories(model: WhisperModel): ModelBadgeCategory[] {
     model.id.includes("distil") ||
     model.id.includes("tiny") ||
     model.id.includes("base") ||
-    model.id.startsWith("parakeet-")
+    model.id.startsWith("parakeet-") ||
+    model.id === "cohere-nano"
   ) {
     categories.push("fast");
   }
@@ -1117,6 +1138,26 @@ export const PARAKEET_MODELS: WhisperModel[] = [
     defaultLanguage: MODEL_CAPABILITIES["parakeet-v2"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["parakeet-v2"].autoDetect,
   },
+  {
+    id: "parakeet-ultra",
+    name: "Parakeet Ultra",
+    size: "800 MB",
+    sizeBytes: 763 * 1024 * 1024,
+    description: "Parakeet v3, trained further by Moondream to hear better in noise. English and 24 European languages, very fast on any computer.",
+    languages: MODEL_CAPABILITIES["parakeet-ultra"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["parakeet-ultra"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["parakeet-ultra"].autoDetect,
+  },
+  {
+    id: "nemotron-streaming",
+    name: "Nemotron 3.5",
+    size: "680 MB",
+    sizeBytes: 651 * 1024 * 1024,
+    description: "By NVIDIA, for 32 languages including Hindi, Arabic, Chinese, Japanese and Korean. A good choice for typing while you speak.",
+    languages: MODEL_CAPABILITIES["nemotron-streaming"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["nemotron-streaming"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["nemotron-streaming"].autoDetect,
+  },
 ];
 
 export const QWEN3_ASR_MODELS: WhisperModel[] = [
@@ -1155,6 +1196,16 @@ export const COHERE_MODELS: WhisperModel[] = [
     languages: MODEL_CAPABILITIES["cohere-transcribe"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["cohere-transcribe"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["cohere-transcribe"].autoDetect,
+  },
+  {
+    id: "cohere-nano",
+    name: "Cohere 2 Nano",
+    size: "515 MB",
+    sizeBytes: 491 * 1024 * 1024,
+    description: "Small, accurate and the quickest of the larger models. 14 languages, including Arabic, Chinese, Japanese and Korean.",
+    languages: MODEL_CAPABILITIES["cohere-nano"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["cohere-nano"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["cohere-nano"].autoDetect,
   },
 ];
 
