@@ -251,9 +251,10 @@ function MeetingPage({ id, running, onEnded, onBack, onNavigate }: { id: number;
       await save();
       await stopMeeting();
       onEnded();
-      const found = await load();
+      await load();
+      // Writing the summary sends the transcript away, so that is a button and not a surprise.
+      setSide("summary");
       setBusy(null);
-      if (reader && found.lines.length > 0) await summarize();
     } catch (cause) {
       setProblem(errorText(cause));
       setBusy(null);
@@ -341,7 +342,7 @@ function MeetingPage({ id, running, onEnded, onBack, onNavigate }: { id: number;
                   </div>
                 </>
               ) : reader ? (
-                <Empty title="No summary yet" text="The transcript and your notes are sent to the AI you connected." action={<Btn kind="main" onClick={summarize}>Write the summary</Btn>} />
+                <Empty title="No summary yet" text="You get the decisions, who does what, and what is still open. The transcript and your notes are sent to the AI you connected." action={<Btn kind="main" onClick={summarize}>Write the summary</Btn>} />
               ) : (
                 <NoReader onNavigate={onNavigate} />
               )}
@@ -362,7 +363,7 @@ function MeetingPage({ id, running, onEnded, onBack, onNavigate }: { id: number;
 }
 
 function NoReader({ onNavigate }: { onNavigate: Go }) {
-  return <Empty title="Connect an AI first" text="Summaries and answers need a larger AI than the built-in one. Use a key, Codex or your own Ollama. Only then the transcript is sent there." action={<Btn onClick={() => onNavigate("ai-formatting")}>Connect an AI</Btn>} />;
+  return <Empty title="Connect an AI first" text="Summaries and answers need a larger AI than the built-in one. Use a key, Codex or your own Ollama. The transcript is only sent when you ask for something." action={<Btn onClick={() => onNavigate("ai-formatting")}>Connect an AI</Btn>} />;
 }
 
 function Listening({ began, alone }: { began: number; alone: boolean }) {

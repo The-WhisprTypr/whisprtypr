@@ -54,7 +54,7 @@ export const features: Feature[] = [
     slug: "meetings", plan: "Pro", menu: "Meetings", short: "Live transcript, notes and minutes", icon: "message",
     title: "Notes from every call, and no bot in it",
     lead: "Start it when your call begins. What you say and what the others say is written down as it happens, next to your own notes. Nothing joins the call, and the sound is never saved.",
-    how: ["Open Meetings and press Start listening. It hears your microphone and what your computer plays, so it works with Zoom, Meet, Teams or any other app.", "Read along, write your own notes, and ask questions while the call goes on: \u201cWhat did I miss?\u201d", "Press End meeting. You get a summary with the decisions, a list of who does what, and the open questions. It builds on your notes."],
+    how: ["Open Meetings and press Start listening. It hears your microphone and what your computer plays, so it works with Zoom, Meet, Teams or any other app.", "Read along, write your own notes, and ask questions while the call goes on: \u201cWhat did I miss?\u201d", "Press End meeting, then Write the summary. You get the decisions, a list of who does what, and the open questions. It builds on your notes."],
     table: {
       title: "What happens where", text: "The transcript needs no internet. The summary and the answers need a larger AI, which you connect yourself.",
       head: ["What", "Where it runs"],

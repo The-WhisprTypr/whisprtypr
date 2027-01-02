@@ -7,13 +7,13 @@ order: 9.2
 1. Open **Meetings** in the app when your call begins, and press **Start listening**.
 2. Take part in the call as usual. What you say appears as **You**, what comes out of your computer as **Others**.
 3. Write your own notes on the left. A few words are enough.
-4. Press **End meeting**. The last words are written down, and if an AI is connected, it writes the summary.
+4. Press **End meeting**. The last words are written down. Then press **Write the summary**.
 
 Nothing joins the call. Whisprtypr hears your microphone and your computer, so it works with every meeting app. **Tell the others** that you take a transcript: it is polite, and in many places the law asks for it.
 
 ## Ask questions, and get a summary
 
-Summaries and answers need a larger AI than the one built in. Connect one once under **AI clean-up**: your own key, the Codex you already have, or Ollama on your own computer. Then open **Ask**, during the call or after it. Only then is the text of the meeting sent, and only to the AI you connected.
+Summaries and answers need a larger AI than the one built in. Connect one once under **AI clean-up**: your own key, the Codex you already have, or Ollama on your own computer. Then open **Ask**, during the call or after it. The text of the meeting is sent only when you ask for a summary or an answer, and only to the AI you connected.
 
 Your notes, the transcript and the summary stay on your computer. **Export** saves all of it as one file. The sound is never saved.
 
