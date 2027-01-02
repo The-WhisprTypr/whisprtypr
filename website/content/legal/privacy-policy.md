@@ -14,7 +14,7 @@ Whisprtypr is made by Johuniq, United States. We are responsible for the persona
 
 ## What the app keeps on your computer
 
-Your settings, your vocabulary and snippets, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History, and everything else under Settings, App. Keys for other services, and your licence, are stored encrypted.
+Your settings, your vocabulary and snippets, the models you download, a history of the text you dictated, and the transcripts, notes and summaries of meetings you wrote down. The sound of a meeting is never saved. You can delete single entries, or everything, under History and Meetings, and everything else under Settings, App. Keys for other services, and your licence, are stored encrypted.
 
 ## What the app sends, and when
 
@@ -27,6 +27,8 @@ Your settings, your vocabulary and snippets, the models you download, and a hist
 | You choose a cloud model | Your recording | The company you chose: Groq, OpenAI, Deepgram or Mistral |
 | You turn on the built-in AI | Nothing. It is downloaded once from Hugging Face and runs on your computer | Nobody |
 | You connect another AI for clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server. With Codex, OpenAI through the Codex program on your computer |
+| You write down a meeting | Nothing | Nobody |
+| You ask for a summary of a meeting, or ask a question about it | The transcript so far and your notes | The AI you connected for clean-up, see above |
 | You translate on your computer | Nothing. The model is downloaded once from Hugging Face | Nobody |
 | You translate online | Your text | MyMemory |
 | You said yes to anonymous numbers, at most twice a day | See below | Us |

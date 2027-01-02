@@ -45,6 +45,8 @@ export default function Home() {
             <article data-rise=""><Art of="voice-commands" /><h3><A href="/features/voice-commands">Presses keys for you</A></h3><p>Say a command on its own and your hands stay off the keyboard.</p></article>
             <article data-rise="" data-play=""><Art of="clean-up" /><h3><A href="/features/clean-up">Tidies up after you</A></h3><p>No &ldquo;um&rdquo;, names spelled right, and a built-in AI that needs no key.</p></article>
             <article className="wide" data-rise="" data-play=""><Art of="file-transcription" /><h3><A href="/features/file-transcription">Turns recordings into text</A></h3><p>Drop in an audio or video file, or a WhatsApp or Telegram voice note.</p></article>
+            <article className="wide" data-rise=""><Art of="meetings" /><h3><A href="/features/meetings">Takes notes in your calls</A></h3><p>A live transcript, answers while you talk, then a summary. No bot joins.</p></article>
+            <article data-rise=""><Art of="live-translation" /><h3><A href="/features/live-translation">Types another language</A></h3><p>Say it in yours, and it is typed in theirs. Offline too.</p></article>
           </div>
           <p className="onward"><A href="/features">Everything it does</A></p>
         </section>

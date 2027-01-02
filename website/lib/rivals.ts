@@ -42,9 +42,9 @@ export const rivals: Rival[] = [
   {
     slug: "otter-ai", name: "Otter.ai", three: 300, source: "https://otter.ai/pricing",
     price: "$16.99 a month, or $99.99 a year", plan: "Pro", free: "300 minutes a month, 30 at a time", systems: "Web, Windows, Mac, iPhone, Android", offline: "No", code: "Closed", languages: "17, with more promised",
-    short: "A note-taker for meetings. It joins your calls and writes a summary, which is a different job from typing for you.",
-    lead: "These two are not really rivals. Otter listens to meetings and writes notes. Whisprtypr types what you say, where your cursor is.",
-    theirs: ["You want something to join your calls and write the summary.", "You share meeting notes with a team.", "You need to know who said what."],
+    short: "A note-taker for meetings. It joins your calls and writes a summary, and keeps it online.",
+    lead: "Otter joins your meetings and keeps them online. Whisprtypr types what you say in any app, and writes down your calls on your own computer, without joining them.",
+    theirs: ["You want something to go to a call for you when you can\u2019t.", "You share meeting notes with a team.", "You need to know which of the others said what. Whisprtypr only tells you from the others."],
     ours: ["You want to write emails, documents and messages by talking.", "You have recordings that shouldn\u2019t be uploaded.", "You don\u2019t want to count minutes."],
   },
   {

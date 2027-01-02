@@ -82,7 +82,6 @@ lazy_static = "1.4"
 harper-core = "2"
 
 # URL encoding for translation requests
-urlencoding = "2.1"
 
 # Cryptographic hashing for device fingerprint
 sha2 = "0.10"

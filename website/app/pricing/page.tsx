@@ -20,6 +20,7 @@ const table: [string, boolean | string, boolean | string][] = [
   ["Live typing, or a preview while you speak", no, yes],
   ["Built-in AI clean-up, no key", no, yes],
   ["A writing style for each app", no, yes],
+  ["Meetings: live transcript, notes, summary", no, yes],
   ["Recordings, videos and voice notes", no, yes],
   ["Voice commands", no, yes],
   ["Code dictation", no, yes],
