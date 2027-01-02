@@ -69,7 +69,6 @@ jobs:
         run: |
           echo "LIBCLANG_PATH=$(dirname "$(dirname "$(xcrun -f clang)")")/lib" >> "$GITHUB_ENV"
           command -v cmake || brew install cmake
-          # src-tauri/.cargo/config.toml points CMAKE at a Windows path unless it is set here
           echo "CMAKE=$(command -v cmake)" >> "$GITHUB_ENV"
       - name: Setup ONNX Runtime
         run: |

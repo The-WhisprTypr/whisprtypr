@@ -42,14 +42,29 @@ body:
     id: version
     attributes:
       label: Whisprtypr Version Or Commit
-      placeholder: "v1.0.1"
+      placeholder: "1.4.0, shown under Settings, App"
   - type: dropdown
     id: platform
     attributes:
       label: Platform
       options:
         - Windows
-        - macOS
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: details
+    attributes:
+      label: System Details
+      description: The version of your system. On Linux also the desktop, and X11 or Wayland.
+      placeholder: "Ubuntu 24.04, GNOME, X11, AppImage"
+  - type: input
+    id: model
+    attributes:
+      label: Speech Model And Language
+      placeholder: "Parakeet v3, English"
   - type: textarea
     id: logs
     attributes:

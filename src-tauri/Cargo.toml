@@ -9,7 +9,7 @@ repository = "https://github.com/The-Whisprtypr/whisprtypr"
 readme = "../README.md"
 keywords = ["voice", "speech-to-text", "transcription", "whisper", "tauri"]
 categories = ["multimedia::audio"]
-rust-version = "1.81"
+rust-version = "1.90"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(mobile)', 'cfg(cuda)', 'cfg(metal)'] }

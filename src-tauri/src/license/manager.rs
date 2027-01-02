@@ -59,6 +59,13 @@ impl LicenseManager {
 
     /// Never goes online either.
     pub fn access(&self, db: &Database) -> Access {
+        // For people who work on the app: `WHISPRTYPR_PLAN=pro pnpm tauri dev`. Released builds ignore it.
+        #[cfg(debug_assertions)]
+        match std::env::var("WHISPRTYPR_PLAN").as_deref() {
+            Ok("pro") => return Access::Licensed,
+            Ok("free") => return Access::Free,
+            _ => {}
+        }
         if self.current().is_some() {
             return Access::Licensed;
         }

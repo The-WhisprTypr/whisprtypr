@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Help Pages
+    url: https://www.whisprtypr.app/help
+    about: Installing, choosing a model, and what to do when nothing is typed.
+  - name: Questions And Ideas
+    url: https://github.com/The-WhisprTypr/whisprtypr/discussions
+    about: Ask how something works, or talk about an idea before you build it.
   - name: Security Report
-    url: https://github.com/The-Whisprtypr/whisprtypr/security/advisories/new
+    url: https://github.com/The-WhisprTypr/whisprtypr/security/policy
     about: Report suspected vulnerabilities privately.

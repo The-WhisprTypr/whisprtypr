@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-Security fixes are applied to the default branch. Tagged releases may receive fixes when maintainers decide a patch release is needed.
+Only the newest release gets security fixes. The app tells people when there is a new version.
 
 ## Reporting A Vulnerability
 
 Please do not open a public issue for a suspected vulnerability.
 
-Use GitHub's private vulnerability reporting feature if it is available for this repository. If private reporting is not available, contact the repository owner through GitHub and share only enough information to establish a secure reporting channel.
+Use GitHub's private vulnerability reporting feature if it is available for this repository. Otherwise write to hello@whisprtypr.app with "Security" in the subject. Please give us time to release a fix before you publish details.
 
 Include:
 
