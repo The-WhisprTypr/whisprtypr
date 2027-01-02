@@ -72,6 +72,26 @@ pub struct AppSettings {
     /// Show the words in the recording pill before they are typed (local models).
     #[serde(default)]
     pub live_preview_enabled: bool,
+    /// "builtin": translated on this computer. "online": by MyMemory.
+    #[serde(default = "online")]
+    pub translation_engine: String,
+    /// Type the translation sentence by sentence while the user speaks (built-in only).
+    #[serde(default = "yes")]
+    pub translation_live: bool,
+    /// Anonymous usage numbers: "ask" (not asked yet, so nothing is sent), "on" or "off".
+    #[serde(default = "ask")]
+    pub usage_stats: String,
+    /// The request to star the project was shown and answered.
+    #[serde(default)]
+    pub star_asked: bool,
+}
+
+fn online() -> String {
+    "online".to_string()
+}
+
+fn ask() -> String {
+    "ask".to_string()
 }
 
 fn yes() -> bool {
@@ -117,6 +137,10 @@ impl Default for AppSettings {
             spoken_punctuation_enabled: false,
             remove_fillers_enabled: true,
             live_preview_enabled: false,
+            translation_engine: "builtin".to_string(),
+            translation_live: true,
+            usage_stats: ask(),
+            star_asked: false,
         }
     }
 }

@@ -16,7 +16,9 @@ pub mod providers;
 pub mod security;
 mod text_inject;
 pub mod transcription;
+mod language_model;
 mod translation;
+mod usage;
 pub mod utils;
 
 pub use commands::*;
@@ -224,6 +226,7 @@ pub fn run() {
             // Initialize license manager
             let license_manager = Arc::new(LicenseManager::new());
             app.manage(LicenseManagerState(license_manager.clone()));
+            tauri::async_runtime::spawn(usage::Usage::new().run(db.clone(), license_manager.clone()));
             tauri::async_runtime::spawn(async move {
                 loop {
                     license_manager.renew(&db).await;
@@ -240,6 +243,9 @@ pub fn run() {
             app.manage(RecordingRateLimiter(Arc::new(RateLimiter::new(100, 60))));
             app.manage(commands::LiveDictationState::default());
             app.manage(ai_formatting::local::LocalEditorState::default());
+            let translator = translation::local::LocalTranslatorState::default();
+            tauri::async_runtime::spawn(translation::local::free_when_idle(translator.0.clone()));
+            app.manage(translator);
             app.manage(TranscriptionCancelState(Arc::new(AtomicBool::new(false))));
             app.manage(TranscriptionRateLimiter(Arc::new(RateLimiter::new(50, 60))));
             app.manage(TextInjectionRateLimiter(Arc::new(RateLimiter::new(100, 60))));
@@ -424,6 +430,9 @@ pub fn run() {
             save_export_file,
             clear_error_reports,
             load_error_reports,
+            // Usage numbers and feedback
+            preview_usage_stats,
+            send_feedback,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

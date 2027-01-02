@@ -33,6 +33,10 @@ pub fn get_file_sha256(filename: &str) -> Option<&'static str> {
     match filename {
         // The built-in AI; the only file with this name.
         "model.onnx" => Some("d93222c672992a398eeea3a4a1ca025738efd9a18ba5f1691419ff8ae23a8e75"),
+        crate::translation::local::WEIGHTS => Some("37091c733ba66c503b126da54746dc23125550ef47a383580d63efa74af0991b"),
+        crate::translation::local::WEIGHTS_DATA => {
+            Some("5e3a97e89fadc4d968717ffa647266ba1617b1951d571d3e927ae2fa8c35dc30")
+        }
         "cohere-encoder.int8.onnx" => {
             Some("58386cad715aa0ab30aaa118a479e43115380c114bd180178a0d110434991a54")
         }
@@ -52,12 +56,14 @@ pub fn get_directory_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
         .or_else(|| get_qwen3_asr_files(model_id))
         .or_else(|| get_cohere_files(model_id))
         .or_else(|| get_editor_files(model_id))
+        .or_else(|| get_translator_files(model_id))
 }
 
 /// Size of the big files of such a model, to notice a download that was cut off.
 pub fn get_weight_sizes(model_id: &str) -> &'static [(&'static str, u64)] {
     match model_id {
         crate::ai_formatting::local::MODEL_ID => &[("model.onnx", 617_687_478)],
+        crate::translation::local::MODEL_ID => &[(crate::translation::local::WEIGHTS_DATA, 1_254_087_168)],
         "qwen3-asr-0.6b" => &[("model.safetensors", 1_800_000_000)],
         "qwen3-asr-1.7b" => &[
             ("model-00001-of-00002.safetensors", 4_220_320_824),
@@ -256,7 +262,6 @@ pub fn get_qwen3_asr_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     }
 }
 
-/// Cohere Transcribe (Apache 2.0) as an 8-bit ONNX export.
 /// The built-in AI for clean-up. It is no speech model, so it is not in `LOCAL_MODEL_IDS`.
 pub fn get_editor_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     const EDITOR_FILES: &[ParakeetFile] = &[
@@ -276,6 +281,21 @@ pub fn get_editor_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     (model_id == crate::ai_formatting::local::MODEL_ID).then_some(EDITOR_FILES)
 }
 
+/// Tencent's Hy-MT3 1.8B (Apache 2.0) as a 4-bit ONNX export. No speech model either.
+pub fn get_translator_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
+    use crate::translation::local::{MODEL_ID, WEIGHTS, WEIGHTS_DATA};
+    const TRANSLATOR_FILES: &[ParakeetFile] = &[
+        ParakeetFile { filename: "config.json", url: "https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX/resolve/5bc389db67150da9941357d756d684b56cb1b53e/config.json" },
+        ParakeetFile { filename: "tokenizer.json", url: "https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX/resolve/5bc389db67150da9941357d756d684b56cb1b53e/tokenizer.json" },
+        ParakeetFile { filename: "LICENSE.txt", url: "https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX/resolve/5bc389db67150da9941357d756d684b56cb1b53e/LICENSE.txt" },
+        ParakeetFile { filename: "NOTICE", url: "https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX/resolve/5bc389db67150da9941357d756d684b56cb1b53e/NOTICE" },
+        ParakeetFile { filename: WEIGHTS, url: "https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX/resolve/5bc389db67150da9941357d756d684b56cb1b53e/onnx/model_q4.onnx" },
+        ParakeetFile { filename: WEIGHTS_DATA, url: "https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX/resolve/5bc389db67150da9941357d756d684b56cb1b53e/onnx/model_q4.onnx_data" },
+    ];
+    (model_id == MODEL_ID).then_some(TRANSLATOR_FILES)
+}
+
+/// Cohere Transcribe (Apache 2.0) as an 8-bit ONNX export.
 pub fn get_cohere_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
     const COHERE_FILES: &[ParakeetFile] = &[
         ParakeetFile {
@@ -300,7 +320,7 @@ pub fn get_cohere_files(model_id: &str) -> Option<&'static [ParakeetFile]> {
 
 pub fn get_model_filename(model_id: &str) -> String {
     match model_id {
-        "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" | crate::ai_formatting::local::MODEL_ID => model_id.to_string(),
+        "qwen3-asr-0.6b" | "qwen3-asr-1.7b" | "cohere-transcribe" | crate::ai_formatting::local::MODEL_ID | crate::translation::local::MODEL_ID => model_id.to_string(),
         "tinyasr" => "tinyasr".to_string(),
         "parakeet-v3" => "parakeet-tdt-0.6b-v3-int8".to_string(),
         "parakeet-v2" => "parakeet-tdt-0.6b-v2-int8".to_string(),

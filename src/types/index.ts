@@ -17,6 +17,8 @@ export type AiFormattingProviderId = "builtin" | "codex" | "gemini" | "anthropic
 
 /** Name under which the built-in AI is downloaded. */
 export const BUILT_IN_AI_MODEL = "cleanup-ai";
+/** Same as MODEL_ID in src-tauri/src/translation/local.rs. */
+export const TRANSLATION_MODEL = "translator";
 
 export interface AiFormattingProviderInfo {
   id: AiFormattingProviderId;
@@ -301,6 +303,10 @@ export interface AppSettings {
   translationSourceLanguage: string;
   translationTargetLanguage: string;
   translationApiKey: string;
+  /** "builtin" translates on this computer, "online" sends the text to MyMemory. */
+  translationEngine: "builtin" | "online";
+  /** Type the translation sentence by sentence while the user speaks. Built-in only. */
+  translationLive: boolean;
 
   // AI Formatting (BYOK)
   aiFormattingEnabled: boolean;
@@ -342,6 +348,11 @@ export interface AppSettings {
 
   // Diagnostics
   diagnosticsEnabled: boolean;
+
+  /** Anonymous usage numbers. "ask": not answered yet, so nothing is sent. */
+  usageStats: "ask" | "on" | "off";
+  /** The request to star the project was answered. */
+  starAsked: boolean;
 
   // Updates
   autoCheckForUpdates: boolean;
@@ -434,6 +445,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   translationSourceLanguage: "en",
   translationTargetLanguage: "es",
   translationApiKey: "",
+  translationEngine: "builtin",
+  translationLive: true,
 
   // AI Formatting (BYOK)
   aiFormattingEnabled: false,
@@ -456,6 +469,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoStartOnBoot: false,
   minimizeToTray: true,
   diagnosticsEnabled: true,
+  usageStats: "ask",
+  starAsked: false,
   autoCheckForUpdates: false,
   customVocabulary: [
     { spoken: "wave e", written: "Whisprtypr" },
@@ -819,6 +834,15 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   yo: "Yoruba",
   zh: "Chinese",
 };
+
+/** What the built-in translator knows. Same list as in src-tauri/src/translation/local.rs. */
+export const TRANSLATOR_LANGUAGES = [
+  "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "ca", "ckb", "cs", "cy", "da", "de", "el", "en", "es", "et",
+  "eu", "fa", "fi", "fil", "fr", "gl", "gu", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "jw", "ka", "kk",
+  "km", "kn", "ko", "ku", "ky", "lb", "lo", "lt", "lv", "mg", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn",
+  "no", "or", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "so", "sq", "sr", "su", "sv", "sw", "ta",
+  "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yue", "zh",
+];
 
 // Model categories for UI grouping
 export type ModelCategory = "standard" | "english" | "distil" | "large";

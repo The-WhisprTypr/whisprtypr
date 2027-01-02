@@ -1,19 +1,9 @@
 import { MicrophonePicker } from "@/components/microphone-picker";
 import { Choice, Notice, Pick, Row, Section, Toggle } from "@/components/page";
 import { HotkeyRow } from "@/components/settings/hotkey";
+import { ARRIVALS, type Arrival } from "@/lib/arrival";
 import { hideRecordingOverlay } from "@/lib/voice-api";
 import { useAppStore } from "@/store";
-import type { AppSettings } from "@/types";
-
-type Arrival = "after" | "preview" | "live" | "clipboard";
-
-const ARRIVALS: Record<Arrival, Partial<AppSettings>> = {
-  after: { liveTypingEnabled: false, livePreviewEnabled: false, clipboardMode: false },
-  preview: { liveTypingEnabled: false, livePreviewEnabled: true, clipboardMode: false, showRecordingOverlay: true },
-  // Held keys would turn typed text into shortcuts, so recording has to start and stop with a press.
-  live: { liveTypingEnabled: true, livePreviewEnabled: false, clipboardMode: false, hotkeyMode: "toggle" },
-  clipboard: { liveTypingEnabled: false, livePreviewEnabled: false, clipboardMode: true },
-};
 
 const PLACES = [
   ["top-left", "Top left"], ["top-center", "Top center"], ["top-right", "Top right"],

@@ -16,7 +16,8 @@ pub fn get_settings(db: &Database) -> Result<AppSettings> {
                     translation_enabled, translation_hotkey, translation_source_language, translation_target_language, translation_api_key,
                     ai_formatting_enabled, ai_formatting_provider_id, ai_formatting_style, ai_formatting_model,
                     grammar_check_enabled, grammar_check_dialect, code_dictation_enabled, input_device_name, live_typing_enabled,
-                    snippets, app_styles, spoken_punctuation_enabled, remove_fillers_enabled, live_preview_enabled
+                    snippets, app_styles, spoken_punctuation_enabled, remove_fillers_enabled, live_preview_enabled,
+                    translation_engine, translation_live, usage_stats, star_asked
                  FROM settings WHERE id = 1",
         [],
         |row| {
@@ -76,6 +77,10 @@ pub fn get_settings(db: &Database) -> Result<AppSettings> {
                 spoken_punctuation_enabled: row.get::<_, i32>(33).unwrap_or(0) == 1,
                 remove_fillers_enabled: row.get::<_, i32>(34).unwrap_or(1) == 1,
                 live_preview_enabled: row.get::<_, i32>(35).unwrap_or(0) == 1,
+                translation_engine: row.get(36).unwrap_or_else(|_| "online".to_string()),
+                translation_live: row.get::<_, i32>(37).unwrap_or(1) == 1,
+                usage_stats: row.get(38).unwrap_or_else(|_| "ask".to_string()),
+                star_asked: row.get::<_, i32>(39).unwrap_or(0) == 1,
             })
         },
     )
@@ -123,6 +128,10 @@ pub fn update_settings(db: &Database, settings: &AppSettings) -> Result<()> {
                 spoken_punctuation_enabled = ?34,
                 remove_fillers_enabled = ?35,
                 live_preview_enabled = ?36,
+                translation_engine = ?37,
+                translation_live = ?38,
+                usage_stats = ?39,
+                star_asked = ?40,
                 updated_at = CURRENT_TIMESTAMP
              WHERE id = 1",
         params![
@@ -162,6 +171,10 @@ pub fn update_settings(db: &Database, settings: &AppSettings) -> Result<()> {
             settings.spoken_punctuation_enabled as i32,
             settings.remove_fillers_enabled as i32,
             settings.live_preview_enabled as i32,
+            settings.translation_engine,
+            settings.translation_live as i32,
+            settings.usage_stats,
+            settings.star_asked as i32,
         ],
     )?;
     Ok(())
@@ -203,6 +216,10 @@ pub fn update_setting(db: &Database, key: &str, value: &str) -> Result<()> {
         "spoken_punctuation_enabled",
         "remove_fillers_enabled",
         "live_preview_enabled",
+        "translation_engine",
+        "translation_live",
+        "usage_stats",
+        "star_asked",
     ];
 
     if !ALLOWED_KEYS.contains(&key) {

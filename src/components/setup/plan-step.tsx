@@ -48,7 +48,7 @@ export function PlanStep({ onNext }: { onNext: () => void }) {
     <Step
       at={0}
       title="Talk, and it types"
-      text="Hold a key, speak, and your words appear where the cursor is. Three short steps and you are ready."
+      text="Hold a key, speak, and your words appear where the cursor is. Four short steps and you are ready."
       next={<Btn kind="main" className={big} busy={busy} disabled={!has && plan === "key" && !key.trim()} onClick={go}>{!has && plan === "trial" ? "Start the trial" : "Continue"}</Btn>}
     >
       {license && has ? (

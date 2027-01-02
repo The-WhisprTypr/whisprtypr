@@ -24,7 +24,7 @@ const table: [string, boolean | string, boolean | string][] = [
   ["Voice commands", no, yes],
   ["Code dictation", no, yes],
   ["Larger AIs for rewriting", no, "With your own key or Codex plan"],
-  ["Translation", no, yes],
+  ["Live translation, offline", no, yes],
   ["Cloud models", no, "With your own keys"],
   ["Computers", "As many as you like", "3 with Pro, 15 with Team"],
 ];

@@ -65,6 +65,10 @@ impl Database {
                 spoken_punctuation_enabled INTEGER NOT NULL DEFAULT 0,
                 remove_fillers_enabled INTEGER NOT NULL DEFAULT 1,
                 live_preview_enabled INTEGER NOT NULL DEFAULT 0,
+                translation_engine TEXT NOT NULL DEFAULT 'builtin',
+                translation_live INTEGER NOT NULL DEFAULT 1,
+                usage_stats TEXT NOT NULL DEFAULT 'ask',
+                star_asked INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )",
             [],
@@ -192,6 +196,16 @@ impl Database {
             let _ = conn.execute(&format!("ALTER TABLE settings ADD COLUMN {column}"), []);
         }
 
+        // Columns new in 1.4.0. Who translated online before goes on doing so until they choose.
+        for column in [
+            "translation_engine TEXT NOT NULL DEFAULT 'online'",
+            "translation_live INTEGER NOT NULL DEFAULT 1",
+            "usage_stats TEXT NOT NULL DEFAULT 'ask'",
+            "star_asked INTEGER NOT NULL DEFAULT 0",
+        ] {
+            let _ = conn.execute(&format!("ALTER TABLE settings ADD COLUMN {column}"), []);
+        }
+
         // Migration: Update default hotkeys if they are still the old ones
         // This ensures existing users get the new non-conflicting defaults
         let _ = conn.execute(
@@ -215,6 +229,11 @@ impl Database {
             )",
             [],
         )?;
+
+        // The random number of the usage numbers, and what was last sent.
+        for column in ["usage_id TEXT", "usage_sent TEXT"] {
+            let _ = conn.execute(&format!("ALTER TABLE app_state ADD COLUMN {column}"), []);
+        }
 
         // Models table
         conn.execute(
@@ -351,6 +370,8 @@ impl Database {
     /// Back to a fresh install: settings, setup, history and provider keys.
     /// Downloaded models and the licence stay.
     pub fn factory_reset(&self) -> Result<()> {
+        // Kept until the usage numbers sent under it are deleted; see usage.rs.
+        let (usage_id, _) = self.get_usage_state()?;
         {
             let mut conn = self.conn.lock().unwrap();
             let tx = conn.transaction()?;
@@ -365,7 +386,8 @@ impl Database {
             }
             tx.commit()?;
         }
-        self.init_default_data()
+        self.init_default_data()?;
+        self.set_usage_state(usage_id.as_deref(), None)
     }
 
     fn init_default_data(&self) -> Result<()> {

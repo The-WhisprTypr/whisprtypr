@@ -51,6 +51,10 @@ export interface DbAppSettings {
     remove_fillers_enabled: boolean;
     snippets: Snippet[];
     app_styles: AppStyles;
+    translation_engine: string;
+    translation_live: boolean;
+    usage_stats: string;
+    star_asked: boolean;
 }
 
 export interface DbAppState {
@@ -251,6 +255,10 @@ export function dbSettingsToFrontend(db: DbAppSettings): AppSettings {
     removeFillersEnabled: db.remove_fillers_enabled ?? true,
     snippets: db.snippets ?? [],
     appStyles: db.app_styles ?? DEFAULT_APP_STYLES,
+    translationEngine: db.translation_engine === "builtin" ? "builtin" : "online",
+    translationLive: db.translation_live ?? true,
+    usageStats: db.usage_stats === "on" || db.usage_stats === "off" ? db.usage_stats : "ask",
+    starAsked: db.star_asked ?? false,
   };
 }
 
@@ -297,6 +305,10 @@ export function frontendSettingsToDb(settings: AppSettings): DbAppSettings {
     remove_fillers_enabled: settings.removeFillersEnabled,
     snippets: settings.snippets,
     app_styles: settings.appStyles,
+    translation_engine: settings.translationEngine,
+    translation_live: settings.translationLive,
+    usage_stats: settings.usageStats,
+    star_asked: settings.starAsked,
   };
 }
 

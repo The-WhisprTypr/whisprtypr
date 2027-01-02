@@ -5,6 +5,7 @@ import { factoryReset } from "@/lib/data-management";
 import { errorText } from "@/lib/errors";
 import { setAutoStart } from "@/lib/preferences-api";
 import { checkForUpdates, downloadAndInstallUpdate, getCurrentVersion, relaunchApp, type UpdateStatus } from "@/lib/updater-api";
+import { previewUsageStats } from "@/lib/usage-api";
 import { openUrl } from "@/lib/utils";
 import { reportError } from "@/lib/voice-api";
 import { useAppStore } from "@/store";
@@ -47,6 +48,7 @@ export function AppTab() {
         <Row title="Send error reports" text="What broke and the app version. Never your voice or your texts.">
           <Toggle checked={settings.diagnosticsEnabled} onChange={(diagnosticsEnabled) => updateSettings({ diagnosticsEnabled })} />
         </Row>
+        <UsageStats />
       </Section>
       <Section title="Start over">
         <Row title="Run the set-up again" text="Your settings, history and models stay">
@@ -76,6 +78,28 @@ export function AppTab() {
         </Row>
       </Section>
     </>
+  );
+}
+
+function UsageStats() {
+  const { settings, updateSettings } = useAppStore();
+  const [sent, setSent] = useState<string | null>(null);
+
+  const show = async () => {
+    if (sent) return setSent(null);
+    const ping = await previewUsageStats().catch(() => null);
+    setSent(ping ? JSON.stringify(ping, null, 2) : "This could not be read.");
+  };
+
+  return (
+    <Row
+      title="Share anonymous numbers"
+      text="Once a day: the version, your system, your plan, the speech model and which features are on. If you turn it off, what was sent is deleted."
+      below={sent && <pre className="overflow-x-auto rounded-lg bg-canvas-soft p-3 text-[12px] leading-[18px] text-ink">{sent}</pre>}
+    >
+      <Btn kind="quiet" onClick={show}>{sent ? "Hide" : "See it"}</Btn>
+      <Toggle checked={settings.usageStats === "on"} onChange={(on) => updateSettings({ usageStats: on ? "on" : "off" })} />
+    </Row>
   );
 }
 

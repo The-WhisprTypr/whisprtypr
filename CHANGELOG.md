@@ -4,6 +4,18 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
+## 1.4.0
+
+### Added
+- **Live translation, offline.** Speak one language and the app types another, sentence by sentence, while you go on talking. It runs on your own computer with Hy-MT3 by Tencent, which knows more than 90 languages. Download it once (1.25 GB) under Settings, Translation. Part of Pro.
+- **Try it during the set-up.** The last step has a field where your key works already, and you choose whether words are typed while you speak or when you stop.
+- **Send feedback** from the side of every page. It needs no account any more.
+- **Anonymous numbers, only if you say yes.** They tell us how many people use the app and which features. Never your voice, your texts or your name. Settings, App shows exactly what is sent, and turning it off deletes what was sent.
+
+### Changed
+- If you already use translation, it stays online with MyMemory until you choose "This computer". New installations start with "This computer".
+- Once you use it regularly, the app asks a single time whether you want to star the project on GitHub.
+
 ## 1.3.0
 
 ### Changed

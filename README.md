@@ -55,11 +55,14 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 |------|-----------|
 | Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
-| Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
+| Translation on this computer | Nothing leaves your computer. The model is downloaded once. |
+| Translation online | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Only if you choose it. |
 | Built-in AI clean-up | Nothing leaves your computer. The model is downloaded once. |
 | AI clean-up with Codex or your key | Transcript is sent to that provider for rewriting. |
 | Licence | Your key and the name of your computer are sent to Creem when you activate it and now and then after. Without the internet it works for 30 days. |
-| Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
+| Error reports | What broke, the app version and your system, to Sentry. No audio or transcripts. On at first; switch them off under Settings, App. |
+| Usage numbers | Only if you say yes: a random number, the version, your system, your plan, the speech model and which features are on, once a day to whisprtypr.app. Turning it off deletes them. |
+| Feedback | What you write, when you press Send, with the app version and your system. |
 
 ## Installation
 
@@ -103,6 +106,7 @@ Requirements: 64-bit Windows 10 build 19041 or later, or Windows 11.
 | Backend | Rust (audio recording, transcription orchestration, hotkeys, history, cursor insertion) |
 | Linux | Ubuntu 24.04, Debian 13, Fedora 40 or newer (glibc 2.39) |
 | Local engines | Parakeet v2 and v3; [TinyASR](https://github.com/dkaraush/tinyasr) (75 languages); Cohere Transcribe; Qwen3-ASR 0.6B and 1.7B; Whisper Large v3 and v3 Turbo |
+| Translation | [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) by Tencent (Apache 2.0), as a 4-bit [ONNX export](https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX), on ONNX Runtime |
 | Cloud engines | Groq, OpenAI, Deepgram, Mistral |
 
 ## Build from Source

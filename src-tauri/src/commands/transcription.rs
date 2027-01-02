@@ -372,9 +372,35 @@ pub async fn record_and_transcribe(
     Ok(DictationResult::new(text, duration_ms))
 }
 
+/// Folder of the built-in translation model. An error says where to get it.
+pub(super) fn translator_dir(downloader: &ModelDownloader) -> CommandResult<std::path::PathBuf> {
+    use crate::translation::local::MODEL_ID;
+    if downloader.is_model_downloaded(MODEL_ID) {
+        Ok(downloader.get_model_path(MODEL_ID))
+    } else {
+        Err(CommandError::Transcription(
+            "The translation model is not on this computer yet. Get it under Settings, Translation.".to_string(),
+        ))
+    }
+}
+
+/// Translate with what the user chose. Never goes online when they chose this computer.
+async fn translate(engine: &Engine, text: String, source: &str, target: &str, api_key: Option<&str>) -> CommandResult<String> {
+    let settings = engine.db.get_settings().map_err(CommandError::Database)?;
+    if settings.translation_engine != "builtin" {
+        let client = cloud_transcription::build_http_client(30).map_err(CommandError::Transcription)?;
+        return crate::translation::translate(&client, &text, source, target, api_key)
+            .await
+            .map_err(CommandError::Transcription);
+    }
+    let dir = translator_dir(&engine.downloader)?;
+    let translator = engine.app.state::<crate::translation::local::LocalTranslatorState>().0.clone();
+    let target = target.to_string();
+    blocking(move || crate::translation::local::translate(&translator, &dir, &text, &target).map_err(CommandError::Transcription)).await
+}
+
 #[tauri::command]
 pub async fn translate_text(
-    _db: State<'_, DbState>,
     app: AppHandle,
     text: String,
     source_language: String,
@@ -404,16 +430,8 @@ pub async fn translate_text(
         }),
     );
 
-    let client = cloud_transcription::build_http_client(30).map_err(CommandError::Transcription)?;
-    let result = crate::translation::translate(
-        &client,
-        &sanitized,
-        &source_language,
-        &target_language,
-        api_key.as_deref(),
-    )
-    .await
-    .map_err(CommandError::Transcription)?;
+    let engine = Engine::new(&app);
+    let result = translate(&engine, sanitized.clone(), &source_language, &target_language, api_key.as_deref()).await?;
 
     let _ = app.emit(
         "translation-status",
@@ -425,7 +443,7 @@ pub async fn translate_text(
     );
 
     info!(
-        "MyMemory translation completed: {} chars -> {} chars",
+        "Translation completed: {} chars -> {} chars",
         sanitized.len(),
         result.len()
     );
@@ -476,15 +494,7 @@ pub async fn record_and_translate(
             }),
         );
 
-        text = crate::translation::translate(
-            &cloud_transcription::build_http_client(30).map_err(CommandError::Transcription)?,
-            &text,
-            &source_language,
-            &target_language,
-            api_key.as_deref(),
-        )
-        .await
-        .map_err(CommandError::Transcription)?;
+        text = translate(&engine, text, &source_language, &target_language, api_key.as_deref()).await?;
 
         let _ = app.emit(
             "translation-status",

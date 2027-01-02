@@ -86,3 +86,13 @@ pub fn delete_transcription(db: &Database, id: i64) -> Result<()> {
     )?;
     Ok(())
 }
+
+pub fn dictated(db: &Database) -> Result<(bool, bool)> {
+    let conn = db.conn.lock().unwrap();
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM transcription_history WHERE created_at >= date('now')),
+                EXISTS(SELECT 1 FROM transcription_history)",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+}

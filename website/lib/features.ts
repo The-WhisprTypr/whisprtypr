@@ -17,7 +17,7 @@ export const features: Feature[] = [
     table: {
       title: "What leaves your computer", text: "The whole list. Everything below the first line is something you turn on, or something the app needs to work.",
       head: ["When", "What is sent, and to whom"],
-      rows: [["You type with a model on your computer", "Nothing you say"], ["You pick a cloud model", "Your audio, to the provider you chose"], ["You turn on the built-in AI", "Nothing. It runs on your computer"], ["You connect another AI", "The text, to the provider you chose"], ["You turn on translation", "The text, to MyMemory, an online translator"], ["The app looks after itself", "Model downloads, update and licence checks, and error reports you can switch off"]],
+      rows: [["You type with a model on your computer", "Nothing you say"], ["You pick a cloud model", "Your audio, to the provider you chose"], ["You turn on the built-in AI", "Nothing. It runs on your computer"], ["You connect another AI", "The text, to the provider you chose"], ["You translate on your computer", "Nothing. It runs on your computer"], ["You translate online", "The text, to MyMemory, an online translator"], ["The app looks after itself", "Model downloads, update and licence checks, error reports you can switch off, and anonymous numbers if you say yes"]],
     },
     notes: ["You need the internet once, to download the app and a model.", `The free plan never needs the internet again. A Pro licence is checked online now and then: without internet it keeps working for ${GRACE}, and after that you are on the free plan until you connect. The check holds your licence key, never your words.`, "What you dictate is kept in a history on your computer, so you can find it again. You can delete it at any time."],
     help: ["Choose a speech model", "/help/choose-a-model"],
@@ -46,7 +46,7 @@ export const features: Feature[] = [
       head: ["Plan", "Languages"],
       rows: [["Free", "75, from English and Spanish to Hindi, Arabic and Japanese"], ["Pro", "99. The larger speech models add languages such as Swahili, Welsh and Nepali"]],
     },
-    notes: ["Speaking one language and writing another is possible too. That part uses MyMemory, an online translator, and is off until you turn it on.", "No speech model is equally good in every language. Try yours in the browser before you install anything."],
+    notes: ["Speaking one language and writing another is possible too, offline and while you talk. That is part of Pro.", "No speech model is equally good in every language. Try yours in the browser before you install anything."],
     help: ["Choose a speech model", "/help/choose-a-model"],
     tryIt: ["Voice typing online", "/voice-typing-online"],
   },

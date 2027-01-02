@@ -1,3 +1,5 @@
+pub mod local;
+pub mod sentences;
 pub mod types;
 
 use crate::translation::types::TranslationRequest;
@@ -5,6 +7,11 @@ use crate::translation::types::TranslationResponse;
 use reqwest::Client;
 
 const MYMEMORY_API_URL: &str = "https://api.mymemory.translated.net/get";
+
+/// Languages whose sentences follow each other without a space.
+pub fn writes_without_spaces(language: &str) -> bool {
+    matches!(language, "zh" | "yue" | "ja" | "th" | "lo" | "km" | "my" | "bo")
+}
 
 /// MyMemory refuses anything over 500 bytes per request.
 const MAX_REQUEST_BYTES: usize = 480;

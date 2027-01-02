@@ -11,6 +11,7 @@ pub mod recording;
 pub mod settings;
 pub mod text_injection;
 pub mod transcription;
+pub mod stats;
 pub mod utility;
 
 pub use download::*;
@@ -26,4 +27,5 @@ pub use recording::*;
 pub use settings::*;
 pub use text_injection::*;
 pub use transcription::*;
+pub use stats::*;
 pub use utility::*;

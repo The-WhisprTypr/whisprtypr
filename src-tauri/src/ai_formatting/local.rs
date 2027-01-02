@@ -1,13 +1,10 @@
 //! The built-in AI: a small language model that tidies dictated text on this computer, without a
-//! key and without the internet. Runs on ONNX Runtime, which the speech models use already.
+//! key and without the internet.
 
-use ort::session::{Session, SessionInputValue};
-use ort::value::{DynValue, Tensor};
-use std::borrow::Cow;
+use crate::language_model::{LanguageModel, Opening};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tokenizers::Tokenizer;
 
 /// Provider name, and name of the folder with the model.
 pub const PROVIDER_ID: &str = "builtin";
@@ -43,58 +40,20 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("ich glaube ähm das ist gut aber wir müssen noch warten", "Ich glaube, das ist gut, aber wir müssen noch warten."),
 ];
 
-/// What the model made of the part of the prompt that never changes, so that it is read once.
-struct Opening {
-    hint: String,
-    tokens: usize,
-    /// Shape and numbers of every cache, in the order of `cache_names`.
-    caches: Vec<(Vec<i64>, Vec<f32>)>,
-}
-
 pub struct Editor {
-    session: Session,
-    tokenizer: Tokenizer,
-    layers: usize,
-    heads: usize,
-    head_size: usize,
+    model: LanguageModel,
     ends: Vec<u32>,
     /// Qwen3 thinks aloud unless it is handed an empty thought.
     thinks: bool,
-    opening: Option<Opening>,
+    /// The instructions and examples, with the hint that is in them.
+    opening: Option<(String, Opening)>,
 }
 
 impl Editor {
     pub fn load(dir: &Path) -> Result<Self, String> {
-        let config: serde_json::Value = std::fs::read(dir.join("config.json"))
-            .map_err(|e| e.to_string())
-            .and_then(|json| serde_json::from_slice(&json).map_err(|e| e.to_string()))
-            .map_err(|e| format!("The built-in AI cannot be read: {e}"))?;
-        let number = |key: &str| config[key].as_u64().map(|n| n as usize);
-        let (Some(layers), Some(heads), Some(all_heads), Some(size)) = (
-            number("num_hidden_layers"),
-            number("num_key_value_heads"),
-            number("num_attention_heads"),
-            number("hidden_size"),
-        ) else {
-            return Err("The built-in AI has an unknown layout".to_string());
-        };
-        let tokenizer = Tokenizer::from_file(dir.join("tokenizer.json")).map_err(|e| format!("The built-in AI cannot be read: {e}"))?;
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).div_ceil(2).clamp(2, 8);
-        let session = Session::builder()
-            .and_then(|b| Ok(b.with_intra_threads(threads)?))
-            .and_then(|mut b| b.commit_from_file(dir.join("model.onnx")))
-            .map_err(|e| format!("The built-in AI could not start: {e}"))?;
-        let ends = ["<|im_end|>", "<|endoftext|>"].iter().filter_map(|t| tokenizer.token_to_id(t)).collect();
-        Ok(Self {
-            session,
-            layers,
-            heads,
-            head_size: number("head_dim").unwrap_or(size / all_heads.max(1)),
-            ends,
-            thinks: config["model_type"].as_str().is_some_and(|t| t.starts_with("qwen3")),
-            tokenizer,
-            opening: None,
-        })
+        let model = LanguageModel::load(dir, "model.onnx")?;
+        let ends = ["<|im_end|>", "<|endoftext|>"].iter().filter_map(|t| model.token(t)).collect();
+        Ok(Self { ends, thinks: model.kind.starts_with("qwen3"), model, opening: None })
     }
 
     /// Tidy `text`, or say why not. The caller keeps the words that were spoken in that case.
@@ -117,97 +76,25 @@ impl Editor {
         Ok(lines.join("\n"))
     }
 
-    fn encode(&self, text: &str) -> Result<Vec<i64>, String> {
-        self.tokenizer
-            .encode(text, false)
-            .map(|e| e.get_ids().iter().map(|id| i64::from(*id)).collect())
-            .map_err(|e| format!("The built-in AI cannot read this text: {e}"))
-    }
-
-    fn cache_names(&self) -> Vec<String> {
-        (0..self.layers).flat_map(|layer| ["key", "value"].map(|part| format!("{layer}.{part}"))).collect()
-    }
-
-    /// Read `tokens`, which follow the `seen` ones in `caches`. Returns the next token.
-    fn read(&mut self, tokens: Vec<i64>, seen: usize, caches: &mut Vec<DynValue>) -> Result<u32, String> {
-        let names = self.cache_names();
-        let wants = |name: &str| self.session.inputs().iter().any(|i| i.name() == name);
-        let (positions, one_result) = (wants("position_ids"), wants("num_logits_to_keep"));
-        let count = tokens.len();
-        let all = seen + count;
-        let mut inputs: Vec<(Cow<str>, SessionInputValue)> =
-            vec![("attention_mask".into(), Tensor::from_array(([1, all], vec![1i64; all])).map_err(stopped)?.into())];
-        if positions {
-            let places: Vec<i64> = (seen as i64..all as i64).collect();
-            inputs.push(("position_ids".into(), Tensor::from_array(([1, count], places)).map_err(stopped)?.into()));
-        }
-        if one_result {
-            inputs.push(("num_logits_to_keep".into(), Tensor::from_array(([0usize; 0], vec![1i64])).map_err(stopped)?.into()));
-        }
-        inputs.push(("input_ids".into(), Tensor::from_array(([1, count], tokens)).map_err(stopped)?.into()));
-        inputs.extend(names.iter().zip(caches.drain(..)).map(|(name, value)| (format!("past_key_values.{name}").into(), value.into())));
-
-        let mut outputs = self.session.run(inputs).map_err(stopped)?;
-        let token = {
-            let (shape, scores) = outputs["logits"].try_extract_tensor::<f32>().map_err(stopped)?;
-            let words = shape[shape.len() - 1] as usize;
-            let last = &scores[scores.len() - words..];
-            last.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(0, |(i, _)| i as u32)
-        };
-        for name in &names {
-            caches.push(outputs.remove(format!("present.{name}")).ok_or("The built-in AI has an unknown layout")?);
-        }
-        Ok(token)
-    }
-
-    /// The caches after the instructions and examples, and how many tokens those are.
-    fn open(&mut self, hint: &str) -> Result<(Vec<DynValue>, usize), String> {
-        if let Some(opening) = self.opening.as_ref().filter(|o| o.hint == hint) {
-            let caches = opening
-                .caches
-                .iter()
-                .map(|(shape, numbers)| Ok(Tensor::from_array((shape.clone(), numbers.clone())).map_err(stopped)?.into_dyn()))
-                .collect::<Result<_, String>>()?;
-            return Ok((caches, opening.tokens));
-        }
-        let tokens = self.encode(&opening(hint, self.thinks))?;
-        let count = tokens.len();
-        let mut caches = Vec::with_capacity(self.layers * 2);
-        for _ in 0..self.layers * 2 {
-            let empty = Tensor::<f32>::new(self.session.allocator(), [1usize, self.heads, 0, self.head_size]).map_err(stopped)?;
-            caches.push(empty.into_dyn());
-        }
-        self.read(tokens, 0, &mut caches)?;
-        let copies = caches
-            .iter()
-            .map(|cache| {
-                let (shape, numbers) = cache.try_extract_tensor::<f32>().map_err(stopped)?;
-                Ok((shape.to_vec(), numbers.to_vec()))
-            })
-            .collect::<Result<_, String>>()?;
-        self.opening = Some(Opening { hint: hint.to_string(), tokens: count, caches: copies });
-        Ok((caches, count))
-    }
-
     /// What the model makes of `text`, or nothing if it did not come to an end.
     fn complete(&mut self, text: &str, hint: &str, started: Instant) -> Result<String, String> {
-        let limit = self.encode(text)?.len() * 5 / 4 + 24;
-        let (mut caches, mut seen) = self.open(hint)?;
-        let mut next = self.encode(&question(text, self.thinks))?;
+        let limit = self.model.encode(text)?.len() * 5 / 4 + 24;
+        if self.opening.as_ref().is_none_or(|(h, _)| h != hint) {
+            self.opening = Some((hint.to_string(), self.model.open(&opening(hint, self.thinks))?));
+        }
+        let (_, opening) = self.opening.as_ref().ok_or("The built-in AI is not ready")?;
+        let (mut caches, mut seen) = (opening.caches()?, opening.tokens);
+        let mut next = self.model.encode(&question(text, self.thinks))?;
         let mut written: Vec<u32> = Vec::new();
         while written.len() < limit {
             if started.elapsed() > TIME_LIMIT * 2 {
                 return Ok(String::new());
             }
             let count = next.len();
-            let token = self.read(next, seen, &mut caches)?;
+            let token = self.model.read(next, seen, &mut caches, &[])?;
             seen += count;
             if self.ends.contains(&token) {
-                return self
-                    .tokenizer
-                    .decode(&written, true)
-                    .map(|t| t.trim().to_string())
-                    .map_err(|e| format!("The built-in AI answered nonsense: {e}"));
+                return self.model.decode(&written);
             }
             written.push(token);
             next = vec![i64::from(token)];
@@ -215,10 +102,6 @@ impl Editor {
         // Much longer than what was said: it began to answer instead of tidying.
         Ok(String::new())
     }
-}
-
-fn stopped(e: ort::Error) -> String {
-    format!("The built-in AI stopped: {e}")
 }
 
 fn thought(thinks: bool) -> &'static str {

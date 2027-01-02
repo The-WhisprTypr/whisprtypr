@@ -41,6 +41,20 @@ impl Database {
         app_state::set_current_setup_step(self, step)
     }
 
+    /// The random number for usage numbers, if there is one, and what was sent last.
+    pub fn get_usage_state(&self) -> Result<(Option<String>, Option<String>)> {
+        app_state::get_usage_state(self)
+    }
+
+    pub fn set_usage_state(&self, id: Option<&str>, sent: Option<&str>) -> Result<()> {
+        app_state::set_usage_state(self, id, sent)
+    }
+
+    /// Whether something was dictated today (UTC), and ever.
+    pub fn dictated(&self) -> Result<(bool, bool)> {
+        history::dictated(self)
+    }
+
     pub fn get_models(&self) -> Result<Vec<WhisperModel>> {
         models_crud::get_models(self)
     }
