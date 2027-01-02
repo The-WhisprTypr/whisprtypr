@@ -150,12 +150,14 @@ fn default_models_are_seeded_and_sorted_by_size() {
 
     let models = db.get_models().unwrap();
 
-    assert!(models.len() == 8);
+    assert_eq!(models.len(), 11);
     assert_eq!(models.first().unwrap().id, "tinyasr");
     assert!(models
         .windows(2)
         .all(|pair| pair[0].size_bytes <= pair[1].size_bytes));
-    assert!(models.iter().any(|model| model.id == "qwen3-asr-0.6b"));
+    for id in ["qwen3-asr-0.6b", "parakeet-ultra", "nemotron-streaming", "cohere-nano"] {
+        assert!(models.iter().any(|model| model.id == id), "{id}");
+    }
 }
 
 #[test]
