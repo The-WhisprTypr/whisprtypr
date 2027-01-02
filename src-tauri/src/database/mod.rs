@@ -1,6 +1,7 @@
 pub mod app_state;
 pub mod history;
 pub mod license;
+pub mod meetings;
 pub mod models;
 pub mod models_crud;
 pub mod providers;
@@ -9,6 +10,7 @@ pub mod settings;
 
 use rusqlite::Result;
 
+pub use meetings::Meeting;
 pub use models::*;
 pub use schema::Database;
 
@@ -39,6 +41,20 @@ impl Database {
 
     pub fn set_current_setup_step(&self, step: i32) -> Result<()> {
         app_state::set_current_setup_step(self, step)
+    }
+
+    /// The random number for usage numbers, if there is one, and what was sent last.
+    pub fn get_usage_state(&self) -> Result<(Option<String>, Option<String>)> {
+        app_state::get_usage_state(self)
+    }
+
+    pub fn set_usage_state(&self, id: Option<&str>, sent: Option<&str>) -> Result<()> {
+        app_state::set_usage_state(self, id, sent)
+    }
+
+    /// Whether something was dictated today (UTC), and ever.
+    pub fn dictated(&self) -> Result<(bool, bool)> {
+        history::dictated(self)
     }
 
     pub fn get_models(&self) -> Result<Vec<WhisperModel>> {

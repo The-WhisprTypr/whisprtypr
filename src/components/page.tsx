@@ -198,7 +198,7 @@ export function Notice({ kind = "info", children, action }: { kind?: "info" | "e
 export function Progress({ percent }: { percent: number }) {
   return (
     <div role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 w-full rounded-full bg-canvas-soft overflow-hidden">
-      <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${percent}%` }} />
+      <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
     </div>
   );
 }

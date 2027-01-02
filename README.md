@@ -16,7 +16,9 @@ Open-source, local-first voice typing for your desktop.
 ## Features
 
 - **Dictate anywhere** — global hotkeys, push-to-talk, toggle recording, and automatic insertion at the active cursor.
-- **Local transcription** — Parakeet, TinyASR, Cohere Transcribe, Qwen3-ASR and Whisper Large as downloadable models. No audio leaves your device by default.
+- **Local transcription** — Parakeet, TinyASR, Cohere Transcribe, Cohere 2 Nano, Nemotron 3.5, Qwen3-ASR and Whisper Large as downloadable models. No audio leaves your device by default.
+- **Meetings** — a live transcript of both sides of a call, your notes, questions while it goes on, and a summary with action items. No bot joins, and the sound is not saved.
+- **Live translation** — speak one language, type another, sentence by sentence, offline.
 - **Type while speaking** — words appear at the cursor as you say them, with every local model. Off by default.
 - **Cloud transcription (optional)** — Groq, OpenAI, Deepgram, and Mistral providers available when you need them.
 - **AI clean-up without a key** — a built-in model tidies your text on your own computer, or use the Codex plan you already have.
@@ -36,7 +38,7 @@ Open-source, local-first voice typing for your desktop.
 
 ## Free and Pro
 
-Dictation with TinyASR is free, in 75 languages, without a time or word limit. Pro adds the other models, type while speaking, preview while speaking, file transcription, voice commands, code dictation, translation, AI formatting and cloud models. It is [paid once](https://whisprtypr.app/pricing). The first 7 days include everything.
+Dictation with TinyASR is free, in 75 languages, without a time or word limit. Pro adds the other models, type while speaking, preview while speaking, meetings, file transcription, voice commands, code dictation, translation, AI formatting and cloud models. It is [paid once](https://whisprtypr.app/pricing). The first 7 days include everything.
 
 ## Quick Start
 
@@ -55,11 +57,15 @@ Whisprtypr is offline-first. The selected mode determines what leaves your compu
 |------|-----------|
 | Local transcription | Audio and transcripts stay on your device. Models are downloaded once and stored locally. |
 | Cloud transcription | Audio is sent to your selected cloud provider for transcription. |
-| Translation | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Off by default. |
+| Meetings | The transcript is made and kept on your computer. The sound is not saved. If you ask for a summary or an answer, the transcript and your notes go to the AI you connected. |
+| Translation on this computer | Nothing leaves your computer. The model is downloaded once. |
+| Translation online | The transcript is sent to [MyMemory](https://mymemory.translated.net), an online translation service. Only if you choose it. |
 | Built-in AI clean-up | Nothing leaves your computer. The model is downloaded once. |
 | AI clean-up with Codex or your key | Transcript is sent to that provider for rewriting. |
 | Licence | Your key and the name of your computer are sent to Creem when you activate it and now and then after. Without the internet it works for 30 days. |
-| Diagnostics | Anonymous error counts only. No audio, transcripts, or personal data. Controlled in Settings. |
+| Error reports | What broke, the app version and your system, to Sentry. No audio or transcripts. On at first; switch them off under Settings, App. |
+| Usage numbers | Only if you say yes: a random number, the version, your system, your plan, the speech model and which features are on, once a day to whisprtypr.app. Turning it off deletes them. |
+| Feedback | What you write, when you press Send, with the app version and your system. |
 
 ## Installation
 
@@ -102,7 +108,8 @@ Requirements: 64-bit Windows 10 build 19041 or later, or Windows 11.
 | Frontend | React 19, TypeScript, Tailwind CSS |
 | Backend | Rust (audio recording, transcription orchestration, hotkeys, history, cursor insertion) |
 | Linux | Ubuntu 24.04, Debian 13, Fedora 40 or newer (glibc 2.39) |
-| Local engines | Parakeet v2 and v3; [TinyASR](https://github.com/dkaraush/tinyasr) (75 languages); Cohere Transcribe; Qwen3-ASR 0.6B and 1.7B; Whisper Large v3 and v3 Turbo |
+| Local engines | Parakeet v2, v3 and [Ultra](https://huggingface.co/FarhadShabani/parakeet-ultra-onnx-w8); Nemotron 3.5; Cohere 2 Nano; [TinyASR](https://github.com/dkaraush/tinyasr) (75 languages); Cohere Transcribe; Qwen3-ASR 0.6B and 1.7B; Whisper Large v3 and v3 Turbo |
+| Translation | [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) by Tencent (Apache 2.0), as a 4-bit [ONNX export](https://huggingface.co/jiangzhuo9357/Hy-MT3-1.8B-ONNX), on ONNX Runtime |
 | Cloud engines | Groq, OpenAI, Deepgram, Mistral |
 
 ## Build from Source
@@ -153,5 +160,7 @@ cd src-tauri && cargo test -j 1
 ## License
 
 Whisprtypr is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+
+The speech and language models are not part of this repository. The app downloads them when you ask for one, and they keep their own licences. Among them: Parakeet v2 and v3 by NVIDIA (CC BY 4.0), Parakeet Ultra by Moondream, trained further from NVIDIA's Parakeet v3 (CC BY 4.0), Nemotron 3.5 by NVIDIA (OpenMDW 1.1), Cohere Transcribe and Cohere 2 Nano by Cohere (Apache 2.0), and Hy-MT3 by Tencent (Apache 2.0). Some were converted to ONNX and made smaller.
 
 This repository includes vendored third-party code under `src-tauri/vendor/`. Those components keep their own upstream license files where provided.

@@ -1,5 +1,8 @@
 pub mod cohere;
+pub mod cohere_nano;
 pub mod models;
+pub mod nemotron;
+mod onnx;
 pub mod parakeet;
 pub mod qwen3;
 pub mod tinyasr;
@@ -56,6 +59,8 @@ pub enum Transcriber {
     Qwen3Asr(Box<Qwen3AsrTranscriber>),
     TinyAsr(Box<TinyAsrTranscriber>),
     Cohere(Box<CohereTranscriber>),
+    CohereNano(Box<cohere_nano::CohereNanoTranscriber>),
+    Nemotron(Box<nemotron::NemotronTranscriber>),
 }
 
 impl Transcriber {
@@ -66,6 +71,14 @@ impl Transcriber {
             )?)))
         } else if model_id == TINYASR_MODEL_ID {
             Ok(Self::TinyAsr(Box::new(TinyAsrTranscriber::new(
+                model_id, model_path, language,
+            )?)))
+        } else if model_id == "cohere-nano" {
+            Ok(Self::CohereNano(Box::new(cohere_nano::CohereNanoTranscriber::new(
+                model_id, model_path, language,
+            )?)))
+        } else if model_id == "nemotron-streaming" {
+            Ok(Self::Nemotron(Box::new(nemotron::NemotronTranscriber::new(
                 model_id, model_path, language,
             )?)))
         } else if model_id.starts_with("cohere-") {
@@ -90,6 +103,8 @@ impl Transcriber {
             Self::Qwen3Asr(transcriber) => transcriber.transcribe(audio_samples),
             Self::TinyAsr(transcriber) => transcriber.transcribe(audio_samples),
             Self::Cohere(transcriber) => transcriber.transcribe(audio_samples),
+            Self::CohereNano(transcriber) => transcriber.transcribe(audio_samples),
+            Self::Nemotron(transcriber) => transcriber.transcribe(audio_samples),
         }
     }
 
@@ -109,6 +124,8 @@ impl Transcriber {
             Self::Qwen3Asr(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
             Self::TinyAsr(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
             Self::Cohere(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
+            Self::CohereNano(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
+            Self::Nemotron(transcriber) => transcriber.transcribe(&dummy).map(|_| ()),
         }
     }
 
@@ -119,6 +136,8 @@ impl Transcriber {
             Self::Qwen3Asr(transcriber) => transcriber.set_language(language),
             Self::TinyAsr(transcriber) => transcriber.set_language(language),
             Self::Cohere(transcriber) => transcriber.set_language(language),
+            Self::CohereNano(transcriber) => transcriber.set_language(language),
+            Self::Nemotron(transcriber) => transcriber.set_language(language),
         }
     }
 
@@ -129,6 +148,8 @@ impl Transcriber {
             Self::Qwen3Asr(t) => &t.language,
             Self::TinyAsr(t) => &t.language,
             Self::Cohere(t) => &t.language,
+            Self::CohereNano(t) => &t.language,
+            Self::Nemotron(t) => &t.language,
         }
     }
 
@@ -139,6 +160,37 @@ impl Transcriber {
             Self::Qwen3Asr(t) => &t.model_id,
             Self::TinyAsr(t) => &t.model_id,
             Self::Cohere(t) => &t.model_id,
+            Self::CohereNano(t) => &t.model_id,
+            Self::Nemotron(t) => &t.model_id,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Needs the models: SPEECH_MODELS=/folder with one folder per model and s_<language>.wav in it.
+    #[test]
+    #[ignore]
+    fn real_speech() {
+        let root = std::env::var("SPEECH_MODELS").unwrap();
+        for (model, languages) in [
+            ("parakeet-v3", vec!["en", "de", "fr"]),
+            ("parakeet-ultra", vec!["en", "de", "fr"]),
+            ("cohere-nano", vec!["en", "de", "fr", "zh"]),
+            ("nemotron-streaming", vec!["en", "de", "fr", "zh", "hi", "auto"]),
+        ] {
+            let mut transcriber = Transcriber::new(model, &format!("{root}/{model}"), "en").unwrap();
+            transcriber.warm_up().unwrap();
+            for language in languages {
+                let file = if language == "auto" { "de" } else { language };
+                let samples = crate::utils::read_audio_file(std::path::Path::new(&format!("{root}/s_{file}.wav"))).unwrap();
+                transcriber.set_language(language);
+                let started = std::time::Instant::now();
+                let text = transcriber.transcribe(&samples).unwrap();
+                println!("{model} {language} {:.1?} of {:.1} s: {text}", started.elapsed(), samples.len() as f32 / 16_000.0);
+            }
         }
     }
 }

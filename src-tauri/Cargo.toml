@@ -1,6 +1,6 @@
 [package]
 name = "whisprtypr"
-version = "1.3.0"
+version = "1.4.0"
 description = "Open-source desktop voice-to-text app with local AI transcription"
 authors = ["The Whisprtypr Team"]
 edition = "2021"
@@ -82,7 +82,6 @@ lazy_static = "1.4"
 harper-core = "2"
 
 # URL encoding for translation requests
-urlencoding = "2.1"
 
 # Cryptographic hashing for device fingerprint
 sha2 = "0.10"
@@ -107,6 +106,8 @@ qwen3-asr = { path = "vendor/qwen3-asr", default-features = false }
 tinyasr = { path = "vendor/tinyasr" }
 flate2 = "1"
 # The built-in AI reads text with this; the speech models bring the same version.
+# Sound features for Nemotron; transcribe-rs brings the same version.
+rustfft = "6"
 tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
 # Not `copy-dylibs`: it copies into a folder that Cargo 1.101 no longer creates.
 ort = { path = "vendor/ort", default-features = false, features = ["std", "ndarray", "tracing", "download-binaries", "tls-native", "api-23"] }
@@ -135,6 +136,9 @@ transcribe-rs = { version = "0.3.11", features = ["onnx", "ort-directml"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Which application has the focus
+# The computer's own sound, for meetings. Only this version can hear it on a Mac; the microphone
+# stays with the older one, which is well tried.
+cpal_taps = { package = "cpal-taps", path = "vendor/cpal-taps" }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace"] }
 core-foundation = "0.10"
 

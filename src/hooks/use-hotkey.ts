@@ -40,6 +40,9 @@ import { toast } from "sonner";
 
 type Mode = "dictation" | "translate";
 
+/** Number of the set-up step where the key works already; see setup-wizard.tsx. */
+export const TRY_STEP = 4;
+
 /** One press of the hotkey, from the microphone opening until it closes. */
 interface Session {
   mode: Mode;
@@ -76,9 +79,8 @@ class Dictation {
 
     setErrorMessage(null);
     const live =
-      mode === "dictation" &&
       pro &&
-      settings.liveTypingEnabled &&
+      (mode === "translate" ? settings.translationEngine === "builtin" && settings.translationLive : settings.liveTypingEnabled) &&
       !settings.clipboardMode &&
       !settings.selectedModelId.startsWith("cloud:");
     const preview =
@@ -92,7 +94,7 @@ class Dictation {
       mode,
       live,
       startedAt: Date.now(),
-      started: this.open(live, preview).then(
+      started: this.open(mode, live, preview).then(
         () => true,
         (error) => {
           console.error("Failed to start recording:", error);
@@ -115,13 +117,13 @@ class Dictation {
     void this.prepareModel(session);
   }
 
-  private async open(live: boolean, preview: boolean) {
+  private async open(mode: Mode, live: boolean, preview: boolean) {
     await startRecording();
     // Only for show: the dictation goes on without it.
     if (preview) startLivePreview().catch((error) => console.warn("No live preview:", error));
     if (!live) return;
     try {
-      await startLiveDictation();
+      await startLiveDictation(mode === "translate");
     } catch (error) {
       await cancelRecording().catch(console.error);
       throw error;
@@ -371,7 +373,8 @@ class Dictation {
 const dictation = new Dictation();
 
 export function useHotkey() {
-  const setupComplete = useAppStore((s) => s.setupComplete);
+  // The last step of the set-up lets people try their key.
+  const setupComplete = useAppStore((s) => s.setupComplete || s.currentSetupStep === TRY_STEP);
   const settings = useAppStore((s) => s.settings);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const hotkeysPaused = useAppStore((s) => s.hotkeysPaused);

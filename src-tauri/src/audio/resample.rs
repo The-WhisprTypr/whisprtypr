@@ -94,6 +94,7 @@ impl Resampler {
 }
 
 /// Convert a whole recording at once.
+#[cfg(test)]
 pub fn resample(samples: &[f32], source_rate: u32, target_rate: u32) -> Vec<f32> {
     let mut out = Vec::with_capacity(
         (samples.len() as u64 * target_rate as u64 / source_rate.max(1) as u64) as usize + 1,

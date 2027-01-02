@@ -65,6 +65,10 @@ impl Database {
                 spoken_punctuation_enabled INTEGER NOT NULL DEFAULT 0,
                 remove_fillers_enabled INTEGER NOT NULL DEFAULT 1,
                 live_preview_enabled INTEGER NOT NULL DEFAULT 0,
+                translation_engine TEXT NOT NULL DEFAULT 'builtin',
+                translation_live INTEGER NOT NULL DEFAULT 1,
+                usage_stats TEXT NOT NULL DEFAULT 'ask',
+                star_asked INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )",
             [],
@@ -192,6 +196,16 @@ impl Database {
             let _ = conn.execute(&format!("ALTER TABLE settings ADD COLUMN {column}"), []);
         }
 
+        // Columns new in 1.4.0. Who translated online before goes on doing so until they choose.
+        for column in [
+            "translation_engine TEXT NOT NULL DEFAULT 'online'",
+            "translation_live INTEGER NOT NULL DEFAULT 1",
+            "usage_stats TEXT NOT NULL DEFAULT 'ask'",
+            "star_asked INTEGER NOT NULL DEFAULT 0",
+        ] {
+            let _ = conn.execute(&format!("ALTER TABLE settings ADD COLUMN {column}"), []);
+        }
+
         // Migration: Update default hotkeys if they are still the old ones
         // This ensures existing users get the new non-conflicting defaults
         let _ = conn.execute(
@@ -215,6 +229,11 @@ impl Database {
             )",
             [],
         )?;
+
+        // The random number of the usage numbers, and what was last sent.
+        for column in ["usage_id TEXT", "usage_sent TEXT"] {
+            let _ = conn.execute(&format!("ALTER TABLE app_state ADD COLUMN {column}"), []);
+        }
 
         // Models table
         conn.execute(
@@ -249,6 +268,32 @@ impl Database {
             "CREATE INDEX IF NOT EXISTS idx_transcription_history_created_at ON transcription_history(created_at DESC)",
             [],
         );
+
+        // Meetings, and what was said in them
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meetings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                notes TEXT NOT NULL DEFAULT '',
+                summary TEXT NOT NULL DEFAULT '',
+                questions TEXT NOT NULL DEFAULT '[]'
+            )",
+            [],
+        )?;
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meeting_lines (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meeting_id INTEGER NOT NULL,
+                who TEXT NOT NULL,
+                start_ms INTEGER NOT NULL,
+                end_ms INTEGER NOT NULL,
+                text TEXT NOT NULL
+            )",
+            [],
+        )?;
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_meeting_lines ON meeting_lines(meeting_id, start_ms)", [])?;
 
         // License table
         conn.execute(
@@ -351,6 +396,8 @@ impl Database {
     /// Back to a fresh install: settings, setup, history and provider keys.
     /// Downloaded models and the licence stay.
     pub fn factory_reset(&self) -> Result<()> {
+        // Kept until the usage numbers sent under it are deleted; see usage.rs.
+        let (usage_id, _) = self.get_usage_state()?;
         {
             let mut conn = self.conn.lock().unwrap();
             let tx = conn.transaction()?;
@@ -358,6 +405,8 @@ impl Database {
                 "settings",
                 "app_state",
                 "transcription_history",
+                "meetings",
+                "meeting_lines",
                 "cloud_providers",
                 "ai_formatting_providers",
             ] {
@@ -365,7 +414,8 @@ impl Database {
             }
             tx.commit()?;
         }
-        self.init_default_data()
+        self.init_default_data()?;
+        self.set_usage_state(usage_id.as_deref(), None)
     }
 
     fn init_default_data(&self) -> Result<()> {
@@ -496,6 +546,30 @@ impl Database {
                 "2.8 GB",
                 2756_i64 * 1024 * 1024,
                 "Accurate in 14 languages, including Arabic, Chinese, Japanese and Korean. Faster than Qwen3. Needs 4 GB of free memory.",
+                "[\"en\", \"de\", \"fr\", \"it\", \"es\", \"pt\", \"el\", \"nl\", \"pl\", \"ar\", \"vi\", \"zh\", \"ja\", \"ko\"]",
+            ),
+            (
+                "parakeet-ultra",
+                "Parakeet Ultra",
+                "800 MB",
+                763_i64 * 1024 * 1024,
+                "Parakeet v3, trained further by Moondream to hear better in noise. English and 24 European languages, very fast on any computer.",
+                "[\"bg\", \"hr\", \"cs\", \"da\", \"nl\", \"en\", \"et\", \"fi\", \"fr\", \"de\", \"el\", \"hu\", \"it\", \"lv\", \"lt\", \"mt\", \"pl\", \"pt\", \"ro\", \"sk\", \"sl\", \"es\", \"sv\", \"ru\", \"uk\"]",
+            ),
+            (
+                "nemotron-streaming",
+                "Nemotron 3.5",
+                "680 MB",
+                651_i64 * 1024 * 1024,
+                "By NVIDIA, for 32 languages including Hindi, Arabic, Chinese, Japanese and Korean. A good choice for typing while you speak.",
+                "[\"en\", \"es\", \"fr\", \"de\", \"it\", \"pt\", \"nl\", \"ru\", \"uk\", \"pl\", \"cs\", \"sk\", \"sl\", \"hr\", \"bg\", \"ro\", \"hu\", \"el\", \"sv\", \"da\", \"fi\", \"no\", \"et\", \"lv\", \"lt\", \"tr\", \"ar\", \"hi\", \"ja\", \"ko\", \"vi\", \"zh\"]",
+            ),
+            (
+                "cohere-nano",
+                "Cohere 2 Nano",
+                "515 MB",
+                491_i64 * 1024 * 1024,
+                "Small, accurate and the quickest of the larger models. 14 languages, including Arabic, Chinese, Japanese and Korean.",
                 "[\"en\", \"de\", \"fr\", \"it\", \"es\", \"pt\", \"el\", \"nl\", \"pl\", \"ar\", \"vi\", \"zh\", \"ja\", \"ko\"]",
             ),
             (

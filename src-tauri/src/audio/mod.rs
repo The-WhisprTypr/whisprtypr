@@ -4,15 +4,15 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-pub mod devices;
+pub(crate) mod devices;
 pub mod processing;
-pub mod recording;
-pub mod resample;
+pub(crate) mod recording;
+pub(crate) mod resample;
 pub mod wav;
 
 pub use wav::save_wav;
 
-const TARGET_SAMPLE_RATE: u32 = 16_000;
+pub(crate) const TARGET_SAMPLE_RATE: u32 = 16_000;
 const INITIAL_BUFFER_CAPACITY: usize = TARGET_SAMPLE_RATE as usize * 30;
 const MAX_RECORDING_SECONDS: usize = 5 * 60;
 const MAX_RECORDING_SAMPLES: usize = TARGET_SAMPLE_RATE as usize * MAX_RECORDING_SECONDS;

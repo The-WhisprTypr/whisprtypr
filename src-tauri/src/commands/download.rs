@@ -68,7 +68,9 @@ pub fn is_model_downloaded(
     downloader: State<DownloaderState>,
     model_id: String,
 ) -> CommandResult<bool> {
-    if !crate::transcription::LOCAL_MODEL_IDS.contains(&model_id.as_str()) {
+    let known = crate::transcription::LOCAL_MODEL_IDS.contains(&model_id.as_str())
+        || model_id == crate::translation::local::MODEL_ID;
+    if !known {
         return Err(CommandError::Database(
             rusqlite::Error::InvalidParameterName("Invalid model ID".to_string()),
         ));

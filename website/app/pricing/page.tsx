@@ -20,11 +20,12 @@ const table: [string, boolean | string, boolean | string][] = [
   ["Live typing, or a preview while you speak", no, yes],
   ["Built-in AI clean-up, no key", no, yes],
   ["A writing style for each app", no, yes],
+  ["Meetings: live transcript, notes, summary", no, yes],
   ["Recordings, videos and voice notes", no, yes],
   ["Voice commands", no, yes],
   ["Code dictation", no, yes],
   ["Larger AIs for rewriting", no, "With your own key or Codex plan"],
-  ["Translation", no, yes],
+  ["Live translation, offline", no, yes],
   ["Cloud models", no, "With your own keys"],
   ["Computers", "As many as you like", "3 with Pro, 15 with Team"],
 ];

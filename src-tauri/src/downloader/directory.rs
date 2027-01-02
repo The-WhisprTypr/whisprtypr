@@ -122,7 +122,7 @@ where
 
         drop(output);
 
-        let expected = crate::transcription::get_file_sha256(file.filename);
+        let expected = crate::transcription::get_file_sha256(model_id, file.filename);
         if expected.is_some_and(|sha256| hex::encode(hasher.finalize()) != sha256) {
             let _ = fs::remove_file(&temp_path).await;
             return Err(format!("{} arrived damaged. Please try again.", file.filename));

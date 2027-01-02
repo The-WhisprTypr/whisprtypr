@@ -4,5 +4,7 @@
 <dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>Whisprtypr needs access to your microphone to transcribe your speech into text.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Whisprtypr listens to what your Mac plays only while you record a meeting, to write down what the others say. The sound is not saved.</string>
 </dict>
 </plist>

@@ -1,8 +1,9 @@
-import { ArrowRight, Check, Copy, Cpu, Globe, Mic } from "@/components/icons";
+import { ArrowRight, Check, Copy, Cpu, Globe, Mic, Star } from "@/components/icons";
 import { Btn, IconBtn, Notice, Section } from "@/components/page";
-import { cn } from "@/lib/utils";
+import { cn, openUrl } from "@/lib/utils";
 import { clock, dayOf, parse } from "@/lib/time";
 import { getTranscriptionHistory, type TranscriptionHistoryItem } from "@/lib/voice-api";
+import { REPO_URL } from "@/lib/usage-api";
 import { useAppStore } from "@/store";
 import { LANGUAGE_NAMES } from "@/types";
 import { useEffect, useMemo, useState, type ElementType } from "react";
@@ -19,6 +20,11 @@ function timeSaved(words: number) {
 function greeting() {
   const hour = new Date().getHours();
   return hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** Only people who came back and use it are asked for a star: 25 dictations on three days. */
+function isRegular(history: TranscriptionHistoryItem[]) {
+  return history.length >= 25 && new Set(history.map((item) => parse(item.created_at).toDateString())).size >= 3;
 }
 
 /** The last seven days, today last, and how many days in a row there was a dictation. */
@@ -41,7 +47,7 @@ function summary(history: TranscriptionHistoryItem[]) {
 }
 
 export function OverviewView({ onNavigate }: { onNavigate: (page: string) => void }) {
-  const { settings, selectedModel, modelReady, recordingStatus, lastTranscription, errorMessage, pro } = useAppStore();
+  const { settings, updateSettings, selectedModel, modelReady, recordingStatus, lastTranscription, errorMessage, pro } = useAppStore();
   const [history, setHistory] = useState<TranscriptionHistoryItem[] | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
 
@@ -146,6 +152,40 @@ export function OverviewView({ onNavigate }: { onNavigate: (page: string) => voi
           </div>
         </section>
         {errorMessage && <Notice kind="error">{errorMessage}</Notice>}
+
+        {settings.usageStats === "ask" ? (
+          <Notice
+            action={
+              <>
+                <Btn kind="quiet" onClick={() => updateSettings({ usageStats: "off" })}>No</Btn>
+                <Btn onClick={() => updateSettings({ usageStats: "on" })}>Yes, share</Btn>
+              </>
+            }
+          >
+            May we count anonymously how the app is used? Never your voice, your texts or your name.{" "}
+            <button onClick={() => onNavigate("advanced")} className="underline underline-offset-2 cursor-pointer hover:text-[#b83800]">See what is sent</button>
+          </Notice>
+        ) : (
+          !settings.starAsked && history && isRegular(history) && (
+            <Notice
+              action={
+                <>
+                  <Btn kind="quiet" onClick={() => updateSettings({ starAsked: true })}>No, thanks</Btn>
+                  <Btn
+                    onClick={() => {
+                      updateSettings({ starAsked: true });
+                      void openUrl(REPO_URL);
+                    }}
+                  >
+                    <Star className="h-3.5 w-3.5 text-[#e0a100]" />Star on GitHub
+                  </Btn>
+                </>
+              }
+            >
+              You use Whisprtypr a lot. If you like it, a star on GitHub helps others find it.
+            </Notice>
+          )
+        )}
 
         {week.words > 0 && (
           <Section title="Your week" plain>

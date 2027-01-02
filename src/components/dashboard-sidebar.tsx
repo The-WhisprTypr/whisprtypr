@@ -1,16 +1,19 @@
-import { BookText, Cpu, FileAudio, History, LayoutDashboard, Settings, Sparkles } from "@/components/icons";
+import { FeedbackDialog } from "@/components/feedback-dialog";
+import { BookText, Cpu, FileAudio, Headphones, History, LayoutDashboard, MessageSquareHeart, Settings, Sparkles } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
 
 /** "license", "help" and "advanced" are tabs of the settings; the tray and older links use these names. */
 export type Page =
-  | "overview" | "history" | "transcribe" | "models" | "vocabulary" | "ai-formatting" | "settings"
+  | "overview" | "meetings" | "history" | "transcribe" | "models" | "vocabulary" | "ai-formatting" | "settings"
   | "license" | "help" | "advanced";
 
 type Item = { id: Page; label: string; icon: React.ElementType };
 
 const use: Item[] = [
   { id: "overview", label: "Home", icon: LayoutDashboard },
+  { id: "meetings", label: "Meetings", icon: Headphones },
   { id: "history", label: "History", icon: History },
   { id: "transcribe", label: "Files", icon: FileAudio },
 ];
@@ -30,6 +33,7 @@ interface SidebarProps {
 }
 
 export function DashboardSidebar({ currentPage, onNavigate, pro, trialDays }: SidebarProps) {
+  const [writing, setWriting] = useState(false);
   const shown: Page = ["license", "help", "advanced"].includes(currentPage) ? "settings" : currentPage;
 
   const list = (items: Item[]) => (
@@ -63,6 +67,11 @@ export function DashboardSidebar({ currentPage, onNavigate, pro, trialDays }: Si
         <div className="h-px bg-hairline my-3 mx-2" />
         {list(setUp)}
       </nav>
+      <button onClick={() => setWriting(true)} className="mb-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-body cursor-pointer transition-colors outline-none hover:bg-white/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary">
+        <MessageSquareHeart className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+        Send feedback
+      </button>
+      <FeedbackDialog open={writing} onOpenChange={setWriting} />
       {trialDays ? (
         <PlanCard title={`${trialDays} ${trialDays === 1 ? "day" : "days"} of Pro left`} action="See plans" onClick={() => onNavigate("license")} />
       ) : !pro ? (

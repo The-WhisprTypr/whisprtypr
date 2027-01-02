@@ -11,7 +11,7 @@ export function KeyStep({ onNext }: { onNext: () => void }) {
       at={3}
       title="Which key do you want to use?"
       text="It works in every app. On the next page you can try it."
-      next={<Btn kind="main" className={big} onClick={onNext}>Done</Btn>}
+      next={<Btn kind="main" className={big} onClick={onNext}>Continue</Btn>}
     >
       <Section>
         <Choice

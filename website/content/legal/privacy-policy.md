@@ -1,12 +1,12 @@
 ---
 title: Privacy
 about: What we know about you, which is little, and what we don't.
-date: 2027-01-01
+date: 2027-01-02
 ---
 ## The short version
 
 - When you dictate with a model on your computer, your voice and your words stay there. We never receive them.
-- We run no server that the app talks to. It has no account and no sign-in.
+- The app has no account and no sign-in. It tells us how it is used only if you say yes, and then without your name.
 - This website sets no cookies and has no ads. It counts visits without following you to other sites.
 - Some features use other companies. Those are off until you turn them on. Error reports are on at first, and you can switch them off. Everything is listed here.
 
@@ -14,7 +14,7 @@ Whisprtypr is made by Johuniq, United States. We are responsible for the persona
 
 ## What the app keeps on your computer
 
-Your settings, your vocabulary and snippets, the models you download, and a history of the text you dictated. You can delete single entries, or everything, under History, and everything else under Settings, App. Keys for other services, and your licence, are stored encrypted.
+Your settings, your vocabulary and snippets, the models you download, a history of the text you dictated, and the transcripts, notes and summaries of meetings you wrote down. The sound of a meeting is never saved. You can delete single entries, or everything, under History and Meetings, and everything else under Settings, App. Keys for other services, and your licence, are stored encrypted.
 
 ## What the app sends, and when
 
@@ -27,9 +27,22 @@ Your settings, your vocabulary and snippets, the models you download, and a hist
 | You choose a cloud model | Your recording | The company you chose: Groq, OpenAI, Deepgram or Mistral |
 | You turn on the built-in AI | Nothing. It is downloaded once from Hugging Face and runs on your computer | Nobody |
 | You connect another AI for clean-up | Your text | The company you chose: OpenAI, Anthropic, Google, DeepSeek, or your own server. With Codex, OpenAI through the Codex program on your computer |
-| You turn on translation | Your text | MyMemory |
+| You write down a meeting | Nothing | Nobody |
+| You ask for a summary of a meeting, or ask a question about it | The transcript so far and your notes | The AI you connected for clean-up, see above |
+| You translate on your computer | Nothing. The model is downloaded once from Hugging Face | Nobody |
+| You translate online | Your text | MyMemory |
+| You said yes to anonymous numbers, at most twice a day | See below | Us |
+| You send feedback from the app | What you wrote, your rating, your email address if you gave it, the app version and your system | Us |
 
 With "Adapt to the app" on, the app looks at the name of the program you are writing in and, in a browser, at the title of the window. It uses them to choose a writing style, and neither keeps nor sends them.
+
+### Anonymous numbers
+
+The app asks whether it may send them, and sends nothing until you say yes. They hold a random number made for this purpose, the app version, your operating system, your plan, the speech model you use, which features are switched on, whether you dictated that day, and whether you ever have. They never hold sound, text, names, your licence key or the name of your computer. We use them to see how many people use the app, whether they come back, and what to improve.
+
+We don't store your IP address with them. We delete them after 13 months. Turn them off under Settings, App, and the app asks our server to delete what it sent. The same page shows you exactly what is sent.
+
+Numbers and feedback are stored for us by Supabase. They pass through our website, which Vercel hosts.
 
 Every web request also shows your IP address to the company that receives it. That is how the internet works. What they do with your data is in their own policies. You can turn error reports off under Settings, App.
 
@@ -47,7 +60,7 @@ The voice demo and the free tools, [voice typing](/voice-typing-online), [audio 
 
 ## When you write to us
 
-We keep your message as long as we need it to help you.
+We keep your message, also one sent from the app, as long as we need it to help you and to improve the app.
 
 ## How long we keep things
 
@@ -57,7 +70,7 @@ Purchase records stay as long as tax and accounting rules ask. Everything else g
 
 You can ask what we have about you, and ask us to correct it, delete it, or give you a copy. Depending on where you live, the law gives you more: in the EU and UK you can also object, limit how we use your data, and complain to your data protection authority. We don't sell personal data and don't share it for advertising. Write to {{email}}.
 
-Where European law applies, we use your data to carry out the sale you asked for, to follow the law, and because we have a fair interest in a site and an app that work and are safe.
+Where European law applies, we use your data to carry out the sale you asked for, to follow the law, because you said yes (the anonymous numbers, and you can take that back at any time), and because we have a fair interest in a site and an app that work and are safe.
 
 ## Children
 

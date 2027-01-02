@@ -7,15 +7,19 @@ import { KeyStep } from "./key-step";
 import { MicrophoneStep } from "./microphone-step";
 import { ModelStep } from "./model-step";
 import { PlanStep } from "./plan-step";
+import { TryStep } from "./try-step";
+import { TRY_STEP } from "@/hooks/use-hotkey";
 
-const STEPS = ["Start", "Microphone", "Model", "Key"];
+const STEPS = ["Start", "Microphone", "Model", "Key", "Try it"];
 
 export function SetupWizard() {
-  const { currentSetupStep, nextSetupStep, setSetupComplete } = useAppStore();
+  const { currentSetupStep, nextSetupStep, setSetupComplete, selectedModel } = useAppStore();
+  // Without a model there is nothing to try.
+  if (currentSetupStep === TRY_STEP && selectedModel?.downloaded) return <TryStep onNext={() => setSetupComplete(true)} />;
   switch (currentSetupStep) {
     case 1: return <MicrophoneStep onNext={nextSetupStep} />;
     case 2: return <ModelStep onNext={nextSetupStep} />;
-    case 3: return <KeyStep onNext={() => setSetupComplete(true)} />;
+    case 3: return <KeyStep onNext={nextSetupStep} />;
     // An older version had more steps. Whoever was in the middle of them starts again.
     default: return <PlanStep onNext={() => useAppStore.getState().setCurrentSetupStep(1)} />;
   }

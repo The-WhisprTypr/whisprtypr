@@ -141,9 +141,9 @@ export async function recordAndTranscribe(): Promise<DictationResult> {
   return await invoke<DictationResult>("record_and_transcribe");
 }
 
-/** Type what the running recording picks up while the user is still speaking. */
-export async function startLiveDictation(): Promise<void> {
-  return await invoke("start_live_dictation");
+/** Type what the running recording picks up while the user is still speaking, or its translation. */
+export async function startLiveDictation(translate: boolean): Promise<void> {
+  return await invoke("start_live_dictation", { translate });
 }
 
 /** Show what the running recording picks up in the recording pill. Nothing is typed. */

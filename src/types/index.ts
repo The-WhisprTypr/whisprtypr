@@ -17,6 +17,8 @@ export type AiFormattingProviderId = "builtin" | "codex" | "gemini" | "anthropic
 
 /** Name under which the built-in AI is downloaded. */
 export const BUILT_IN_AI_MODEL = "cleanup-ai";
+/** Same as MODEL_ID in src-tauri/src/translation/local.rs. */
+export const TRANSLATION_MODEL = "translator";
 
 export interface AiFormattingProviderInfo {
   id: AiFormattingProviderId;
@@ -301,6 +303,10 @@ export interface AppSettings {
   translationSourceLanguage: string;
   translationTargetLanguage: string;
   translationApiKey: string;
+  /** "builtin" translates on this computer, "online" sends the text to MyMemory. */
+  translationEngine: "builtin" | "online";
+  /** Type the translation sentence by sentence while the user speaks. Built-in only. */
+  translationLive: boolean;
 
   // AI Formatting (BYOK)
   aiFormattingEnabled: boolean;
@@ -342,6 +348,11 @@ export interface AppSettings {
 
   // Diagnostics
   diagnosticsEnabled: boolean;
+
+  /** Anonymous usage numbers. "ask": not answered yet, so nothing is sent. */
+  usageStats: "ask" | "on" | "off";
+  /** The request to star the project was answered. */
+  starAsked: boolean;
 
   // Updates
   autoCheckForUpdates: boolean;
@@ -434,6 +445,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   translationSourceLanguage: "en",
   translationTargetLanguage: "es",
   translationApiKey: "",
+  translationEngine: "builtin",
+  translationLive: true,
 
   // AI Formatting (BYOK)
   aiFormattingEnabled: false,
@@ -456,6 +469,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoStartOnBoot: false,
   minimizeToTray: true,
   diagnosticsEnabled: true,
+  usageStats: "ask",
+  starAsked: false,
   autoCheckForUpdates: false,
   customVocabulary: [
     { spoken: "wave e", written: "Whisprtypr" },
@@ -631,6 +646,10 @@ export const QWEN3_ASR_LANGUAGES = [
 
 export const COHERE_LANGUAGES = [
   "en", "de", "fr", "it", "es", "pt", "el", "nl", "pl", "ar", "vi", "zh", "ja", "ko",
+];
+
+export const NEMOTRON_LANGUAGES = [
+  "en", "es", "fr", "de", "it", "pt", "nl", "ru", "uk", "pl", "cs", "sk", "sl", "hr", "bg", "ro", "hu", "el", "sv", "da", "fi", "no", "et", "lv", "lt", "tr", "ar", "hi", "ja", "ko", "vi", "zh",
 ];
 
 export const TINYASR_LANGUAGES = [
@@ -820,6 +839,15 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   zh: "Chinese",
 };
 
+/** What the built-in translator knows. Same list as in src-tauri/src/translation/local.rs. */
+export const TRANSLATOR_LANGUAGES = [
+  "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "ca", "ckb", "cs", "cy", "da", "de", "el", "en", "es", "et",
+  "eu", "fa", "fi", "fil", "fr", "gl", "gu", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "jw", "ka", "kk",
+  "km", "kn", "ko", "ku", "ky", "lb", "lo", "lt", "lv", "mg", "mk", "ml", "mn", "mr", "ms", "mt", "my", "ne", "nl", "nn",
+  "no", "or", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "so", "sq", "sr", "su", "sv", "sw", "ta",
+  "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yue", "zh",
+];
+
 // Model categories for UI grouping
 export type ModelCategory = "standard" | "english" | "distil" | "large";
 
@@ -907,6 +935,21 @@ export const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
     autoDetect: true,
   },
   "cohere-transcribe": {
+    supportedLanguages: COHERE_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: false,
+  },
+  "parakeet-ultra": {
+    supportedLanguages: PARAKEET_V3_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: true,
+  },
+  "nemotron-streaming": {
+    supportedLanguages: NEMOTRON_LANGUAGES,
+    defaultLanguage: "en",
+    autoDetect: true,
+  },
+  "cohere-nano": {
     supportedLanguages: COHERE_LANGUAGES,
     defaultLanguage: "en",
     autoDetect: false,
@@ -1021,6 +1064,7 @@ export function getModelCategories(model: WhisperModel): ModelBadgeCategory[] {
     model.id.startsWith("qwen3-asr-") ||
     model.id.startsWith("cohere-") ||
     model.id.startsWith("parakeet-") ||
+    model.id.startsWith("nemotron-") ||
     model.id.includes("large") ||
     model.id === "medium" ||
     model.id === "medium.en" ||
@@ -1033,7 +1077,8 @@ export function getModelCategories(model: WhisperModel): ModelBadgeCategory[] {
     model.id.includes("distil") ||
     model.id.includes("tiny") ||
     model.id.includes("base") ||
-    model.id.startsWith("parakeet-")
+    model.id.startsWith("parakeet-") ||
+    model.id === "cohere-nano"
   ) {
     categories.push("fast");
   }
@@ -1093,6 +1138,26 @@ export const PARAKEET_MODELS: WhisperModel[] = [
     defaultLanguage: MODEL_CAPABILITIES["parakeet-v2"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["parakeet-v2"].autoDetect,
   },
+  {
+    id: "parakeet-ultra",
+    name: "Parakeet Ultra",
+    size: "800 MB",
+    sizeBytes: 763 * 1024 * 1024,
+    description: "Parakeet v3, trained further by Moondream to hear better in noise. English and 24 European languages, very fast on any computer.",
+    languages: MODEL_CAPABILITIES["parakeet-ultra"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["parakeet-ultra"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["parakeet-ultra"].autoDetect,
+  },
+  {
+    id: "nemotron-streaming",
+    name: "Nemotron 3.5",
+    size: "680 MB",
+    sizeBytes: 651 * 1024 * 1024,
+    description: "By NVIDIA, for 32 languages including Hindi, Arabic, Chinese, Japanese and Korean. A good choice for typing while you speak.",
+    languages: MODEL_CAPABILITIES["nemotron-streaming"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["nemotron-streaming"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["nemotron-streaming"].autoDetect,
+  },
 ];
 
 export const QWEN3_ASR_MODELS: WhisperModel[] = [
@@ -1131,6 +1196,16 @@ export const COHERE_MODELS: WhisperModel[] = [
     languages: MODEL_CAPABILITIES["cohere-transcribe"].supportedLanguages,
     defaultLanguage: MODEL_CAPABILITIES["cohere-transcribe"].defaultLanguage,
     autoDetect: MODEL_CAPABILITIES["cohere-transcribe"].autoDetect,
+  },
+  {
+    id: "cohere-nano",
+    name: "Cohere 2 Nano",
+    size: "515 MB",
+    sizeBytes: 491 * 1024 * 1024,
+    description: "Small, accurate and the quickest of the larger models. 14 languages, including Arabic, Chinese, Japanese and Korean.",
+    languages: MODEL_CAPABILITIES["cohere-nano"].supportedLanguages,
+    defaultLanguage: MODEL_CAPABILITIES["cohere-nano"].defaultLanguage,
+    autoDetect: MODEL_CAPABILITIES["cohere-nano"].autoDetect,
   },
 ];
 

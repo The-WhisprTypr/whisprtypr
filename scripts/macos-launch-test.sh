@@ -21,6 +21,15 @@ else
   echo "SIGNATURE: broken or missing"
 fi
 
+echo "--- functions that macOS 13 does not have"
+# They must be weak. Otherwise the app does not open there at all.
+TAPS="$(nm -m "$APP/Contents/MacOS/whisprtypr" 2>/dev/null | grep "undefined.*AudioHardwareCreateProcessTap")"
+echo "${TAPS:-not used}"
+if [ -n "$TAPS" ] && ! echo "$TAPS" | grep -q weak; then
+  echo "MACOS 13: would not open"
+  exit 1
+fi
+
 if [ "$MODE" = "--downloaded" ]; then
   xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$APP"
   echo "--- Gatekeeper ($(spctl --status 2>&1))"

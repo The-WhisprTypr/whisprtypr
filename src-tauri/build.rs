@@ -48,6 +48,9 @@ fn main() {
         // dynamic libraries both in direct binary execution (@executable_path)
         // and via loader paths. Tauri automatically adds @executable_path/../Frameworks
         // via bundle.macOS.frameworks in tauri.conf.json.
+        // Hearing the computer's sound is new in macOS 14. Without this, the app would not even open
+        // on macOS 13, where those functions are missing.
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,CoreAudio");
         println!("cargo:rustc-link-arg=-Wl,-rpath,@executable_path");
         println!("cargo:rustc-link-arg=-Wl,-rpath,@loader_path/../Frameworks");
         println!("cargo:rustc-link-arg=-Wl,-rpath,@loader_path");

@@ -56,3 +56,14 @@ pub fn set_current_setup_step(db: &Database, step: i32) -> Result<()> {
     )?;
     Ok(())
 }
+
+pub fn get_usage_state(db: &Database) -> Result<(Option<String>, Option<String>)> {
+    let conn = db.conn.lock().unwrap();
+    conn.query_row("SELECT usage_id, usage_sent FROM app_state WHERE id = 1", [], |row| Ok((row.get(0)?, row.get(1)?)))
+}
+
+pub fn set_usage_state(db: &Database, id: Option<&str>, sent: Option<&str>) -> Result<()> {
+    let conn = db.conn.lock().unwrap();
+    conn.execute("UPDATE app_state SET usage_id = ?1, usage_sent = ?2 WHERE id = 1", params![id, sent])?;
+    Ok(())
+}

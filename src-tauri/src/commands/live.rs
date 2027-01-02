@@ -1,7 +1,7 @@
 //! Live dictation: the words are typed at the cursor while the user is still speaking.
 
 use super::text_injection::type_at_cursor;
-use super::transcription::{duration_ms, ensure_model_loaded, lock, DictationResult, Engine};
+use super::transcription::{duration_ms, ensure_model_loaded, lock, translator_dir, DictationResult, Engine};
 use super::utility::hotkey_blocks_typing;
 use crate::{
     audio::AudioRecorder,
@@ -9,6 +9,7 @@ use crate::{
     post_process::{punctuation, snippets, PostProcessor, ProcessOptions, VocabularyEntry},
     text_inject::TextInjector,
     transcription::Transcriber,
+    translation::{local, sentences::Sentences, writes_without_spaces},
     CommandError, CommandResult, LicenseManagerState, RecorderState, TextInjectorState,
 };
 use log::{error, warn};
@@ -46,12 +47,15 @@ struct Control {
 }
 
 /// Start typing what the running recording picks up. Local models only.
+///
+/// `translate`: type it in the other language, a sentence at a time.
 #[tauri::command]
 pub async fn start_live_dictation(
     app: AppHandle,
     license_manager: State<'_, LicenseManagerState>,
     recorder: State<'_, RecorderState>,
     live: State<'_, LiveDictationState>,
+    translate: bool,
 ) -> CommandResult<()> {
     let engine = Engine::new(&app);
     crate::ensure_app_access_verified(&engine.db, &license_manager.0).await?;
@@ -63,7 +67,7 @@ pub async fn start_live_dictation(
         async move {
             // An earlier dictation may still be typing its last words.
             let _turn = turn.lock().await;
-            let result = run(engine, recorder, control).await;
+            let result = run(engine, recorder, control, translate).await;
             if let Err(e) = &result {
                 error!("Live dictation failed: {}", e);
                 // Ends the recording, so that nobody talks on for nothing.
@@ -116,6 +120,7 @@ async fn run(
     engine: Engine,
     recorder: Arc<Mutex<Option<AudioRecorder>>>,
     control: Arc<Control>,
+    translate: bool,
 ) -> CommandResult<DictationResult> {
     let settings = engine.db.get_settings().map_err(CommandError::Database)?;
     if settings.selected_model_id.starts_with("cloud:") {
@@ -123,12 +128,14 @@ async fn run(
             "Live typing works with local models only.".to_string(),
         ));
     }
+    let translation = translate.then(|| translator_dir(&engine.downloader)).transpose()?;
+    let language = if translate { settings.translation_source_language.clone() } else { settings.language.clone() };
     ensure_model_loaded(
         &engine.app,
         &engine.transcriber,
         &engine.downloader,
         settings.selected_model_id,
-        settings.language.clone(),
+        language.clone(),
     )
     .await?;
 
@@ -144,8 +151,8 @@ async fn run(
         .then(|| PostProcessor::with_vocabulary(&vocabulary));
     // Saved texts are typed as they are, like vocabulary.
     let snippets = settings.snippets;
-    let punctuation = (settings.post_processing_enabled && settings.spoken_punctuation_enabled).then_some(settings.language.clone());
-    let fillers = settings.remove_fillers_enabled.then_some(settings.language.as_str());
+    let punctuation = (settings.post_processing_enabled && settings.spoken_punctuation_enabled).then_some(language.clone());
+    let fillers = settings.remove_fillers_enabled.then_some(language.as_str());
     let processor = processor.map(|p| p.spoken_punctuation(punctuation.as_deref()).without_fillers(fillers));
     let phrases: Vec<String> = vocabulary
         .iter()
@@ -153,13 +160,27 @@ async fn run(
         .chain(snippets.iter().map(|s| s.phrase.clone()))
         .chain(punctuation.iter().flat_map(|language| punctuation::phrases(language)))
         .collect();
-    let typist = Typist::new(phrases.iter().map(String::as_str), move |text: &str| {
-        let format = |text: &str| match &processor {
-            Some(p) => p.process_with(text, ProcessOptions { key_commands: false, code: false }),
-            None => text.to_string(),
-        };
-        join(snippets::split(text, &snippets), format)
-    });
+    let tidy = move |text: &str| match &processor {
+        Some(p) => p.process_with(text, ProcessOptions { key_commands: false, code: false }),
+        None => text.to_string(),
+    };
+    let target = settings.translation_target_language;
+    let writer: Box<dyn Writer + Send> = match translation {
+        // Speaking and writing in the same language: nothing to translate.
+        Some(dir) if target != language => {
+            let model = engine.app.state::<local::LocalTranslatorState>().0.clone();
+            // Loads while the first sentence is spoken.
+            let (early, early_dir) = (model.clone(), dir.clone());
+            tokio::task::spawn_blocking(move || {
+                if let Err(e) = local::prepare(&early, &early_dir) {
+                    warn!("The translation model did not load: {}", e);
+                }
+            });
+            let between = if writes_without_spaces(&target) { "" } else { " " };
+            Box::new(Interpreter::new(between, move |sentence: &str| local::translate(&model, &dir, &tidy(sentence), &target)))
+        }
+        _ => Box::new(Typist::new(phrases.iter().map(String::as_str), move |text: &str| join(snippets::split(text, &snippets), &tidy))),
+    };
 
     tokio::task::spawn_blocking(move || {
         Dictation {
@@ -172,7 +193,7 @@ async fn run(
             transcriber: engine.transcriber,
             recorder,
             control,
-            typist,
+            writer,
             fed: 0,
         }
         .run()
@@ -288,17 +309,127 @@ fn preview(engine: &Engine, recorder: &Mutex<Option<AudioRecorder>>, running: &A
     }
 }
 
-struct Dictation<F: Fn(&str) -> String> {
+/// Turns what was heard into what is typed. What it hands out is at the cursor for good.
+trait Writer {
+    /// Look at what was heard, also while nothing can be typed.
+    fn hear(&mut self, _live: &Live) {}
+    /// What can be typed by now.
+    fn next(&mut self, live: &Live) -> Result<String, String>;
+    /// The rest, once nobody speaks any more.
+    fn finish(&mut self, live: &Live) -> Result<String, String>;
+    /// Everything handed out so far.
+    fn written(&self) -> &str;
+    /// It can have something to type although nothing new was heard.
+    fn works_alone(&self) -> bool {
+        false
+    }
+}
+
+impl<F: Fn(&str) -> String> Writer for Typist<F> {
+    fn next(&mut self, live: &Live) -> Result<String, String> {
+        Ok(Typist::next(self, &live.settled(), &live.heard()))
+    }
+    fn finish(&mut self, live: &Live) -> Result<String, String> {
+        Ok(Typist::finish(self, &live.settled()))
+    }
+    fn written(&self) -> &str {
+        self.typed()
+    }
+}
+
+/// Writes in another language, one finished sentence after the other. Translating happens on a
+/// thread of its own, so that listening goes on meanwhile.
+struct Interpreter {
+    sentences: Sentences,
+    /// None once the last sentence was handed over.
+    to_translate: Option<mpsc::Sender<String>>,
+    translated: mpsc::Receiver<Result<String, String>>,
+    between: &'static str,
+    written: String,
+    error: Option<String>,
+}
+
+impl Interpreter {
+    fn new(between: &'static str, translate: impl Fn(&str) -> Result<String, String> + Send + 'static) -> Self {
+        let (to_translate, sentences) = mpsc::channel::<String>();
+        let (done, translated) = mpsc::channel();
+        std::thread::spawn(move || {
+            for sentence in sentences {
+                let result = translate(&sentence);
+                let failed = result.is_err();
+                if done.send(result).is_err() || failed {
+                    break;
+                }
+            }
+        });
+        Self { sentences: Sentences::default(), to_translate: Some(to_translate), translated, between, written: String::new(), error: None }
+    }
+
+    fn hand_over(&mut self, settled: &str, over: bool) {
+        while let Some(sentence) = self.sentences.next(settled, over) {
+            if let Some(to_translate) = &self.to_translate {
+                // Fails only after an error, which is reported with the results.
+                let _ = to_translate.send(sentence);
+            }
+        }
+    }
+
+    /// Put `results` after each other. An error is kept until the sentences before it are typed.
+    fn collect(&mut self, results: Vec<Result<String, String>>) -> Result<String, String> {
+        let mut added = String::new();
+        for result in results {
+            match result {
+                Ok(text) if text.is_empty() => {}
+                Ok(text) => {
+                    if !self.written.is_empty() || !added.is_empty() {
+                        added.push_str(self.between);
+                    }
+                    added.push_str(&text);
+                }
+                Err(e) => self.error = Some(e),
+            }
+        }
+        if added.is_empty() {
+            return self.error.take().map_or(Ok(added), Err);
+        }
+        self.written.push_str(&added);
+        Ok(added)
+    }
+}
+
+impl Writer for Interpreter {
+    fn hear(&mut self, live: &Live) {
+        self.hand_over(&live.settled(), live.paused());
+    }
+    fn next(&mut self, _live: &Live) -> Result<String, String> {
+        let results = self.translated.try_iter().collect();
+        self.collect(results)
+    }
+    fn finish(&mut self, live: &Live) -> Result<String, String> {
+        self.hand_over(&live.settled(), true);
+        self.to_translate = None;
+        let results = self.translated.iter().collect();
+        self.collect(results)
+    }
+    fn written(&self) -> &str {
+        &self.written
+    }
+    fn works_alone(&self) -> bool {
+        true
+    }
+}
+
+struct Dictation {
     cursor: Cursor,
     transcriber: Arc<Mutex<Option<Transcriber>>>,
     recorder: Arc<Mutex<Option<AudioRecorder>>>,
     control: Arc<Control>,
-    typist: Typist<F>,
+    writer: Box<dyn Writer + Send>,
     /// Samples handed to the transcription so far.
     fed: usize,
 }
 
-impl<F: Fn(&str) -> String> Dictation<F> {
+impl Dictation {
     fn run(mut self) -> CommandResult<DictationResult> {
         let mut live = Live::new();
         let mut ended = false;
@@ -315,7 +446,7 @@ impl<F: Fn(&str) -> String> Dictation<F> {
             });
             let progressed = match step {
                 Ok(progressed) => progressed,
-                Err(e) if self.typist.typed().is_empty() => {
+                Err(e) if self.writer.written().is_empty() => {
                     return Err(CommandError::Transcription(e))
                 }
                 Err(e) => {
@@ -327,16 +458,30 @@ impl<F: Fn(&str) -> String> Dictation<F> {
 
             if ended && !progressed {
                 self.cursor.wait_for_keys();
-                let rest = self.typist.finish(&live.settled());
-                self.cursor.type_text(&rest);
+                match self.writer.finish(&live) {
+                    Ok(rest) => {
+                        self.cursor.type_text(&rest);
+                        // An error after these words.
+                        if let Some(Err(e)) = self.writer.works_alone().then(|| self.writer.next(&live)) {
+                            self.cursor.fail(e);
+                        }
+                    }
+                    Err(e) => self.cursor.fail(e),
+                }
                 break;
             }
             // Words that cannot be typed now come out together with the next ones.
-            untyped |= progressed;
+            self.writer.hear(&live);
+            untyped |= progressed || self.writer.works_alone();
             if untyped && self.cursor.is_free() {
                 untyped = false;
-                let text = self.typist.next(&live.settled(), &live.heard());
-                self.cursor.type_text(&text);
+                match self.writer.next(&live) {
+                    Ok(text) => self.cursor.type_text(&text),
+                    Err(e) => {
+                        self.cursor.fail(e);
+                        break;
+                    }
+                }
             }
             if !progressed {
                 std::thread::sleep(TICK);
@@ -344,7 +489,7 @@ impl<F: Fn(&str) -> String> Dictation<F> {
         }
 
         Ok(DictationResult {
-            text: self.typist.typed().trim().to_string(),
+            text: self.writer.written().trim().to_string(),
             duration_ms: duration_ms(self.fed),
             error: self.cursor.error,
         })
@@ -435,6 +580,46 @@ mod tests {
         let shown = preview_of(long.trim());
         assert!(shown.starts_with('…') && shown.ends_with("nine ten") && shown.chars().count() <= PREVIEW_LENGTH);
         assert_eq!(preview_of(&"আমার সোনার বাংলা ".repeat(20)).chars().next(), Some('…'));
+    }
+
+    #[test]
+    fn a_translation_is_written_by_the_sentence_and_only_once() {
+        let speak = |interpreter: &mut Interpreter, settled: &str, over: bool| {
+            interpreter.hand_over(settled, over);
+            std::thread::sleep(Duration::from_millis(50));
+            let results = interpreter.translated.try_iter().collect();
+            interpreter.collect(results)
+        };
+        let mut english = Interpreter::new(" ", |s| Ok(s.to_uppercase()));
+        assert_eq!(speak(&mut english, "Hello there", false).unwrap(), "");
+        assert_eq!(speak(&mut english, "Hello there. How are", false).unwrap(), "HELLO THERE.");
+        assert_eq!(speak(&mut english, "Hello there. How are", false).unwrap(), "");
+        assert_eq!(speak(&mut english, "Hello there. How are you?", true).unwrap(), " HOW ARE YOU?");
+        assert_eq!(speak(&mut english, "Hello there. How are you?", true).unwrap(), "");
+        assert_eq!(english.written, "HELLO THERE. HOW ARE YOU?");
+
+        let mut chinese = Interpreter::new("", |_| Ok("好。".to_string()));
+        speak(&mut chinese, "One. Two", false).unwrap();
+        speak(&mut chinese, "One. Two", true).unwrap();
+        assert_eq!(chinese.written, "好。好。");
+    }
+
+    #[test]
+    fn what_was_translated_before_an_error_is_still_typed() {
+        let mut interpreter = Interpreter::new(" ", |s| if s.contains("bad") { Err("broken".to_string()) } else { Ok(s.to_string()) });
+        interpreter.hand_over("One. This is bad. Three", false);
+        interpreter.hand_over("One. This is bad. Three", true);
+        interpreter.to_translate = None;
+        let results = interpreter.translated.iter().collect();
+        let first = interpreter.collect(results);
+        // Both sentences may come as one piece, which then fails as a whole.
+        match first {
+            Ok(text) => {
+                assert_eq!(text, "One.");
+                assert_eq!(interpreter.collect(Vec::new()).unwrap_err(), "broken");
+            }
+            Err(e) => assert_eq!(e, "broken"),
+        }
     }
 
     #[test]

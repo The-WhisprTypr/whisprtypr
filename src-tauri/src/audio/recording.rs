@@ -115,7 +115,7 @@ pub enum CaptureDeviceKind {
     OutputLoopback,
 }
 
-fn build_capture_stream(
+pub fn build_capture_stream(
     device: cpal::Device,
     kind: CaptureDeviceKind,
     samples: Arc<Mutex<Vec<f32>>>,

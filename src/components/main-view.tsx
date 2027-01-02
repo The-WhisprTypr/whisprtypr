@@ -1,6 +1,7 @@
 import { AiFormattingView } from "@/components/ai-formatting-view";
 import type { Page } from "@/components/dashboard-sidebar";
 import { HistoryView } from "@/components/history-view";
+import { MeetingsView } from "@/components/meetings-view";
 import { ModelsView } from "@/components/models-view";
 import { OverviewView } from "@/components/overview-view";
 import { SettingsView, type SettingsTab } from "@/components/settings-view";
@@ -21,6 +22,7 @@ export function MainView({ currentPage, onLicenseChange, onNavigate }: MainViewP
   switch (currentPage) {
     case "history": return <HistoryView />;
     case "transcribe": return <TranscribeView onNavigate={onNavigate} />;
+    case "meetings": return <MeetingsView onNavigate={onNavigate} />;
     case "models": return <ModelsView />;
     case "vocabulary": return <VocabularyView />;
     case "ai-formatting": return <AiFormattingView onNavigate={onNavigate} />;

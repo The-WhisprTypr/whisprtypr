@@ -4,6 +4,22 @@ All notable changes to Whisprtypr will be documented in this file.
 
 This project follows the spirit of [Keep a Changelog](https://keepachangelog.com/) and uses semantic version tags when releases are published.
 
+## 1.4.0
+
+### Added
+- **Meetings.** Press Start listening when a call begins, and what you and the others say is written down live, next to your own notes. Ask questions while the call goes on, such as "What did I miss?", and get a summary with decisions and action items at the end. No bot joins, it works with every meeting app, and the sound is never saved. The transcript is made on your computer. Summaries and answers use the AI you connect: your key, your Codex plan or your own Ollama. Hearing the others needs Windows, macOS 14.6 or newer, or Linux with PulseAudio or PipeWire. Part of Pro.
+- **Three new speech models**, all for computers without a graphics card. Cohere 2 Nano: 515 MB, 14 languages, the quickest of them. Nemotron 3.5: 680 MB, 32 languages, finds out by itself which one you speak. Parakeet Ultra: 800 MB, 25 European languages. Part of Pro.
+- **Live translation, offline.** Speak one language and the app types another, sentence by sentence, while you go on talking. It runs on your own computer, in more than 90 languages. Download it once (1.25 GB) under Settings, Translation. Part of Pro.
+- The translation model is Hy-MT3 1.8B by Tencent.
+- **Try it during the set-up.** The last step has a field where your key works already, and you choose whether words are typed while you speak or when you stop.
+- **Send feedback** from the side of every page. It needs no account any more.
+- **Anonymous numbers, only if you say yes.** They tell us how many people use the app and which features. Never your voice, your texts or your name. Settings, App shows exactly what is sent, and turning it off deletes what was sent.
+
+### Changed
+- If you already use translation, it stays online with MyMemory until you choose "This computer". New installations start with "This computer".
+- Parakeet models lose fewer words: the app now follows how long the model says each sound lasts.
+- Once you use it regularly, the app asks a single time whether you want to star the project on GitHub.
+
 ## 1.3.0
 
 ### Changed

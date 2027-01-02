@@ -138,6 +138,11 @@ impl Live {
         units::join(self.settled.iter().chain(&self.guess))
     }
 
+    /// The speaker has stopped for so long that the sentence is over.
+    pub fn paused(&self) -> bool {
+        self.finished_phrase() && !self.has_speech(0..self.levels.len())
+    }
+
     fn finished_phrase(&self) -> bool {
         self.phrase_start == self.settled.len()
     }

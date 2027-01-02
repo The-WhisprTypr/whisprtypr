@@ -56,13 +56,19 @@ pub mod text {
         "en", "de", "fr", "it", "es", "pt", "el", "nl", "pl", "ar", "vi", "zh", "ja", "ko",
     ];
 
+    const NEMOTRON_LANGUAGES: &[&str] = &[
+        "en", "es", "fr", "de", "it", "pt", "nl", "ru", "uk", "pl", "cs", "sk", "sl", "hr", "bg", "ro", "hu", "el",
+        "sv", "da", "fi", "no", "et", "lv", "lt", "tr", "ar", "hi", "ja", "ko", "vi", "zh",
+    ];
+
     pub fn is_model_language_supported(model_id: &str, language: &str) -> bool {
         match model_id {
             "tiny.en" | "base.en" | "small.en" | "medium.en" | "distil-small.en"
             | "parakeet-v2" => language == "en",
-            "parakeet-v3" => language == "auto" || PARAKEET_V3_LANGUAGES.contains(&language),
+            "parakeet-v3" | "parakeet-ultra" => language == "auto" || PARAKEET_V3_LANGUAGES.contains(&language),
             "tinyasr" => crate::transcription::tinyasr_pack(language).is_some(),
-            "cohere-transcribe" => COHERE_LANGUAGES.contains(&language),
+            "cohere-transcribe" | "cohere-nano" => COHERE_LANGUAGES.contains(&language),
+            "nemotron-streaming" => language == "auto" || NEMOTRON_LANGUAGES.contains(&language),
             "qwen3-asr-0.6b" | "qwen3-asr-1.7b" => language == "auto" || QWEN3_ASR_LANGUAGES.contains(&language),
             _ => language == "auto" || is_valid_language_code(language),
         }

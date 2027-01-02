@@ -1,12 +1,12 @@
 import { Trash2 } from "@/components/icons";
-import { Btn, field, IconBtn, Notice, Page, Pick, ProTag, Progress, Row, Section, Tag, Toggle } from "@/components/page";
+import { Btn, field, IconBtn, Notice, Page, Pick, ProTag, Row, Section, Tag, Toggle } from "@/components/page";
+import { ModelRow } from "@/components/model-row";
 import { ProviderKey, type Provider } from "@/components/provider-key";
 import { deleteAiFormattingProvider, saveAiFormattingProvider, testAiFormattingConnection } from "@/lib/ai-formatting-api";
 import { dictationError } from "@/lib/errors";
-import { cancelModelDownload, deleteModel, downloadModel, onDownloadProgress } from "@/lib/voice-api";
 import { useAppStore } from "@/store";
 import { AI_FORMATTING_STYLES, BUILT_IN_AI_MODEL, type AiFormattingProviderId, type AiFormattingStyle, type AppStyleChoice, type AppStyles } from "@/types";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const SERVICES: (Provider & { id: AiFormattingProviderId })[] = [
   { id: "openai", name: "OpenAI", text: "ChatGPT's models", placeholder: "sk-...", keyUrl: "https://platform.openai.com/api-keys" },
@@ -95,66 +95,19 @@ export function AiFormattingView({ onNavigate }: { onNavigate: (page: string) =>
 
 function BuiltIn({ inUse, ready, onUse }: { inUse: boolean; ready: boolean; onUse: () => void }) {
   const { refreshAiFormattingProviders, pro } = useAppStore();
-  const [percent, setPercent] = useState<number | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    const subscription = onDownloadProgress((progress) => {
-      if (progress.model_id === BUILT_IN_AI_MODEL) setPercent(progress.percentage);
-    });
-    return () => {
-      subscription.then((unlisten) => unlisten()).catch(() => {});
-    };
-  }, []);
-
-  const get = async () => {
-    setPercent(0);
-    setProblem(null);
-    try {
-      await downloadModel(BUILT_IN_AI_MODEL);
-      await refreshAiFormattingProviders();
-      onUse();
-    } catch (error) {
-      const message = dictationError(error);
-      if (!/cancelled/i.test(message)) setProblem(message);
-    } finally {
-      setPercent(null);
-    }
-  };
-  const remove = async () => {
-    try {
-      await deleteModel(BUILT_IN_AI_MODEL);
-      await refreshAiFormattingProviders();
-    } catch (error) {
-      setProblem(dictationError(error));
-    }
-  };
-
   return (
-    <Row
+    <ModelRow
+      model={BUILT_IN_AI_MODEL}
+      size="618 MB"
+      name="the built-in AI"
       title={<>Built-in AI{inUse ? <Tag accent>In use</Tag> : !ready && <Tag>Recommended</Tag>}</>}
       text="Runs on this computer, works offline, needs no key."
-      below={
-        percent !== null ? (
-          <div className="flex items-center gap-3">
-            <Progress percent={percent} />
-            <span className="text-[13px] tabular-nums text-body-muted w-10 text-right">{Math.floor(percent)}%</span>
-            <Btn kind="quiet" onClick={() => cancelModelDownload(BUILT_IN_AI_MODEL)}>Cancel</Btn>
-          </div>
-        ) : (
-          problem && <Notice kind="error">{problem}</Notice>
-        )
-      }
+      ready={ready}
+      onChange={refreshAiFormattingProviders}
+      onReady={onUse}
     >
-      {ready ? (
-        <>
-          {!inUse && <Btn onClick={onUse} disabled={!pro}>Use</Btn>}
-          <IconBtn label="Delete the built-in AI" danger onClick={remove}><Trash2 className="h-4 w-4" /></IconBtn>
-        </>
-      ) : (
-        percent === null && <Btn kind="main" onClick={get} disabled={!pro}>Download, 618 MB</Btn>
-      )}
-    </Row>
+      {!inUse && <Btn onClick={onUse} disabled={!pro}>Use</Btn>}
+    </ModelRow>
   );
 }
 
